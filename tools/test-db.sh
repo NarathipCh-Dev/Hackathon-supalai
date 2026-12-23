@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# ทดสอบ logic ในฐานข้อมูลตั้งแต่ต้นจนจบ: สร้างฐานข้อมูลชั่วคราวชื่อ obt แล้วลบทิ้งตอนจบ
+# ใช้:  PGPASSWORD=... ./tools/test-db.sh   (ต้องมี psql, jq; ค่าเริ่มต้นต่อ DB ใน docker compose)
+set -euo pipefail
+R="$(cd "$(dirname "$0")/.." && pwd)"
+P="psql ${PSQL_ARGS:--h localhost -p ${DB_PORT:-5432} -U onboarding} -v ON_ERROR_STOP=1 -X -q -At"
+pass=0; fail=0
+ok()   { echo "  ✓ $1"; pass=$((pass+1)); }
+bad()  { echo "  ✗ $1  (got: $2)"; fail=$((fail+1)); }
+expect() { [ "$2" = "$3" ] && ok "$1" || bad "$1" "$2"; }
+expect_err() { local out; if out=$($P obt -c "$2" 2>&1); then bad "$1" "no error"; else echo "$out" | grep -q "$3" && ok "$1" || bad "$1" "$out"; fi; }
+
+$P ${ADMIN_DB:-onboarding} -c "DROP DATABASE IF EXISTS obt" -c "CREATE DATABASE obt"
+for f in 01_schema 02_seed 03_functions 04_demo_data; do $P obt -f $R/db/$f.sql >/dev/null; done
+Q() { $P obt -c "$1"; }
+
+fill(){ sed -e "s/{{TODAY}}/$(date +%F)/g" "$1" | perl -pe 's/\{\{START\+(\d+)\}\}/`date -d "+$1 days" +%F`=~s|\n||r/ge'; }
+send(){ Q "select onboarding.receive_manpower_event('$1','$2', \$\$$3\$\$::jsonb, 'test-key')"; }
+
+echo "1) รับข้อมูลจาก Manpower"
+for f in palm-office-permanent beam-site-contract fah-intern; do
+  r=$(send new_hire.created "k-$f" "$(fill $R/tools/samples/$f.json)")
+  expect "รับ $f" "$(echo "$r" | jq -r .status)" processed
+done
+r=$(send new_hire.created k-palm-office-permanent "$(fill $R/tools/samples/palm-office-permanent.json)")
+expect "ส่งซ้ำไม่สร้างซ้ำ" "$(echo "$r" | jq -r .duplicate)" true
+expect "inbox ไม่มีเลขบัตร" "$(Q "select count(*) from onboarding.integration_inbox where payload ? 'nationalId'")" 0
+expect "เลขบัตรเข้ารหัส" "$(Q "select pgp_sym_decrypt(national_id_enc,'test-key') from onboarding.new_hires where manpower_employee_id='EMP-DEMO-0001'")" 1100000000001
+
+HR=$(Q "select id from onboarding.staff_users where email='hr@demo.local'")
+IT=$(Q "select id from onboarding.staff_users where email='it@demo.local'")
+MGR=$(Q "select id from onboarding.staff_users where email='manager.it@demo.local'")
+BUD=$(Q "select id from onboarding.staff_users where email='buddy@demo.local'")
+hire(){ Q "select id from onboarding.new_hires where manpower_employee_id='$1'"; }
+PALM=$(hire EMP-DEMO-0001); BEAM=$(hire EMP-DEMO-0002); FAH=$(hire EMP-DEMO-0003)
+task(){ Q "select id from onboarding.tasks where new_hire_id='$1' and code='$2'"; }
+
+echo "2) HR ยืนยัน + สร้างแผน"
+expect "ปาล์ม 18 งาน"  "$(Q "select onboarding.confirm_new_hire('$PALM','$HR',null,null,'$BUD')->>'tasks'")" 18
+expect "บีม (ไซต์ สัญญาจ้าง) เป็นแผนเร่ง" "$(Q "select onboarding.confirm_new_hire('$BEAM','$HR',null,null,null)->>'isUrgent'")" true
+expect "ฟ้า (ฝึกงาน) 14 งาน" "$(Q "select onboarding.confirm_new_hire('$FAH','$HR',null,null,null)->>'tasks'")" 14
+expect "บีมได้งาน PPE + จป. ไม่มีที่จอดรถ" "$(Q "select string_agg(code,',' order by code) from onboarding.tasks where new_hire_id='$BEAM' and code in ('GA_PPE','SAFETY_INDUCTION','GA_PARKING_DESK')")" "GA_PPE,SAFETY_INDUCTION"
+expect "ฟ้าไม่มีงานประเมินโปร" "$(Q "select count(*) from onboarding.tasks where new_hire_id='$FAH' and code='MGR_PROBATION_REVIEW'")" 0
+expect "งานที่รอ ไม่ครบกำหนดก่อนงานที่รอ" "$(Q "select count(*) from onboarding.task_dependencies d join onboarding.tasks a on a.id=d.task_id join onboarding.tasks b on b.id=d.depends_on_task_id where a.due_date < b.due_date")" 0
+expect "ไม่มีกำหนดส่งย้อนหลัง" "$(Q "select count(*) from onboarding.tasks where due_date < current_date")" 0
+expect "เอกสาร 8 รายการต่อคน" "$(Q "select count(*) from onboarding.new_hire_documents where new_hire_id='$PALM'")" 8
+expect "ประกันกลุ่มของฟ้า = ไม่มีสิทธิ์" "$(Q "select nb.status from onboarding.new_hire_benefits nb join onboarding.benefit_types b on b.id=nb.benefit_type_id where nb.new_hire_id='$FAH' and b.code='GROUP_INSURANCE'")" not_eligible
+expect_err "ยืนยันซ้ำไม่ได้" "select onboarding.confirm_new_hire('$PALM','$HR',null,null,null)" "ยืนยันได้เฉพาะ"
+
+echo "3) ทำงาน"
+LAPTOP=$(task $PALM IT_LAPTOP); ACC=$(task $PALM IT_CREATE_ACCOUNT)
+expect_err "ทำงานที่ต้องรอก่อนไม่ได้" "select onboarding.complete_task('$LAPTOP','$IT','web','{\"serial\":\"X\"}')" "ต้องทำงานนี้ให้เสร็จก่อน"
+expect_err "งานต้องแนบหลักฐาน" "select onboarding.complete_task('$ACC','$IT','web',null)" "ต้องแนบหลักฐาน"
+expect "IT สร้างบัญชีเสร็จ" "$(Q "select onboarding.complete_task('$ACC','$IT','web','{\"companyEmail\":\"palm.s@company.example\"}')->>'status'")" done
+expect "อีเมลบริษัทถูกบันทึก" "$(Q "select company_email from onboarding.new_hires where id='$PALM'")" palm.s@company.example
+expect "ทำซ้ำได้ผลเดิม" "$(Q "select onboarding.complete_task('$ACC','$IT','web','{\"x\":1}')->>'alreadyDone'")" true
+TOKEN=$(Q "select onboarding.create_action_link('$LAPTOP','$IT','complete')")
+expect "ดูงานจากลิงก์" "$(Q "select onboarding.use_action_link('$TOKEN','view',null,null)->>'title'")" "ส่งมอบโน้ตบุ๊ก + เปิดสิทธิ์ระบบภายใน"
+expect "ปิดงานจากลิงก์" "$(Q "select onboarding.use_action_link('$TOKEN','complete','{\"serial\":\"PF3X-0001\"}',null)->>'readinessPct'")" 40
+expect_err "ลิงก์ใช้ซ้ำไม่ได้" "select onboarding.use_action_link('$TOKEN','complete','{\"serial\":\"Y\"}',null)" "ถูกใช้ไปแล้ว"
+expect "ลิงก์ผิดไม่พบ" "$($P obt -c "select onboarding.use_action_link('nope','view',null,null)" 2>&1 | grep -c 'ลิงก์ไม่ถูกต้อง')" 1
+expect "เก็บแค่ hash ของ token" "$(Q "select count(*) from onboarding.action_links where token_hash='$TOKEN'")" 0
+BADGE=$(task $PALM GA_BADGE)
+Q "select onboarding.report_task_issue('$BADGE','$HR','เครื่องพิมพ์บัตรเสีย')" >/dev/null
+expect "แจ้งปัญหา -> blocked" "$(Q "select status from onboarding.tasks where id='$BADGE'")" blocked
+expect_err "ข้ามงานต้องมีเหตุผล" "select onboarding.skip_task('$(task $PALM GA_PARKING_DESK)','$HR','')" "ต้องระบุเหตุผล"
+Q "select onboarding.skip_task('$(task $PALM GA_PARKING_DESK)','$HR','ไม่ได้ขับรถ ใช้โต๊ะร่วม')" >/dev/null
+expect "ข้ามงานไม่นับใน readiness" "$(Q "select readiness_pct from onboarding.v_day1_readiness where new_hire_id='$PALM'")" 50
+
+echo "4) เลื่อนวันเริ่มงาน"
+OLD=$(Q "select due_date from onboarding.tasks where id='$BADGE'")
+expect "เลื่อน +7 วัน งานเลื่อนตาม" "$(Q "select onboarding.change_start_date('$PALM', (select start_date+7 from onboarding.new_hires where id='$PALM'),'manual','$HR','น้องขอเลื่อน')")" 15
+expect "กำหนดส่งเลื่อน 7 วัน" "$(Q "select due_date - '$OLD'::date from onboarding.tasks where id='$BADGE'")" 7
+expect "งานที่เสร็จแล้วไม่เลื่อน" "$(Q "select count(*) from onboarding.task_events e where e.task_id='$ACC' and event_type='rescheduled'")" 0
+r=$(send start_date.changed k-beam-move "{\"employeeId\":\"EMP-DEMO-0002\",\"startDate\":\"$(date -d '+9 days' +%F)\",\"reason\":\"ไซต์เลื่อน\"}")
+expect "Manpower เลื่อนวันได้" "$(echo "$r" | jq -r .status)" processed
+
+echo "5) งานรายวัน (จำลองวันที่ล่วงหน้า)"
+r=$(Q "select onboarding.run_daily_jobs(current_date + 10)")
+expect "ถึงวันเริ่มงานของบีม" "$(echo "$r" | jq -r .started)" 1
+expect "บีมเป็น onboarding" "$(Q "select status from onboarding.new_hires where id='$BEAM'")" onboarding
+expect "outbox onboarding.started" "$(Q "select count(*) from onboarding.integration_outbox where event_type='onboarding.started'")" 1
+[ "$(echo "$r" | jq -r .escalatedToTeamLead)" -gt 0 ] && ok "งานเลยกำหนดแจ้งหัวหน้าฝ่าย" || bad "escalation" "$r"
+r2=$(Q "select onboarding.run_daily_jobs(current_date + 10)")
+expect "รันซ้ำวันเดียวกันไม่เตือนซ้ำ" "$(echo "$r2" | jq -r '.reminders + .escalatedToTeamLead + .started')" 0
+r3=$(Q "select onboarding.run_daily_jobs(current_date + 14)")
+[ "$(echo "$r3" | jq -r .escalatedToHr)" -gt 0 ] && ok "ค้างนานแจ้ง HR" || bad "escalate HR" "$r3"
+N=$(Q "select jsonb_array_length(onboarding.claim_notifications(500))")
+[ "$N" -gt 0 ] && ok "ดึงคิวแจ้งเตือน ($N รายการ)" || bad "claim" "$N"
+
+echo "6) ประเมินทดลองงาน + ส่งกลับ Manpower"
+MSITE=$(Q "select id from onboarding.staff_users where email='manager.site@demo.local'")
+expect_err "คะแนนต้องครบ 4 ด้าน" "select onboarding.submit_probation_review('$BEAM','$MSITE','pass','{\"GOALS\":4}','ok',null,null,null)" "ยังไม่ได้ให้คะแนน"
+expect_err "คนอื่นประเมินไม่ได้" "select onboarding.submit_probation_review('$BEAM','$IT','pass','{\"GOALS\":4,\"LEARNING\":4,\"TEAMWORK\":4,\"DISCIPLINE\":4}','ok',null,null,null)" "ผู้ประเมินต้องเป็นหัวหน้า"
+expect_err "ขยายต้องมีวันและเป้าหมาย" "select onboarding.submit_probation_review('$BEAM','$MSITE','extend','{\"GOALS\":3,\"LEARNING\":3,\"TEAMWORK\":3,\"DISCIPLINE\":3}','',null,null,null)" "check constraint"
+REV=$(Q "select onboarding.submit_probation_review('$BEAM','$MSITE','pass','{\"GOALS\":5,\"LEARNING\":4,\"TEAMWORK\":4,\"DISCIPLINE\":5}','ทำงานดี',null,null,null)")
+expect "HR ยืนยันผ่าน" "$(Q "select onboarding.hr_confirm_probation('$REV','$HR','ok')->>'outboxEvent'")" probation.passed
+expect "สถานะ passed" "$(Q "select status from onboarding.new_hires where id='$BEAM'")" passed
+expect "งานประเมินปิดแล้ว" "$(Q "select status from onboarding.tasks where new_hire_id='$BEAM' and code='MGR_PROBATION_REVIEW'")" done
+O=$(Q "select jsonb_array_length(onboarding.claim_outbox(10))")
+expect "outbox พร้อมส่ง 2 รายการ" "$O" 2
+Q "select onboarding.mark_outbox(1, false, 503, 'manpower down')" >/dev/null
+expect "ส่งไม่ผ่าน -> failed รอลองใหม่" "$(Q "select status||':'||(next_attempt_at > now()) from onboarding.integration_outbox where id=1")" failed:true
+
+echo "7) ถอนตัว + PDPA"
+r=$(send new_hire.cancelled k-fah-cancel '{"employeeId":"EMP-DEMO-0003","reason":"ได้งานที่อื่น"}')
+expect "Manpower ยกเลิก -> withdrawn" "$(Q "select status from onboarding.new_hires where id='$FAH'")" withdrawn
+expect "งานของฟ้าถูกยกเลิกหมด" "$(Q "select count(*) from onboarding.tasks where new_hire_id='$FAH' and status in ('pending','in_progress','blocked')")" 0
+expect "พอร์ทัลฟ้าถูกปิด" "$(Q "select disabled_at is not null from onboarding.portal_accounts where new_hire_id='$FAH'")" t
+expect_err "IT ดูเลขบัตรไม่ได้" "select onboarding.reveal_national_id('$PALM','$IT','test-key','')" "เฉพาะ HR"
+expect "HR ดูเลขบัตรได้" "$(Q "select onboarding.reveal_national_id('$PALM','$HR','test-key','10.0.0.1')")" 1100000000001
+expect "บันทึก audit" "$(Q "select count(*) from onboarding.audit_logs where action='VIEW_NATIONAL_ID'")" 1
+
+echo "8) JSON สำหรับหน้าเว็บ"
+for q in "api_new_hires(null)" "api_new_hire_detail('$PALM')" "api_team_tasks('IT',false)" "api_my_tasks('$MGR')" "api_dashboard()" "api_portal_home('$PALM')" "api_notifications(5)" "staff_by_email('hr@demo.local')"; do
+  out=$(Q "select onboarding.$q")
+  echo "$out" | jq -e . >/dev/null && [ "$out" != "null" ] && ok "$q" || bad "$q" "$out"
+done
+expect "detail ไม่มีเลขบัตรเต็ม" "$(Q "select onboarding.api_new_hire_detail('$PALM')::text like '%1100000000001%'")" f
+
+echo; echo "ผ่าน $pass / ไม่ผ่าน $fail"
+$P ${ADMIN_DB:-onboarding} -c "DROP DATABASE IF EXISTS obt"
+[ $fail -eq 0 ]

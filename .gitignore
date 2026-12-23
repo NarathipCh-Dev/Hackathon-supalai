@@ -1,0 +1,10 @@
+.env
+*.env.local
+bin/
+obj/
+.vs/
+.vscode/
+*.user
+node_modules/
+.next/
+.DS_Store

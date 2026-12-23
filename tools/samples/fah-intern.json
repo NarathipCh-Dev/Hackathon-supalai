@@ -1,0 +1,18 @@
+{
+  "employeeId": "EMP-DEMO-0003",
+  "manpowerRequestNo": "MP-2026-0150",
+  "titleTh": "นางสาว",
+  "firstNameTh": "ฟ้า",
+  "lastNameTh": "ฝึกงาน",
+  "nickname": "ฟ้า",
+  "gender": "female",
+  "email": "fah.intern@example.com",
+  "employmentType": "intern",
+  "contractEndDate": "{{START+120}}",
+  "hiredDate": "{{TODAY}}",
+  "startDate": "{{START+20}}",
+  "positionCode": "POS-MKT-INT",
+  "orgUnitCode": "ORG-MKT",
+  "locationCode": "HQ",
+  "managerEmail": "manager.mkt@demo.local"
+}

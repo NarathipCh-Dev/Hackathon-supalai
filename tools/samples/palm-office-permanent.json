@@ -1,0 +1,22 @@
+{
+  "employeeId": "EMP-DEMO-0001",
+  "manpowerRequestNo": "MP-2026-0123",
+  "titleTh": "นาย",
+  "firstNameTh": "ปาล์ม",
+  "lastNameTh": "ตัวอย่าง",
+  "firstNameEn": "Palm",
+  "lastNameEn": "Sample",
+  "nickname": "ปาล์ม",
+  "gender": "male",
+  "birthDate": "2003-05-10",
+  "nationalId": "1100000000001",
+  "email": "palm.sample@example.com",
+  "phone": "080-000-0001",
+  "employmentType": "permanent",
+  "hiredDate": "{{TODAY}}",
+  "startDate": "{{START+16}}",
+  "positionCode": "POS-FE",
+  "orgUnitCode": "ORG-IT-APP",
+  "locationCode": "HQ",
+  "managerEmail": "manager.it@demo.local"
+}

@@ -1,0 +1,40 @@
+# ระบบ Onboarding (ตามภาพสถาปัตยกรรม C2C HR: frontend Next.js -> backend .NET -> Onboarding DB PostgreSQL)
+# เริ่ม:  cp .env.example .env  (แก้ค่าในไฟล์)  แล้ว  docker compose up -d --build
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: onboarding
+      POSTGRES_USER: onboarding
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?ตั้งค่า POSTGRES_PASSWORD ใน .env}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      # สร้างตาราง + ข้อมูลตั้งต้น + ฟังก์ชัน + ข้อมูล demo ครั้งแรกที่ volume ยังว่าง (เรียงตามชื่อไฟล์)
+      - ./db:/docker-entrypoint-initdb.d:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U onboarding -d onboarding"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: ./backend/c2c_backend_onboarding
+    environment:
+      ConnectionStrings__Onboarding: "Host=db;Port=5432;Database=onboarding;Username=onboarding;Password=${POSTGRES_PASSWORD}"
+      Onboarding__EncryptionKey: ${ONBOARDING_ENCRYPTION_KEY:?ตั้งค่า ONBOARDING_ENCRYPTION_KEY ใน .env}
+      Onboarding__ManpowerApiKey: ${MANPOWER_API_KEY:?ตั้งค่า MANPOWER_API_KEY ใน .env}
+      Onboarding__PublicBaseUrl: ${PUBLIC_BASE_URL:-http://localhost:8080}
+      Auth__Mode: ${AUTH_MODE:-Demo}
+      Manpower__CallbackUrl: ${MANPOWER_CALLBACK_URL:-}
+      Manpower__CallbackApiKey: ${MANPOWER_CALLBACK_API_KEY:-}
+      TZ: Asia/Bangkok
+    ports:
+      - "${API_PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
