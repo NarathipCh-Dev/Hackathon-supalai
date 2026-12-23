@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>C2C.Onboarding</RootNamespace>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- ชั้นข้อมูลเรียกฟังก์ชันใน PostgreSQL ผ่าน Npgsql (ตัวเดียวกับที่ EF Core ใช้) -->
+    <PackageReference Include="Npgsql" Version="10.*" />
+  </ItemGroup>
+
+</Project>

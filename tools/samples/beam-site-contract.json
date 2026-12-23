@@ -1,0 +1,19 @@
+{
+  "employeeId": "EMP-DEMO-0002",
+  "manpowerRequestNo": "MP-2026-0145",
+  "titleTh": "นาย",
+  "firstNameTh": "บีม",
+  "lastNameTh": "หน้างาน",
+  "nickname": "บีม",
+  "gender": "male",
+  "email": "beam.site@example.com",
+  "phone": "080-000-0002",
+  "employmentType": "contract",
+  "contractEndDate": "{{START+365}}",
+  "hiredDate": "{{TODAY}}",
+  "startDate": "{{START+6}}",
+  "positionCode": "POS-SE",
+  "orgUnitCode": "ORG-CON-01",
+  "locationCode": "SITE01",
+  "managerEmail": "manager.site@demo.local"
+}
