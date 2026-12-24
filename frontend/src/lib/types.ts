@@ -169,7 +169,9 @@ export interface NotificationItem {
   template: string;
   channel: string;
   status: string;
-  to: string | null;
+  to?: string | null;
+  toUser?: string | null;
+  toTeam?: string | null;
   payload: Record<string, unknown> | null;
   createdAt: string;
   sentAt: string | null;

@@ -1,9 +1,24 @@
 "use client";
 
 import React, { useState } from "react";
+import {
+  Alert,
+  Box,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  Grid,
+  Grow,
+  IconButton,
+  MenuItem,
+  Paper,
+  Stack,
+  TextField,
+  Typography,
+} from "@mui/material";
 import { X, Sparkles, UserPlus, CheckCircle2 } from "lucide-react";
 import { addDaysIso } from "@/lib/api";
-import { useAnimatedPresence } from "@/lib/useAnimatedPresence";
 import { LiquidSegmentedControl } from "@/components/LiquidSegmentedControl";
 
 interface Props {
@@ -13,7 +28,6 @@ interface Props {
 }
 
 export function ImportHireModal({ open, onClose, onImported }: Props) {
-  const { mounted, visible } = useAnimatedPresence(open, 280);
   const [mode, setMode] = useState<"samples" | "custom">("samples");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,8 +46,6 @@ export function ImportHireModal({ open, onClose, onImported }: Props) {
     locationCode: "HQ",
     managerEmail: "manager.it@demo.local",
   });
-
-  if (!mounted) return null;
 
   async function handleImportSamples() {
     setLoading(true);
@@ -86,195 +98,224 @@ export function ImportHireModal({ open, onClose, onImported }: Props) {
   }
 
   return (
-    <div
-      className={`motion-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 ${
-        visible
-          ? "bg-black/45 opacity-100 backdrop-blur-[6px]"
-          : "pointer-events-none bg-black/0 opacity-0 backdrop-blur-none"
-      }`}
+    <Dialog
+      open={open}
+      onClose={onClose}
+      fullWidth
+      maxWidth="sm"
+      slots={{ transition: Grow }}
+      transitionDuration={260}
     >
-      <div className="absolute inset-0" onClick={onClose} aria-hidden />
-      <div
-        className={`motion-modal relative z-10 w-full max-w-lg rounded-[26px] border border-black/10 bg-white p-6 shadow-2xl dark:border-white/15 dark:bg-[#16181D] ${
-          visible ? "is-open" : "is-closed"
-        }`}
-      >
-        <div className="flex items-start justify-between">
-          <div>
-            <h2 className="text-lg font-bold tracking-tight text-neutral-900 dark:text-white">
+      <DialogTitle sx={{ pb: 1, pt: 3, px: 3 }}>
+        <Stack direction="row" alignItems="flex-start" justifyContent="space-between" spacing={2}>
+          <Box>
+            <Typography sx={{ fontSize: 18, fontWeight: 700, letterSpacing: "-0.02em" }}>
               รับพนักงานใหม่จาก Manpower
-            </h2>
-            <p className="mt-0.5 text-[12.5px] text-neutral-500 dark:text-neutral-400">
+            </Typography>
+            <Typography sx={{ mt: 0.25, fontSize: 12.5, color: "text.secondary" }}>
               ส่งข้อมูลผ่าน Integration API พร้อม API Key และ Idempotency-Key
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-neutral-100 text-neutral-600 hover:bg-neutral-200 dark:bg-white/10 dark:text-neutral-300"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+            </Typography>
+          </Box>
+          <IconButton size="small" onClick={onClose}>
+            <X size={18} />
+          </IconButton>
+        </Stack>
+      </DialogTitle>
 
-        {/* Mode switch with Liquid Water-Flow Pill */}
-        <div className="mt-4">
+      <DialogContent sx={{ px: 3, pb: 3 }}>
+        <Box sx={{ mt: 1 }}>
           <LiquidSegmentedControl
             fullWidth
             value={mode}
             onChange={setMode}
-            rebindKey={visible}
+            rebindKey={open}
             options={[
               { id: "samples", label: "ชุดตัวอย่าง Demo (3 คน)" },
               { id: "custom", label: "กรอกข้อมูลเอง" },
             ]}
           />
-        </div>
+        </Box>
 
         {error && (
-          <div className="mt-3 rounded-xl bg-rose-500/10 px-3.5 py-2.5 text-[12.5px] text-rose-600 dark:text-rose-300">
+          <Alert severity="error" sx={{ mt: 2, borderRadius: "14px" }}>
             {error}
-          </div>
+          </Alert>
         )}
 
         {mode === "samples" ? (
-          <div key="samples" className="mt-4 space-y-3 animate-inline-in">
-            <div className="space-y-2">
-              {[
-                {
-                  name: "ปาล์ม ตัวอย่าง (EMP-DEMO-0001)",
-                  desc: "Frontend Developer · ประจำ / ออฟฟิศ HQ · เริ่มอีก 16 วัน",
-                },
-                {
-                  name: "บีม หน้างาน (EMP-DEMO-0002)",
-                  desc: "วิศวกรสนาม · สัญญาจ้าง / ไซต์งาน (แผนเร่งด่วน + เบิก PPE)",
-                },
-                {
-                  name: "ฟ้า ฝึกงาน (EMP-DEMO-0003)",
-                  desc: "นักศึกษาฝึกงานการตลาด · ออฟฟิศ (ไม่มีทดลองงาน)",
-                },
-              ].map((item) => (
-                <div
-                  key={item.name}
-                  className="flex items-start gap-2.5 rounded-2xl border border-black/[0.07] bg-neutral-50/70 p-3 dark:border-white/10 dark:bg-white/[0.04]"
-                >
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#C89B3C]" />
-                  <div>
-                    <div className="text-[13px] font-semibold text-neutral-900 dark:text-white">
-                      {item.name}
-                    </div>
-                    <div className="text-[11.5px] text-neutral-500 dark:text-neutral-400">
-                      {item.desc}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
+          <Stack spacing={1.5} sx={{ mt: 2.5 }} className="animate-view-enter">
+            {[
+              {
+                name: "ปาล์ม ตัวอย่าง (EMP-DEMO-0001)",
+                desc: "Frontend Developer · ประจำ / ออฟฟิศ HQ · เริ่มอีก 16 วัน",
+              },
+              {
+                name: "บีม หน้างาน (EMP-DEMO-0002)",
+                desc: "วิศวกรสนาม · สัญญาจ้าง / ไซต์งาน (แผนเร่งด่วน + เบิก PPE)",
+              },
+              {
+                name: "ฟ้า ฝึกงาน (EMP-DEMO-0003)",
+                desc: "นักศึกษาฝึกงานการตลาด · ออฟฟิศ (ไม่มีทดลองงาน)",
+              },
+            ].map((item) => (
+              <Paper
+                key={item.name}
+                variant="outlined"
+                sx={{
+                  p: 1.75,
+                  borderRadius: "16px",
+                  display: "flex",
+                  alignItems: "flex-start",
+                  gap: 1.5,
+                }}
+              >
+                <CheckCircle2
+                  size={18}
+                  color="#C89B3C"
+                  style={{ flexShrink: 0, marginTop: 2 }}
+                />
+                <Box>
+                  <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>
+                    {item.name}
+                  </Typography>
+                  <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+                    {item.desc}
+                  </Typography>
+                </Box>
+              </Paper>
+            ))}
 
-            <button
-              type="button"
+            <Button
+              variant="contained"
+              color="primary"
+              fullWidth
+              size="large"
               disabled={loading}
+              startIcon={<Sparkles size={16} />}
               onClick={handleImportSamples}
-              className="mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-[#0D2545] py-3 text-[13.5px] font-semibold text-white ring-1 ring-[#D4AF37]/30 transition hover:bg-[#143561] disabled:opacity-50 dark:bg-gradient-to-r dark:from-[#E6C567] dark:to-[#C89B3C] dark:text-[#08182E]"
+              sx={{ mt: 1, py: 1.35 }}
             >
-              <Sparkles className="h-4 w-4 text-[#F0D588] dark:text-[#08182E]" />
               {loading
                 ? "กำลังส่งเข้า Backend..."
                 : "นำเข้าทั้ง 3 คนจาก Manpower ทันที"}
-            </button>
-          </div>
+            </Button>
+          </Stack>
         ) : (
-          <form
-            key="custom"
+          <Box
+            component="form"
             onSubmit={handleCustomSubmit}
-            className="mt-4 space-y-3 animate-inline-in"
+            sx={{ mt: 2.5 }}
+            className="animate-view-enter"
           >
-            <div className="grid grid-cols-2 gap-2.5">
-              <input
-                required
-                value={form.firstNameTh}
-                onChange={(e) =>
-                  setForm({ ...form, firstNameTh: e.target.value })
-                }
-                placeholder="ชื่อ (ไทย)"
-                className="rounded-xl border border-black/10 bg-transparent px-3 py-2 text-[13px] dark:border-white/15 dark:text-white"
-              />
-              <input
-                required
-                value={form.lastNameTh}
-                onChange={(e) =>
-                  setForm({ ...form, lastNameTh: e.target.value })
-                }
-                placeholder="นามสกุล (ไทย)"
-                className="rounded-xl border border-black/10 bg-transparent px-3 py-2 text-[13px] dark:border-white/15 dark:text-white"
-              />
-              <input
-                value={form.nickname}
-                onChange={(e) => setForm({ ...form, nickname: e.target.value })}
-                placeholder="ชื่อเล่น"
-                className="rounded-xl border border-black/10 bg-transparent px-3 py-2 text-[13px] dark:border-white/15 dark:text-white"
-              />
-              <input
-                type="date"
-                required
-                value={form.startDate}
-                onChange={(e) =>
-                  setForm({ ...form, startDate: e.target.value })
-                }
-                className="rounded-xl border border-black/10 bg-transparent px-3 py-2 text-[13px] dark:border-white/15 dark:text-white"
-              />
-              <select
-                value={form.employmentType}
-                onChange={(e) =>
-                  setForm({ ...form, employmentType: e.target.value })
-                }
-                className="rounded-xl border border-black/10 bg-white px-3 py-2 text-[13px] dark:border-white/15 dark:bg-neutral-900 dark:text-white"
-              >
-                <option value="permanent">ประจำ (Permanent)</option>
-                <option value="contract">สัญญาจ้าง (Contract)</option>
-                <option value="intern">นักศึกษาฝึกงาน (Intern)</option>
-              </select>
-              <select
-                value={form.locationCode}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    locationCode: e.target.value,
-                    positionCode:
-                      e.target.value === "SITE01" ? "POS-SE" : "POS-FE",
-                    orgUnitCode:
-                      e.target.value === "SITE01" ? "ORG-CON-01" : "ORG-IT-APP",
-                    managerEmail:
-                      e.target.value === "SITE01"
-                        ? "manager.site@demo.local"
-                        : "manager.it@demo.local",
-                  })
-                }
-                className="rounded-xl border border-black/10 bg-white px-3 py-2 text-[13px] dark:border-white/15 dark:bg-neutral-900 dark:text-white"
-              >
-                <option value="HQ">สำนักงานใหญ่ (ออฟฟิศ)</option>
-                <option value="SITE01">ไซต์ก่อสร้าง (หน้างาน + PPE)</option>
-              </select>
-            </div>
-            <input
-              type="email"
-              required
-              value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
-              placeholder="อีเมลส่วนตัว"
-              className="w-full rounded-xl border border-black/10 bg-transparent px-3 py-2 text-[13px] dark:border-white/15 dark:text-white"
-            />
-            <button
+            <Grid container spacing={1.5}>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField
+                  label="ชื่อ (ไทย)"
+                  required
+                  fullWidth
+                  size="small"
+                  value={form.firstNameTh}
+                  onChange={(e) => setForm({ ...form, firstNameTh: e.target.value })}
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField
+                  label="นามสกุล (ไทย)"
+                  required
+                  fullWidth
+                  size="small"
+                  value={form.lastNameTh}
+                  onChange={(e) => setForm({ ...form, lastNameTh: e.target.value })}
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField
+                  label="ชื่อเล่น"
+                  fullWidth
+                  size="small"
+                  value={form.nickname}
+                  onChange={(e) => setForm({ ...form, nickname: e.target.value })}
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField
+                  label="วันเริ่มงาน"
+                  type="date"
+                  required
+                  fullWidth
+                  size="small"
+                  slotProps={{ inputLabel: { shrink: true } }}
+                  value={form.startDate}
+                  onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField
+                  select
+                  label="ประเภทการจ้าง"
+                  fullWidth
+                  size="small"
+                  value={form.employmentType}
+                  onChange={(e) => setForm({ ...form, employmentType: e.target.value })}
+                >
+                  <MenuItem value="permanent">ประจำ (Permanent)</MenuItem>
+                  <MenuItem value="contract">สัญญาจ้าง (Contract)</MenuItem>
+                  <MenuItem value="intern">นักศึกษาฝึกงาน (Intern)</MenuItem>
+                </TextField>
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField
+                  select
+                  label="สถานที่ทำงาน"
+                  fullWidth
+                  size="small"
+                  value={form.locationCode}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      locationCode: e.target.value,
+                      positionCode: e.target.value === "SITE01" ? "POS-SE" : "POS-FE",
+                      orgUnitCode:
+                        e.target.value === "SITE01" ? "ORG-CON-01" : "ORG-IT-APP",
+                      managerEmail:
+                        e.target.value === "SITE01"
+                          ? "manager.site@demo.local"
+                          : "manager.it@demo.local",
+                    })
+                  }
+                >
+                  <MenuItem value="HQ">สำนักงานใหญ่ (ออฟฟิศ)</MenuItem>
+                  <MenuItem value="SITE01">ไซต์ก่อสร้าง (หน้างาน + PPE)</MenuItem>
+                </TextField>
+              </Grid>
+              <Grid size={{ xs: 12 }}>
+                <TextField
+                  label="อีเมลส่วนตัว"
+                  type="email"
+                  required
+                  fullWidth
+                  size="small"
+                  value={form.email}
+                  onChange={(e) => setForm({ ...form, email: e.target.value })}
+                />
+              </Grid>
+            </Grid>
+
+            <Button
               type="submit"
+              variant="contained"
+              color="primary"
+              fullWidth
+              size="large"
               disabled={loading}
-              className="flex w-full items-center justify-center gap-2 rounded-full bg-neutral-900 py-3 text-[13.5px] font-semibold text-white transition hover:bg-neutral-800 disabled:opacity-50 dark:bg-white dark:text-neutral-950"
+              startIcon={<UserPlus size={16} />}
+              sx={{ mt: 2.5, py: 1.35 }}
             >
-              <UserPlus className="h-4 w-4" />
               {loading ? "กำลังบันทึก..." : "เพิ่มพนักงานใหม่"}
-            </button>
-          </form>
+            </Button>
+          </Box>
         )}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

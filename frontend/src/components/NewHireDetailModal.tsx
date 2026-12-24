@@ -2,13 +2,30 @@
 
 import React, { useEffect, useState } from "react";
 import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  Collapse,
+  Divider,
+  Drawer,
+  Grid,
+  IconButton,
+  Paper,
+  Skeleton,
+  Stack,
+  TextField,
+  Tooltip,
+  Typography,
+  useTheme,
+} from "@mui/material";
+import {
   X,
   Eye,
   ShieldCheck,
   CalendarClock,
   CheckCircle2,
   Clock,
-  AlertTriangle,
   FileText,
   Gift,
   Sparkles,
@@ -17,7 +34,6 @@ import {
   UserCheck,
 } from "lucide-react";
 import { api, formatThaiDate } from "@/lib/api";
-import { useAnimatedPresence } from "@/lib/useAnimatedPresence";
 import { LiquidSegmentedControl } from "@/components/LiquidSegmentedControl";
 import {
   BENEFIT_STATUS_LABELS,
@@ -48,7 +64,9 @@ export function NewHireDetailModal({
   onOpenTaskComplete,
   onGenerateActionLink,
 }: Props) {
-  const { mounted, visible } = useAnimatedPresence(Boolean(hireId), 340);
+  const theme = useTheme();
+  const isDark = theme.palette.mode === "dark";
+
   const [detail, setDetail] = useState<NewHireDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -67,7 +85,7 @@ export function NewHireDetailModal({
   const [outcome, setOutcome] = useState<"pass" | "extend" | "fail">("pass");
   const [scores, setScores] = useState({
     GOALS: 4,
-    QUALITY: 4,
+    LEARNING: 4,
     TEAMWORK: 5,
     DISCIPLINE: 5,
   });
@@ -77,9 +95,7 @@ export function NewHireDetailModal({
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!hireId) {
-      return;
-    }
+    if (!hireId) return;
     let cancelled = false;
     setLoading(true);
     setError(null);
@@ -105,8 +121,6 @@ export function NewHireDetailModal({
     };
   }, [hireId, demoUser]);
 
-  if (!mounted) return null;
-
   async function refresh() {
     if (!hireId) return;
     const d = await api.getNewHireDetail(demoUser, hireId);
@@ -118,7 +132,6 @@ export function NewHireDetailModal({
     if (!detail) return;
     setBusy(true);
     try {
-      // Automatically assign Buddy (พี่ต้น) for demo convenience if available
       let buddyId: string | undefined;
       try {
         const buddy = await api.getMe("buddy@demo.local");
@@ -211,554 +224,571 @@ export function NewHireDetailModal({
   }
 
   return (
-    <div
-      className={`motion-backdrop fixed inset-0 z-50 flex justify-end ${
-        visible
-          ? "bg-black/40 opacity-100 backdrop-blur-[5px]"
-          : "pointer-events-none bg-black/0 opacity-0 backdrop-blur-none"
-      }`}
+    <Drawer
+      anchor="right"
+      open={Boolean(hireId)}
+      onClose={onClose}
+      transitionDuration={320}
+      slotProps={{
+        paper: {
+          sx: {
+            width: "100%",
+            maxWidth: 680,
+            display: "flex",
+            flexDirection: "column",
+          },
+        },
+      }}
     >
-      <div
-        className="absolute inset-0"
-        onClick={onClose}
-        aria-hidden
-      />
-      <div
-        className={`motion-drawer relative z-10 flex h-full w-full max-w-2xl flex-col bg-[#F4F2ED] shadow-2xl dark:bg-[#08111F] border-l border-[#0D2545]/10 dark:border-[#D4AF37]/20 ${
-          visible ? "is-open" : "is-closed"
-        }`}
+      {/* Header */}
+      <Box
+        sx={{
+          px: 3,
+          py: 2.5,
+          bgcolor: "background.paper",
+          borderBottom: "1px solid",
+          borderColor: "divider",
+          display: "flex",
+          alignItems: "flex-start",
+          justifyContent: "space-between",
+          gap: 2,
+        }}
       >
-        {/* Header */}
-        <div className="flex items-start justify-between gap-4 border-b border-[#0D2545]/[0.08] bg-white px-6 py-5 dark:border-[#D4AF37]/15 dark:bg-[#0D1A2E]">
-          <div className="min-w-0">
-            {detail ? (
-              <>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-xl font-bold tracking-tight text-[#0D2545] dark:text-white">
-                    {detail.name}
-                  </h2>
-                  <span className="rounded-full bg-[#0D2545] px-2.5 py-0.5 text-[11px] font-semibold text-[#F0D588] dark:bg-[#D4AF37] dark:text-[#08182E]">
-                    {STATUS_LABELS[detail.status] ?? detail.status}
-                  </span>
-                  {detail.isUrgent && (
-                    <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
-                      แผนเร่งด่วน
-                    </span>
-                  )}
-                </div>
-                <p className="mt-1 text-[13px] text-neutral-500 dark:text-neutral-400">
-                  {detail.position || "—"} · {detail.orgUnit || "—"} ·{" "}
-                  {EMPLOYMENT_LABELS[detail.employmentType] ??
-                    detail.employmentType}{" "}
-                  / {WORKMODE_LABELS[detail.workMode] ?? detail.workMode}
-                </p>
-              </>
-            ) : (
-              <div className="h-6 w-48 animate-pulse rounded-lg bg-neutral-200 dark:bg-white/10" />
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-black/10 bg-white text-neutral-600 transition hover:bg-neutral-100 dark:border-white/10 dark:bg-white/5 dark:text-neutral-300 dark:hover:bg-white/10"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+        <Box sx={{ minWidth: 0 }}>
+          {detail ? (
+            <>
+              <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1}>
+                <Typography
+                  sx={{
+                    fontSize: 20,
+                    fontWeight: 700,
+                    letterSpacing: "-0.02em",
+                    color: isDark ? "#FFF" : "#0D2545",
+                  }}
+                >
+                  {detail.name}
+                </Typography>
+                <Chip
+                  size="small"
+                  label={STATUS_LABELS[detail.status] ?? detail.status}
+                  sx={{
+                    bgcolor: isDark ? "#D4AF37" : "#0D2545",
+                    color: isDark ? "#08182E" : "#F0D588",
+                    fontSize: 11,
+                  }}
+                />
+                {detail.isUrgent && (
+                  <Chip
+                    size="small"
+                    label="แผนเร่งด่วน"
+                    sx={{
+                      bgcolor: "rgba(217, 119, 6, 0.14)",
+                      color: isDark ? "#FBBF24" : "#B45309",
+                      fontSize: 11,
+                    }}
+                  />
+                )}
+              </Stack>
+              <Typography sx={{ mt: 0.5, fontSize: 13, color: "text.secondary" }}>
+                {detail.position || "—"} · {detail.orgUnit || "—"} ·{" "}
+                {EMPLOYMENT_LABELS[detail.employmentType] ?? detail.employmentType} /{" "}
+                {WORKMODE_LABELS[detail.workMode] ?? detail.workMode}
+              </Typography>
+            </>
+          ) : (
+            <Skeleton width={200} height={32} />
+          )}
+        </Box>
+        <IconButton onClick={onClose} sx={{ border: "1px solid", borderColor: "divider" }}>
+          <X size={18} />
+        </IconButton>
+      </Box>
 
-        {/* Body */}
-        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+      {/* Body */}
+      <Box sx={{ flex: 1, overflowY: "auto", p: 3 }}>
+        <Stack spacing={2.5}>
           {error && (
-            <div className="flex items-center gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-[13px] text-rose-700 dark:text-rose-300">
-              <AlertTriangle className="h-4 w-4 shrink-0" />
-              <span>{error}</span>
-            </div>
+            <Alert severity="error" sx={{ borderRadius: "16px" }}>
+              {error}
+            </Alert>
           )}
 
           {loading && !detail ? (
-            <div className="space-y-3">
-              <div className="h-28 animate-pulse rounded-2xl bg-neutral-200/70 dark:bg-white/5" />
-              <div className="h-48 animate-pulse rounded-2xl bg-neutral-200/70 dark:bg-white/5" />
-            </div>
+            <Stack spacing={1.5}>
+              <Skeleton variant="rounded" height={110} sx={{ borderRadius: "20px" }} />
+              <Skeleton variant="rounded" height={200} sx={{ borderRadius: "20px" }} />
+            </Stack>
           ) : detail ? (
             <>
-              {/* Summary Hero Card + Quick Info */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="talmo-hero-card p-4">
-                  <div className="text-[11px] font-medium text-[#B8C7DC]">
-                    ความพร้อมวันแรก
-                  </div>
-                  <div className="mt-1 text-3xl font-bold tracking-tight tabular-nums">
-                    {detail.readiness ? `${detail.readiness.pct}%` : "0%"}
-                  </div>
-                  <div className="mt-1 text-[11.5px] text-[#F0D588]">
-                    {detail.readiness
-                      ? `เสร็จแล้ว ${detail.readiness.done}/${detail.readiness.total} รายการสำคัญ`
-                      : "รอ HR ยืนยันสร้างแผน"}
-                  </div>
-                </div>
+              {/* Summary Cards */}
+              <Grid container spacing={1.5}>
+                <Grid size={{ xs: 12, sm: 4 }}>
+                  <Box className="talmo-hero-card" sx={{ p: 2, height: "100%" }}>
+                    <Typography sx={{ fontSize: 11, color: "#B8C7DC" }}>
+                      ความพร้อมวันแรก
+                    </Typography>
+                    <Typography
+                      className="tabular-nums"
+                      sx={{ mt: 0.5, fontSize: 30, fontWeight: 700, lineHeight: 1.1 }}
+                    >
+                      {detail.readiness ? `${detail.readiness.pct}%` : "0%"}
+                    </Typography>
+                    <Typography sx={{ mt: 0.75, fontSize: 11.5, color: "#F0D588" }}>
+                      {detail.readiness
+                        ? `เสร็จแล้ว ${detail.readiness.done}/${detail.readiness.total} รายการสำคัญ`
+                        : "รอ HR ยืนยันสร้างแผน"}
+                    </Typography>
+                  </Box>
+                </Grid>
 
-                <div className="talmo-card p-4">
-                  <div className="text-[11px] font-medium text-neutral-500">
-                    วันเริ่มงาน / ครบทดลองงาน
-                  </div>
-                  <div className="mt-1 text-[15px] font-bold text-neutral-900 dark:text-white">
-                    {formatThaiDate(detail.startDate)}
-                  </div>
-                  <div className="mt-1 text-[11.5px] text-neutral-500 dark:text-neutral-400">
-                    ครบโปร:{" "}
-                    {detail.probationEndDate
-                      ? formatThaiDate(detail.probationEndDate)
-                      : "ไม่มีทดลองงาน"}
-                  </div>
-                </div>
+                <Grid size={{ xs: 12, sm: 4 }}>
+                  <Paper variant="outlined" sx={{ p: 2, borderRadius: "18px", height: "100%" }}>
+                    <Typography sx={{ fontSize: 11, color: "text.secondary" }}>
+                      วันเริ่มงาน / ครบโปร
+                    </Typography>
+                    <Typography sx={{ mt: 0.75, fontSize: 15, fontWeight: 700 }}>
+                      {formatThaiDate(detail.startDate)}
+                    </Typography>
+                    <Typography sx={{ mt: 0.5, fontSize: 11.5, color: "text.secondary" }}>
+                      ครบโปร:{" "}
+                      {detail.probationEndDate
+                        ? formatThaiDate(detail.probationEndDate)
+                        : "ไม่มีทดลองงาน"}
+                    </Typography>
+                  </Paper>
+                </Grid>
 
-                <div className="talmo-card p-4">
-                  <div className="text-[11px] font-medium text-neutral-500">
-                    หัวหน้างาน · Buddy
-                  </div>
-                  <div className="mt-1 truncate text-[13.5px] font-semibold text-neutral-900 dark:text-white">
-                    {detail.manager || "—"}
-                  </div>
-                  <div className="mt-1 truncate text-[12px] text-neutral-500 dark:text-neutral-400">
-                    Buddy: {detail.buddy || "ยังไม่กำหนด"}
-                  </div>
-                </div>
-              </div>
+                <Grid size={{ xs: 12, sm: 4 }}>
+                  <Paper variant="outlined" sx={{ p: 2, borderRadius: "18px", height: "100%" }}>
+                    <Typography sx={{ fontSize: 11, color: "text.secondary" }}>
+                      หัวหน้างาน · Buddy
+                    </Typography>
+                    <Typography noWrap sx={{ mt: 0.75, fontSize: 13.5, fontWeight: 600 }}>
+                      {detail.manager || "—"}
+                    </Typography>
+                    <Typography noWrap sx={{ mt: 0.5, fontSize: 12, color: "text.secondary" }}>
+                      Buddy: {detail.buddy || "ยังไม่กำหนด"}
+                    </Typography>
+                  </Paper>
+                </Grid>
+              </Grid>
 
-              {/* PDPA & Employee Metadata */}
-              <div className="talmo-card flex flex-wrap items-center justify-between gap-3 p-4">
-                <div className="space-y-1 text-[12.5px]">
-                  <div className="flex items-center gap-2 text-neutral-500 dark:text-neutral-400">
-                    <ShieldCheck className="h-4 w-4 text-[#C89B3C]" />
-                    <span>รหัสพนักงาน:</span>
-                    <strong className="text-[#0D2545] dark:text-white">
+              {/* PDPA Card */}
+              <Paper
+                variant="outlined"
+                sx={{
+                  p: 2,
+                  borderRadius: "18px",
+                  display: "flex",
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 1.5,
+                }}
+              >
+                <Stack spacing={0.5} sx={{ fontSize: 12.5 }}>
+                  <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap">
+                    <ShieldCheck size={16} color="#C89B3C" />
+                    <Typography sx={{ fontSize: 12.5, color: "text.secondary" }}>
+                      รหัสพนักงาน:
+                    </Typography>
+                    <Typography sx={{ fontSize: 12.5, fontWeight: 700 }}>
                       {detail.employeeId}
-                    </strong>
+                    </Typography>
                     {detail.companyEmail && (
-                      <>
-                        <span>·</span>
-                        <span className="text-[#8C6D23] dark:text-[#F0D588]">
-                          {detail.companyEmail}
-                        </span>
-                      </>
+                      <Typography sx={{ fontSize: 12.5, color: isDark ? "#F0D588" : "#8C6D23" }}>
+                        · {detail.companyEmail}
+                      </Typography>
                     )}
-                  </div>
-                  <div className="flex items-center gap-2 text-neutral-500 dark:text-neutral-400">
-                    <span>เลขบัตรประชาชน (PDPA):</span>
-                    <code className="rounded bg-neutral-100 px-2 py-0.5 text-[12px] font-semibold text-neutral-900 dark:bg-white/10 dark:text-white">
+                  </Stack>
+                  <Stack direction="row" alignItems="center" spacing={1}>
+                    <Typography sx={{ fontSize: 12.5, color: "text.secondary" }}>
+                      เลขบัตรประชาชน (PDPA):
+                    </Typography>
+                    <Box
+                      component="code"
+                      sx={{
+                        px: 1,
+                        py: 0.25,
+                        borderRadius: 1,
+                        fontSize: 12,
+                        fontWeight: 700,
+                        bgcolor: "action.hover",
+                      }}
+                    >
                       {revealedId || detail.nationalIdMasked || "ไม่มีข้อมูล"}
-                    </code>
-                  </div>
-                </div>
+                    </Box>
+                  </Stack>
+                </Stack>
 
                 {isHr && detail.nationalIdMasked && !revealedId && (
-                  <button
-                    type="button"
+                  <Button
+                    variant="outlined"
+                    size="small"
                     disabled={revealing}
+                    startIcon={<Eye size={14} />}
                     onClick={handleRevealNationalId}
-                    className="flex items-center gap-1.5 rounded-full border border-black/10 bg-white px-3.5 py-1.5 text-[12px] font-semibold text-neutral-800 transition hover:bg-neutral-100 disabled:opacity-50 dark:border-white/15 dark:bg-white/5 dark:text-white dark:hover:bg-white/10"
                   >
-                    <Eye className="h-3.5 w-3.5" />
                     {revealing ? "กำลังถอดรหัส..." : "ดูเลขเต็ม (Audit)"}
-                  </button>
+                  </Button>
                 )}
-              </div>
+              </Paper>
 
-              {/* Action Bar */}
-              <div className="flex flex-wrap items-center gap-2">
+              {/* Action Buttons */}
+              <Stack direction="row" flexWrap="wrap" gap={1}>
                 {isHr && detail.status === "pending_confirmation" && (
-                  <button
-                    type="button"
+                  <Button
+                    variant="contained"
+                    color="primary"
                     disabled={busy}
+                    startIcon={<UserCheck size={16} />}
                     onClick={handleConfirm}
-                    className="flex items-center gap-2 rounded-full bg-[#0D2545] px-4 py-2 text-[13px] font-semibold text-white shadow-sm ring-1 ring-[#D4AF37]/30 transition hover:bg-[#143561] disabled:opacity-50 dark:bg-gradient-to-r dark:from-[#E6C567] dark:to-[#C89B3C] dark:text-[#08182E]"
                   >
-                    <UserCheck className="h-4 w-4" />
                     {busy ? "กำลังสร้างแผน..." : "ยืนยัน & สร้างแผน 119 วัน"}
-                  </button>
+                  </Button>
                 )}
 
                 {isHr &&
-                  ["pending_confirmation", "preboarding"].includes(
-                    detail.status
-                  ) && (
-                    <button
-                      type="button"
+                  ["pending_confirmation", "preboarding"].includes(detail.status) && (
+                    <Button
+                      variant="outlined"
+                      startIcon={<CalendarClock size={16} />}
                       onClick={() => setRescheduleOpen((v) => !v)}
-                      className="flex items-center gap-1.5 rounded-full border border-black/10 bg-white px-4 py-2 text-[13px] font-medium text-neutral-800 transition hover:bg-neutral-100 dark:border-white/15 dark:bg-white/5 dark:text-white dark:hover:bg-white/10"
                     >
-                      <CalendarClock className="h-4 w-4" />
                       เลื่อนวันเริ่มงาน
-                    </button>
+                    </Button>
                   )}
 
                 {["onboarding", "probation_extended"].includes(detail.status) &&
                   detail.probationEndDate && (
-                    <button
-                      type="button"
+                    <Button
+                      variant="contained"
+                      color="secondary"
+                      startIcon={<Award size={16} />}
                       onClick={() => setProbationOpen((v) => !v)}
-                      className="flex items-center gap-1.5 rounded-full bg-emerald-600 px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-emerald-700"
                     >
-                      <Award className="h-4 w-4" />
                       ประเมินทดลองงาน
-                    </button>
+                    </Button>
                   )}
-              </div>
+              </Stack>
 
-              {/* Reschedule inline form */}
-              {rescheduleOpen && (
-                <form
+              {/* Reschedule Form */}
+              <Collapse in={rescheduleOpen}>
+                <Paper
+                  component="form"
                   onSubmit={handleReschedule}
-                  className="talmo-card space-y-3 p-4 animate-inline-in"
+                  variant="outlined"
+                  sx={{ p: 2, borderRadius: "18px" }}
                 >
-                  <div className="text-[13px] font-semibold text-neutral-900 dark:text-white">
+                  <Typography sx={{ fontSize: 13.5, fontWeight: 600, mb: 1.5 }}>
                     เลื่อนวันเริ่มงาน (งานและสวัสดิการจะเลื่อนตามอัตโนมัติ)
-                  </div>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <input
-                      type="date"
-                      required
-                      value={newStartDate}
-                      onChange={(e) => setNewStartDate(e.target.value)}
-                      className="rounded-xl border border-black/10 bg-white px-3 py-2 text-[13px] dark:border-white/15 dark:bg-neutral-900 dark:text-white"
-                    />
-                    <input
-                      type="text"
-                      value={rescheduleReason}
-                      onChange={(e) => setRescheduleReason(e.target.value)}
-                      placeholder="เหตุผลการเลื่อนวัน"
-                      className="rounded-xl border border-black/10 bg-white px-3 py-2 text-[13px] dark:border-white/15 dark:bg-neutral-900 dark:text-white"
-                    />
-                  </div>
-                  <div className="flex justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setRescheduleOpen(false)}
-                      className="rounded-full px-3.5 py-1.5 text-[12.5px] text-neutral-500"
-                    >
+                  </Typography>
+                  <Grid container spacing={1.5}>
+                    <Grid size={{ xs: 12, sm: 6 }}>
+                      <TextField
+                        type="date"
+                        required
+                        fullWidth
+                        size="small"
+                        value={newStartDate}
+                        onChange={(e) => setNewStartDate(e.target.value)}
+                      />
+                    </Grid>
+                    <Grid size={{ xs: 12, sm: 6 }}>
+                      <TextField
+                        fullWidth
+                        size="small"
+                        placeholder="เหตุผลการเลื่อนวัน"
+                        value={rescheduleReason}
+                        onChange={(e) => setRescheduleReason(e.target.value)}
+                      />
+                    </Grid>
+                  </Grid>
+                  <Stack direction="row" justifyContent="flex-end" spacing={1} sx={{ mt: 1.5 }}>
+                    <Button size="small" onClick={() => setRescheduleOpen(false)}>
                       ยกเลิก
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={busy}
-                      className="rounded-full bg-neutral-900 px-4 py-1.5 text-[12.5px] font-semibold text-white dark:bg-white dark:text-neutral-950"
-                    >
+                    </Button>
+                    <Button type="submit" size="small" variant="contained" disabled={busy}>
                       บันทึกวันใหม่
-                    </button>
-                  </div>
-                </form>
-              )}
+                    </Button>
+                  </Stack>
+                </Paper>
+              </Collapse>
 
-              {/* Probation Review inline form */}
-              {probationOpen && (
-                <form
+              {/* Probation Review Form */}
+              <Collapse in={probationOpen}>
+                <Paper
+                  component="form"
                   onSubmit={handleSubmitProbation}
-                  className="talmo-card space-y-3 p-4 animate-inline-in"
+                  variant="outlined"
+                  sx={{ p: 2, borderRadius: "18px" }}
                 >
-                  <div className="text-[13.5px] font-semibold text-neutral-900 dark:text-white">
+                  <Typography sx={{ fontSize: 13.5, fontWeight: 600, mb: 1.5 }}>
                     ส่งผลประเมินทดลองงาน (ผ่านโปร = ส่งกลับ Manpower ผ่าน Outbox)
-                  </div>
-                  <div className="flex gap-2">
+                  </Typography>
+                  <Stack direction="row" spacing={1} sx={{ mb: 1.5 }}>
                     {(["pass", "extend", "fail"] as const).map((o) => (
-                      <button
+                      <Button
                         key={o}
-                        type="button"
+                        size="small"
+                        variant={outcome === o ? "contained" : "outlined"}
                         onClick={() => setOutcome(o)}
-                        className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition ${
-                          outcome === o
-                            ? "bg-neutral-900 text-white dark:bg-emerald-500 dark:text-neutral-950"
-                            : "bg-neutral-100 text-neutral-600 dark:bg-white/10 dark:text-neutral-300"
-                        }`}
                       >
-                        {o === "pass"
-                          ? "ผ่านทดลองงาน"
-                          : o === "extend"
-                          ? "ขยายเวลา"
-                          : "ไม่ผ่าน"}
-                      </button>
+                        {o === "pass" ? "ผ่านทดลองงาน" : o === "extend" ? "ขยายเวลา" : "ไม่ผ่าน"}
+                      </Button>
                     ))}
-                  </div>
-                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                    {(Object.keys(scores) as Array<keyof typeof scores>).map(
-                      (k) => (
-                        <label
-                          key={k}
-                          className="rounded-xl border border-black/[0.08] p-2.5 text-[11.5px] dark:border-white/10"
-                        >
-                          <div className="font-semibold text-neutral-500">
-                            {k}
-                          </div>
-                          <input
-                            type="number"
-                            min={1}
-                            max={5}
-                            value={scores[k]}
-                            onChange={(e) =>
-                              setScores({
-                                ...scores,
-                                [k]: Number(e.target.value),
-                              })
-                            }
-                            className="mt-1 w-full bg-transparent text-base font-bold text-neutral-900 outline-none dark:text-white"
-                          />
-                        </label>
-                      )
-                    )}
-                  </div>
-                  <textarea
+                  </Stack>
+                  <Grid container spacing={1.25} sx={{ mb: 1.5 }}>
+                    {(Object.keys(scores) as Array<keyof typeof scores>).map((k) => (
+                      <Grid size={{ xs: 6, sm: 3 }} key={k}>
+                        <TextField
+                          type="number"
+                          label={k}
+                          size="small"
+                          fullWidth
+                          slotProps={{ htmlInput: { min: 1, max: 5 } }}
+                          value={scores[k]}
+                          onChange={(e) =>
+                            setScores({ ...scores, [k]: Number(e.target.value) })
+                          }
+                        />
+                      </Grid>
+                    ))}
+                  </Grid>
+                  <TextField
+                    multiline
                     rows={2}
+                    fullWidth
+                    size="small"
                     value={probationComment}
                     onChange={(e) => setProbationComment(e.target.value)}
-                    className="w-full rounded-xl border border-black/10 bg-white px-3 py-2 text-[13px] dark:border-white/15 dark:bg-neutral-900 dark:text-white"
                   />
-                  <div className="flex justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setProbationOpen(false)}
-                      className="rounded-full px-3.5 py-1.5 text-[12.5px] text-neutral-500"
-                    >
+                  <Stack direction="row" justifyContent="flex-end" spacing={1} sx={{ mt: 1.5 }}>
+                    <Button size="small" onClick={() => setProbationOpen(false)}>
                       ยกเลิก
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={busy}
-                      className="rounded-full bg-emerald-600 px-4 py-1.5 text-[12.5px] font-semibold text-white"
-                    >
+                    </Button>
+                    <Button type="submit" size="small" variant="contained" disabled={busy}>
                       {isHr ? "ส่งและยืนยันผลทันที" : "ส่งผลประเมิน"}
-                    </button>
-                  </div>
-                </form>
-              )}
+                    </Button>
+                  </Stack>
+                </Paper>
+              </Collapse>
 
-              {/* Sub-tabs with Liquid Water-Flow Pill */}
-              <div className="overflow-x-auto pb-0.5">
+              {/* Sub-tabs */}
+              <Box sx={{ overflowX: "auto", pb: 0.5 }}>
                 <LiquidSegmentedControl
                   value={subTab}
                   onChange={setSubTab}
-                  rebindKey={`${detail.id}-${visible}`}
+                  rebindKey={`${detail.id}-${Boolean(hireId)}`}
                   options={[
                     { id: "tasks", label: `งาน (${detail.tasks?.length ?? 0})` },
-                    {
-                      id: "milestones",
-                      label: `ไทม์ไลน์ (${detail.milestones?.length ?? 0})`,
-                    },
-                    {
-                      id: "documents",
-                      label: `เอกสาร (${detail.documents?.length ?? 0})`,
-                    },
-                    {
-                      id: "benefits",
-                      label: `สวัสดิการ (${detail.benefits?.length ?? 0})`,
-                    },
+                    { id: "milestones", label: `ไทม์ไลน์ (${detail.milestones?.length ?? 0})` },
+                    { id: "documents", label: `เอกสาร (${detail.documents?.length ?? 0})` },
+                    { id: "benefits", label: `สวัสดิการ (${detail.benefits?.length ?? 0})` },
                     { id: "history", label: "ประวัติ" },
                   ]}
                 />
-              </div>
+              </Box>
 
-              {/* Sub-tab content */}
+              {/* Sub-tab Content */}
               {subTab === "tasks" && (
-                <div key="tasks" className="space-y-2 animate-inline-in">
+                <Stack spacing={1} className="animate-view-enter">
                   {detail.tasks && detail.tasks.length > 0 ? (
                     detail.tasks.map((t) => (
-                      <div
+                      <Paper
                         key={t.id}
-                        className="talmo-card flex flex-wrap items-center justify-between gap-3 p-3.5"
+                        variant="outlined"
+                        sx={{
+                          p: 1.75,
+                          borderRadius: "16px",
+                          display: "flex",
+                          flexWrap: "wrap",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 1.5,
+                        }}
                       >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
+                        <Box sx={{ flex: 1, minWidth: 200 }}>
+                          <Stack direction="row" alignItems="center" flexWrap="wrap" gap={0.75}>
                             {t.status === "done" ? (
-                              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
+                              <CheckCircle2 size={16} color="#C89B3C" />
                             ) : (
-                              <Clock className="h-4 w-4 shrink-0 text-neutral-400" />
+                              <Clock size={16} color="#94A3B8" />
                             )}
-                            <span
-                              className={`text-[13.5px] font-semibold ${
-                                t.status === "done"
-                                  ? "line-through text-neutral-400"
-                                  : "text-neutral-900 dark:text-white"
-                              }`}
+                            <Typography
+                              sx={{
+                                fontSize: 13.5,
+                                fontWeight: 600,
+                                textDecoration: t.status === "done" ? "line-through" : "none",
+                                color: t.status === "done" ? "text.secondary" : "text.primary",
+                              }}
                             >
                               {t.title}
-                            </span>
+                            </Typography>
                             {t.team && (
-                              <span className="rounded-md bg-neutral-100 px-1.5 py-0.5 text-[10.5px] font-bold text-neutral-600 dark:bg-white/10 dark:text-neutral-300">
-                                {t.team}
-                              </span>
+                              <Chip size="small" label={t.team} sx={{ height: 20, fontSize: 10.5 }} />
                             )}
                             {t.blocksDay1 && (
-                              <span className="rounded-md bg-neutral-900/10 px-1.5 py-0.5 text-[10px] font-semibold text-neutral-800 dark:bg-emerald-500/20 dark:text-emerald-300">
-                                สำคัญวันแรก
-                              </span>
+                              <Chip
+                                size="small"
+                                label="สำคัญวันแรก"
+                                sx={{
+                                  height: 20,
+                                  fontSize: 10,
+                                  bgcolor: isDark
+                                    ? "rgba(212,175,55,0.2)"
+                                    : "rgba(13,37,69,0.08)",
+                                  color: isDark ? "#F0D588" : "#0D2545",
+                                }}
+                              />
                             )}
-                          </div>
-                          <div className="mt-1 flex flex-wrap items-center gap-2 pl-6 text-[11.5px] text-neutral-500 dark:text-neutral-400">
-                            <span>กำหนดส่ง {formatThaiDate(t.dueDate)}</span>
-                            {t.daysOverdue > 0 && (
-                              <span className="font-semibold text-rose-500">
-                                · เกิน {t.daysOverdue} วัน
-                              </span>
-                            )}
-                            {t.waitingFor && t.waitingFor.length > 0 && (
-                              <span className="text-amber-600 dark:text-amber-400">
-                                · รอ: {t.waitingFor.join(", ")}
-                              </span>
-                            )}
-                          </div>
-                        </div>
+                          </Stack>
+                          <Typography sx={{ mt: 0.5, pl: 3, fontSize: 11.5, color: "text.secondary" }}>
+                            กำหนดส่ง {formatThaiDate(t.dueDate)}
+                            {t.daysOverdue > 0 && ` · เกิน ${t.daysOverdue} วัน`}
+                            {t.waitingFor && t.waitingFor.length > 0 && ` · รอ: ${t.waitingFor.join(", ")}`}
+                          </Typography>
+                        </Box>
 
                         {t.status !== "done" && t.status !== "skipped" && (
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => onGenerateActionLink(t)}
-                              title="สร้างลิงก์กดทำเสร็จ (ไม่ต้อง login)"
-                              className="flex h-8 w-8 items-center justify-center rounded-full border border-black/10 text-neutral-600 transition hover:bg-neutral-100 dark:border-white/15 dark:text-neutral-300 dark:hover:bg-white/10"
-                            >
-                              <Link2 className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
+                          <Stack direction="row" spacing={0.75} alignItems="center">
+                            <Tooltip title="สร้างลิงก์กดทำเสร็จ (ไม่ต้อง login)">
+                              <IconButton
+                                size="small"
+                                onClick={() => onGenerateActionLink(t)}
+                                sx={{ border: "1px solid", borderColor: "divider" }}
+                              >
+                                <Link2 size={14} />
+                              </IconButton>
+                            </Tooltip>
+                            <Button
+                              size="small"
+                              variant="contained"
                               onClick={() => onOpenTaskComplete(t)}
-                              className="rounded-full bg-neutral-900 px-3 py-1.5 text-[12px] font-semibold text-white transition hover:bg-neutral-800 dark:bg-white dark:text-neutral-950"
                             >
                               ทำเสร็จ
-                            </button>
-                          </div>
+                            </Button>
+                          </Stack>
                         )}
-                      </div>
+                      </Paper>
                     ))
                   ) : (
-                    <div className="talmo-card p-6 text-center text-[13px] text-neutral-500">
-                      ยังไม่มีแผนงาน — กดปุ่ม &ldquo;ยืนยัน &amp; สร้างแผน 119 วัน&rdquo; ด้านบนเพื่อให้ระบบแจกงานทุกฝ่ายอัตโนมัติ
-                    </div>
+                    <Paper variant="outlined" sx={{ p: 3, borderRadius: "18px", textAlign: "center" }}>
+                      <Typography sx={{ fontSize: 13, color: "text.secondary" }}>
+                        ยังไม่มีแผนงาน — กดปุ่ม &ldquo;ยืนยัน &amp; สร้างแผน 119 วัน&rdquo; ด้านบนเพื่อให้ระบบแจกงานทุกฝ่ายอัตโนมัติ
+                      </Typography>
+                    </Paper>
                   )}
-                </div>
+                </Stack>
               )}
 
               {subTab === "milestones" && (
-                <div className="talmo-card divide-y divide-black/[0.06] dark:divide-white/[0.08]">
+                <Paper variant="outlined" sx={{ borderRadius: "18px", overflow: "hidden" }} className="animate-view-enter">
                   {detail.milestones?.length ? (
-                    detail.milestones.map((m) => (
-                      <div
-                        key={m.code}
-                        className="flex items-center justify-between px-4 py-3.5"
-                      >
-                        <div className="flex items-center gap-3">
-                          <Sparkles
-                            className={`h-4 w-4 ${
-                              m.reachedAt
-                                ? "text-emerald-500"
-                                : "text-neutral-400"
-                            }`}
-                          />
-                          <span className="text-[13.5px] font-medium text-neutral-900 dark:text-white">
-                            {m.name}
-                          </span>
-                        </div>
-                        <span className="text-[12px] text-neutral-500 tabular-nums">
-                          {formatThaiDate(m.dueDate)}
-                        </span>
-                      </div>
+                    detail.milestones.map((m, idx) => (
+                      <React.Fragment key={m.code}>
+                        {idx > 0 && <Divider />}
+                        <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ px: 2.25, py: 1.75 }}>
+                          <Stack direction="row" alignItems="center" spacing={1.25}>
+                            <Sparkles size={16} color={m.reachedAt ? "#C89B3C" : "#94A3B8"} />
+                            <Typography sx={{ fontSize: 13.5, fontWeight: 500 }}>{m.name}</Typography>
+                          </Stack>
+                          <Typography className="tabular-nums" sx={{ fontSize: 12, color: "text.secondary" }}>
+                            {formatThaiDate(m.dueDate)}
+                          </Typography>
+                        </Stack>
+                      </React.Fragment>
                     ))
                   ) : (
-                    <div className="p-6 text-center text-[13px] text-neutral-500">
+                    <Typography sx={{ p: 3, textAlign: "center", fontSize: 13, color: "text.secondary" }}>
                       ยังไม่มีไทม์ไลน์
-                    </div>
+                    </Typography>
                   )}
-                </div>
+                </Paper>
               )}
 
               {subTab === "documents" && (
-                <div className="talmo-card divide-y divide-black/[0.06] dark:divide-white/[0.08]">
+                <Paper variant="outlined" sx={{ borderRadius: "18px", overflow: "hidden" }} className="animate-view-enter">
                   {detail.documents?.length ? (
-                    detail.documents.map((d) => (
-                      <div
-                        key={d.code}
-                        className="flex items-center justify-between px-4 py-3.5"
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <FileText className="h-4 w-4 text-neutral-400" />
-                          <span className="text-[13.5px] font-medium text-neutral-900 dark:text-white">
-                            {d.name}
-                          </span>
-                        </div>
-                        <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-[11px] font-semibold text-neutral-600 dark:bg-white/10 dark:text-neutral-300">
-                          {DOC_STATUS_LABELS[d.status] ?? d.status}
-                        </span>
-                      </div>
+                    detail.documents.map((d, idx) => (
+                      <React.Fragment key={d.code}>
+                        {idx > 0 && <Divider />}
+                        <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ px: 2.25, py: 1.75 }}>
+                          <Stack direction="row" alignItems="center" spacing={1.25}>
+                            <FileText size={16} color="#94A3B8" />
+                            <Typography sx={{ fontSize: 13.5, fontWeight: 500 }}>{d.name}</Typography>
+                          </Stack>
+                          <Chip
+                            size="small"
+                            label={DOC_STATUS_LABELS[d.status] ?? d.status}
+                            sx={{ fontSize: 11 }}
+                          />
+                        </Stack>
+                      </React.Fragment>
                     ))
                   ) : (
-                    <div className="p-6 text-center text-[13px] text-neutral-500">
+                    <Typography sx={{ p: 3, textAlign: "center", fontSize: 13, color: "text.secondary" }}>
                       ยังไม่มีรายการเอกสาร
-                    </div>
+                    </Typography>
                   )}
-                </div>
+                </Paper>
               )}
 
               {subTab === "benefits" && (
-                <div className="talmo-card divide-y divide-black/[0.06] dark:divide-white/[0.08]">
+                <Paper variant="outlined" sx={{ borderRadius: "18px", overflow: "hidden" }} className="animate-view-enter">
                   {detail.benefits?.length ? (
-                    detail.benefits.map((b) => (
-                      <div
-                        key={b.code}
-                        className="flex items-center justify-between px-4 py-3.5"
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <Gift className="h-4 w-4 text-emerald-500" />
-                          <span className="text-[13.5px] font-medium text-neutral-900 dark:text-white">
-                            {b.name}
-                          </span>
-                        </div>
-                        <span className="text-[12px] text-neutral-500">
-                          {b.eligibleDate
-                            ? formatThaiDate(b.eligibleDate)
-                            : BENEFIT_STATUS_LABELS[b.status] ?? b.status}
-                        </span>
-                      </div>
+                    detail.benefits.map((b, idx) => (
+                      <React.Fragment key={b.code}>
+                        {idx > 0 && <Divider />}
+                        <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ px: 2.25, py: 1.75 }}>
+                          <Stack direction="row" alignItems="center" spacing={1.25}>
+                            <Gift size={16} color="#C89B3C" />
+                            <Typography sx={{ fontSize: 13.5, fontWeight: 500 }}>{b.name}</Typography>
+                          </Stack>
+                          <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+                            {b.eligibleDate
+                              ? formatThaiDate(b.eligibleDate)
+                              : BENEFIT_STATUS_LABELS[b.status] ?? b.status}
+                          </Typography>
+                        </Stack>
+                      </React.Fragment>
                     ))
                   ) : (
-                    <div className="p-6 text-center text-[13px] text-neutral-500">
+                    <Typography sx={{ p: 3, textAlign: "center", fontSize: 13, color: "text.secondary" }}>
                       ยังไม่มีรายการสวัสดิการ
-                    </div>
+                    </Typography>
                   )}
-                </div>
+                </Paper>
               )}
 
               {subTab === "history" && (
-                <div className="talmo-card divide-y divide-black/[0.06] dark:divide-white/[0.08]">
+                <Paper variant="outlined" sx={{ borderRadius: "18px", overflow: "hidden" }} className="animate-view-enter">
                   {detail.statusHistory?.length ? (
                     detail.statusHistory.map((s, idx) => (
-                      <div
-                        key={idx}
-                        className="flex items-center justify-between gap-4 px-4 py-3 text-[12.5px]"
-                      >
-                        <div>
-                          <span className="font-semibold text-neutral-900 dark:text-white">
-                            {STATUS_LABELS[s.to] ?? s.to}
-                          </span>
-                          {s.reason && (
-                            <span className="ml-2 text-neutral-500">
-                              — {s.reason}
-                            </span>
-                          )}
-                        </div>
-                        <span className="shrink-0 text-[11px] text-neutral-400 tabular-nums">
-                          {formatThaiDate(s.at)}
-                        </span>
-                      </div>
+                      <React.Fragment key={idx}>
+                        {idx > 0 && <Divider />}
+                        <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={2} sx={{ px: 2.25, py: 1.5 }}>
+                          <Typography sx={{ fontSize: 12.5 }}>
+                            <strong>{STATUS_LABELS[s.to] ?? s.to}</strong>
+                            {s.reason && ` — ${s.reason}`}
+                          </Typography>
+                          <Typography className="tabular-nums" sx={{ fontSize: 11, color: "text.secondary", flexShrink: 0 }}>
+                            {formatThaiDate(s.at)}
+                          </Typography>
+                        </Stack>
+                      </React.Fragment>
                     ))
                   ) : (
-                    <div className="p-6 text-center text-[13px] text-neutral-500">
+                    <Typography sx={{ p: 3, textAlign: "center", fontSize: 13, color: "text.secondary" }}>
                       ไม่มีประวัติสถานะ
-                    </div>
+                    </Typography>
                   )}
-                </div>
+                </Paper>
               )}
             </>
           ) : null}
-        </div>
-      </div>
-    </div>
+        </Stack>
+      </Box>
+    </Drawer>
   );
 }

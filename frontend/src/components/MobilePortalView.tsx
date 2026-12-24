@@ -3,6 +3,21 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  Avatar,
+  Box,
+  Button,
+  ButtonBase,
+  Chip,
+  Grid,
+  IconButton,
+  LinearProgress,
+  Paper,
+  Skeleton,
+  Stack,
+  Typography,
+  useTheme,
+} from "@mui/material";
+import {
   Sparkles,
   CheckCircle2,
   Circle,
@@ -23,8 +38,12 @@ import {
   AlertCircle,
   CheckCheck,
   ShieldCheck,
+  ScanLine,
+  Bot,
+  Download,
 } from "lucide-react";
 import { api, formatThaiDate } from "@/lib/api";
+import { downloadBlankDocumentForm } from "@/lib/blankFormDownload";
 import {
   BENEFIT_STATUS_LABELS,
   DOC_STATUS_LABELS,
@@ -32,6 +51,12 @@ import {
   type PortalHomeData,
 } from "@/lib/types";
 import { useLiquidIndicator } from "@/lib/useLiquidIndicator";
+import { PortalAiBuddy, type PortalTabId } from "./PortalAiBuddy";
+import {
+  PortalDocOcrModal,
+  type OcrSubmissionRecord,
+} from "./PortalDocOcrModal";
+import { PortalQrCard } from "./PortalQrCard";
 
 const DEMO_HIRES = [
   { id: "EMP-DEMO-0001", short: "ปาล์ม", tag: "ประจำ · ออฟฟิศ" },
@@ -39,20 +64,40 @@ const DEMO_HIRES = [
   { id: "EMP-DEMO-0003", short: "ฟ้า", tag: "ฝึกงาน · ออฟฟิศ" },
 ];
 
-type PortalTab = "home" | "day1" | "docs" | "benefits";
+type PortalTab = PortalTabId;
 
 interface MobilePortalViewProps {
-  /** When true (on /portal route), renders edge-to-edge native mobile web app */
   standalone?: boolean;
 }
 
 export function MobilePortalView({ standalone = false }: MobilePortalViewProps) {
+  const theme = useTheme();
+  const outerDark = theme.palette.mode === "dark";
+
   const [employeeId, setEmployeeId] = useState("EMP-DEMO-0001");
   const [tab, setTab] = useState<PortalTab>("home");
   const [lightPhone, setLightPhone] = useState(true);
   const [data, setData] = useState<PortalHomeData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Feature 1 states: AI Buddy + OCR Document Scanner + Blank Form Download toast
+  const [aiOpen, setAiOpen] = useState(false);
+  const [ocrDocName, setOcrDocName] = useState<string | null>(null);
+  const [downloadedNotice, setDownloadedNotice] = useState<string | null>(null);
+  const [uploadedDocs, setUploadedDocs] = useState<
+    Record<string, OcrSubmissionRecord>
+  >({});
+
+  // Support deep-link ?emp=EMP-DEMO-000X when scanning QR code on real phone
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const emp = params.get("emp");
+    if (emp && emp.trim()) {
+      setEmployeeId(emp.trim());
+    }
+  }, []);
 
   const {
     containerRef: tabBarRef,
@@ -72,11 +117,29 @@ export function MobilePortalView({ standalone = false }: MobilePortalViewProps) 
     setLoading(true);
     setError(null);
     try {
-      const res = await api.getPortalHome(empId);
-      setData(res);
-    } catch (err) {
-      setData(null);
-      setError((err as Error).message);
+      // Use same-origin proxy first so mobile phones on Wi-Fi LAN work with zero CORS issues
+      const proxyRes = await fetch(
+        `/api/portal-home?emp=${encodeURIComponent(empId)}`,
+        { cache: "no-store" }
+      );
+      if (proxyRes.ok) {
+        const json = (await proxyRes.json()) as PortalHomeData;
+        setData(json);
+      } else {
+        const errBody = await proxyRes.json().catch(() => ({}));
+        throw new Error(
+          (errBody as { error?: string }).error ||
+            `โหลดพอร์ทัลไม่สำเร็จ (${proxyRes.status})`
+        );
+      }
+    } catch {
+      try {
+        const res = await api.getPortalHome(empId);
+        setData(res);
+      } catch (err) {
+        setData(null);
+        setError((err as Error).message);
+      }
     } finally {
       setLoading(false);
     }
@@ -91,368 +154,504 @@ export function MobilePortalView({ standalone = false }: MobilePortalViewProps) 
   const readyPct =
     preparedTotal > 0 ? Math.round((preparedDone / preparedTotal) * 100) : 0;
 
+  const uploadedForCurrentCount = Object.keys(uploadedDocs).filter((k) =>
+    k.startsWith(`${employeeId}::`)
+  ).length;
+
   const docsDone =
-    data?.documents?.filter((d) =>
-      ["verified", "approved", "waived"].includes(d.status)
+    data?.documents?.filter(
+      (d) =>
+        ["verified", "approved", "waived"].includes(d.status) ||
+        Boolean(uploadedDocs[`${employeeId}::${d.name}`])
     ).length ?? 0;
   const docsTotal = data?.documents?.length ?? 0;
+
+  const activeHireMeta =
+    DEMO_HIRES.find((h) => h.id === employeeId) ?? {
+      id: employeeId,
+      short: data?.name?.split(" ")[0] ?? employeeId,
+      tag: "พนักงานใหม่",
+    };
 
   const bringList: string[] = Array.isArray(data?.day1?.bring)
     ? data.day1.bring
     : typeof data?.day1?.bring === "string" && data.day1.bring.trim()
-    ? data.day1.bring.split(/[,、\n]+/).map((s) => s.trim()).filter(Boolean)
+    ? data.day1.bring
+        .split(/[,、\n]+/)
+        .map((s) => s.trim())
+        .filter(Boolean)
     : [];
 
-  const phoneBg = lightPhone
-    ? "bg-[#F6F4EF] text-[#0D213B]"
-    : "bg-[#07101E] text-white";
-  const cardBg = lightPhone
-    ? "bg-white border border-[#0D2545]/[0.08] shadow-[0_2px_12px_-4px_rgba(13,37,69,0.06)]"
-    : "bg-[#0E1C33]/90 border border-[#D4AF37]/18";
-  const mutedText = lightPhone ? "text-[#637082]" : "text-slate-400";
-  const strongText = lightPhone ? "text-[#0D2545]" : "text-white";
+  const phoneBg = lightPhone ? "#F6F4EF" : "#07101E";
+  const cardSx = lightPhone
+    ? {
+        bgcolor: "#FFFFFF",
+        border: "1px solid rgba(13, 37, 69, 0.08)",
+        boxShadow: "0 2px 12px -4px rgba(13, 37, 69, 0.06)",
+      }
+    : {
+        bgcolor: "rgba(14, 28, 51, 0.92)",
+        border: "1px solid rgba(212, 175, 55, 0.18)",
+      };
+  const softTileBg = lightPhone ? "#F6F4EF" : "rgba(255,255,255,0.05)";
+  const strongColor = lightPhone ? "#0D2545" : "#FFFFFF";
+  const mutedColor = lightPhone ? "#637082" : "#94A3B8";
 
   const phoneBody = (
-    <div
-      className={`relative flex flex-col overflow-hidden transition-colors duration-300 ${phoneBg} ${
-        standalone ? "min-h-screen w-full" : "phone-mockup-frame"
-      }`}
+    <Box
+      className={standalone ? undefined : "phone-mockup-frame"}
+      sx={{
+        position: "relative",
+        display: "flex",
+        flexDirection: "column",
+        overflow: "hidden",
+        minHeight: standalone ? "100vh" : undefined,
+        width: "100%",
+        bgcolor: phoneBg,
+        color: strongColor,
+        transition: "background-color 280ms ease, color 280ms ease",
+      }}
     >
-      {/* Realistic iOS Status Bar + Dynamic Island (Desktop Preview Only) */}
+      {/* iOS Status Bar + Dynamic Island (Desktop Preview Only) */}
       {!standalone && (
-        <div
-          className={`flex shrink-0 items-center justify-between px-7 pt-3 pb-1.5 text-[11px] font-semibold ${
-            lightPhone
-              ? "bg-[#F6F4EF] text-[#0D213B]"
-              : "bg-[#07101E] text-white"
-          }`}
+        <Stack
+          direction="row"
+          alignItems="center"
+          justifyContent="space-between"
+          sx={{
+            flexShrink: 0,
+            px: 3.5,
+            pt: 1.5,
+            pb: 0.75,
+            fontSize: 11,
+            fontWeight: 600,
+            bgcolor: phoneBg,
+            color: strongColor,
+          }}
         >
           <span className="tabular-nums">9:41</span>
-          <span className="h-[22px] w-[88px] rounded-full bg-[#091220] ring-1 ring-white/10" />
-          <span className="flex items-center gap-1 text-[10px] opacity-80">
+          <Box
+            sx={{
+              height: 22,
+              width: 88,
+              borderRadius: 99,
+              bgcolor: "#091220",
+              border: "1px solid rgba(255,255,255,0.1)",
+            }}
+          />
+          <Stack direction="row" alignItems="center" spacing={0.5} sx={{ fontSize: 10, opacity: 0.85 }}>
             <span>5G</span>
-            <span className="inline-block h-2.5 w-4 rounded-[3px] border border-current p-[1px]">
-              <span className="block h-full w-full rounded-[1px] bg-current" />
-            </span>
-          </span>
-        </div>
-      )}
-
-      {/* Subtle Top App Header (Clean & scannable) */}
-      <div
-        className={`sticky top-0 z-20 flex shrink-0 items-center justify-between px-5 pt-3 pb-3 backdrop-blur-xl ${
-          lightPhone
-            ? "bg-[#F6F4EF]/90 border-b border-[#0D2545]/[0.06]"
-            : "bg-[#07101E]/90 border-b border-[#D4AF37]/14"
-        }`}
-      >
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0D2545] text-[11px] font-extrabold text-[#F0D588] ring-1 ring-[#D4AF37]/40 dark:bg-gradient-to-br dark:from-[#E6C567] dark:to-[#B8892B] dark:text-[#08182E]">
-            SP
-          </div>
-          <div className="leading-tight">
-            <div className={`text-[13.5px] font-bold ${strongText}`}>
-              Supalai Welcome
-            </div>
-            <div className="text-[10.5px] font-medium text-[#9A7422] dark:text-[#E6C567]">
-              พอร์ทัลพนักงานใหม่
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setLightPhone((v) => !v)}
-            title={lightPhone ? "สลับโหมดมืด" : "สลับโหมดสว่าง"}
-            className={`flex h-8 w-8 items-center justify-center rounded-full transition active:scale-95 ${
-              lightPhone
-                ? "bg-white text-[#0D2545] border border-[#0D2545]/10"
-                : "bg-white/10 text-[#F0D588]"
-            }`}
-          >
-            {lightPhone ? (
-              <Moon className="h-3.5 w-3.5" />
-            ) : (
-              <Sun className="h-3.5 w-3.5" />
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => loadPortal(employeeId)}
-            title="รีเฟรชข้อมูล"
-            className={`flex h-8 w-8 items-center justify-center rounded-full transition active:scale-95 ${
-              lightPhone
-                ? "bg-white text-[#0D2545] border border-[#0D2545]/10"
-                : "bg-white/10 text-white"
-            }`}
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
-            />
-          </button>
-        </div>
-      </div>
-
-      {/* Standalone Quick Demo Switcher Pill Row (for easy demo on real phones!) */}
-      {standalone && (
-        <div className="flex items-center gap-1.5 overflow-x-auto px-5 pt-3 pb-1">
-          {DEMO_HIRES.map((h) => (
-            <button
-              key={h.id}
-              type="button"
-              onClick={() => setEmployeeId(h.id)}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-[12px] font-semibold transition ${
-                employeeId === h.id
-                  ? "bg-[#0D2545] text-[#F0D588] ring-1 ring-[#D4AF37]/40"
-                  : lightPhone
-                  ? "bg-white text-[#526075] border border-[#0D2545]/10"
-                  : "bg-white/10 text-slate-300"
-              }`}
+            <Box
+              sx={{
+                width: 16,
+                height: 10,
+                borderRadius: "3px",
+                border: "1px solid currentColor",
+                p: "1px",
+              }}
             >
-              {h.short} ({h.tag.split(" · ")[1]})
-            </button>
-          ))}
-        </div>
+              <Box sx={{ width: "100%", height: "100%", borderRadius: "1px", bgcolor: "currentColor" }} />
+            </Box>
+          </Stack>
+        </Stack>
       )}
 
-      {/* Scrollable Mobile Content Area */}
-      <div className="flex-1 overflow-y-auto px-4 pt-3.5 pb-24">
+      {/* Sticky Top App Header */}
+      <Stack
+        direction="row"
+        alignItems="center"
+        justifyContent="space-between"
+        sx={{
+          position: "sticky",
+          top: 0,
+          zIndex: 20,
+          flexShrink: 0,
+          px: 2.5,
+          py: 1.5,
+          backdropFilter: "blur(20px)",
+          bgcolor: lightPhone ? "rgba(246,244,239,0.9)" : "rgba(7,16,30,0.9)",
+          borderBottom: lightPhone
+            ? "1px solid rgba(13,37,69,0.06)"
+            : "1px solid rgba(212,175,55,0.14)",
+        }}
+      >
+        <Stack direction="row" alignItems="center" spacing={1.25}>
+          <Avatar
+            sx={{
+              width: 32,
+              height: 32,
+              fontSize: 11,
+              fontWeight: 800,
+              bgcolor: "#0D2545",
+              color: "#F0D588",
+              border: "1px solid rgba(212,175,55,0.4)",
+            }}
+          >
+            SP
+          </Avatar>
+          <Box sx={{ lineHeight: 1.15 }}>
+            <Typography sx={{ fontSize: 13.5, fontWeight: 700, color: strongColor }}>
+              Supalai Welcome
+            </Typography>
+            <Typography
+              sx={{
+                fontSize: 10.5,
+                fontWeight: 600,
+                color: lightPhone ? "#9A7422" : "#E6C567",
+              }}
+            >
+              พอร์ทัลพนักงานใหม่
+            </Typography>
+          </Box>
+        </Stack>
+
+        <Stack direction="row" spacing={0.75}>
+          <IconButton
+            size="small"
+            onClick={() => setLightPhone((v) => !v)}
+            sx={{
+              width: 32,
+              height: 32,
+              bgcolor: lightPhone ? "#FFFFFF" : "rgba(255,255,255,0.1)",
+              color: lightPhone ? "#0D2545" : "#F0D588",
+              border: lightPhone ? "1px solid rgba(13,37,69,0.1)" : "none",
+            }}
+          >
+            {lightPhone ? <Moon size={14} /> : <Sun size={14} />}
+          </IconButton>
+          <IconButton
+            size="small"
+            onClick={() => loadPortal(employeeId)}
+            sx={{
+              width: 32,
+              height: 32,
+              bgcolor: lightPhone ? "#FFFFFF" : "rgba(255,255,255,0.1)",
+              color: lightPhone ? "#0D2545" : "#FFFFFF",
+              border: lightPhone ? "1px solid rgba(13,37,69,0.1)" : "none",
+            }}
+          >
+            <RefreshCw size={14} />
+          </IconButton>
+        </Stack>
+      </Stack>
+
+      {/* Quick Demo Switcher on Standalone /portal */}
+      {standalone && (
+        <Stack
+          direction="row"
+          spacing={0.75}
+          sx={{ overflowX: "auto", px: 2.5, pt: 1.5, pb: 0.5 }}
+        >
+          {DEMO_HIRES.map((h) => (
+            <Chip
+              key={h.id}
+              clickable
+              size="small"
+              label={`${h.short} (${h.tag.split(" · ")[1]})`}
+              onClick={() => setEmployeeId(h.id)}
+              sx={{
+                fontSize: 12,
+                bgcolor:
+                  employeeId === h.id
+                    ? "#0D2545"
+                    : lightPhone
+                    ? "#FFFFFF"
+                    : "rgba(255,255,255,0.1)",
+                color:
+                  employeeId === h.id
+                    ? "#F0D588"
+                    : lightPhone
+                    ? "#526075"
+                    : "#CBD5E1",
+                border:
+                  employeeId === h.id
+                    ? "1px solid rgba(212,175,55,0.4)"
+                    : "1px solid rgba(13,37,69,0.1)",
+              }}
+            />
+          ))}
+        </Stack>
+      )}
+
+      {/* Scrollable Mobile Content */}
+      <Box sx={{ flex: 1, overflowY: "auto", px: 2, pt: 1.75, pb: 12 }}>
         {error ? (
-          <div className={`rounded-3xl p-6 text-center ${cardBg}`}>
-            <AlertCircle className="mx-auto h-9 w-9 text-[#C89B3C]" />
-            <p className={`mt-3 text-[15px] font-bold ${strongText}`}>
+          <Paper sx={{ borderRadius: "24px", p: 3, textAlign: "center", ...cardSx }}>
+            <AlertCircle size={36} color="#C89B3C" style={{ margin: "0 auto" }} />
+            <Typography sx={{ mt: 1.5, fontSize: 15, fontWeight: 700, color: strongColor }}>
               {error}
-            </p>
-            <p className={`mt-1.5 text-[12.5px] leading-relaxed ${mutedText}`}>
+            </Typography>
+            <Typography sx={{ mt: 0.75, fontSize: 12.5, color: mutedColor }}>
               บัญชีพอร์ทัลจะเปิดใช้งานอัตโนมัติทันทีที่ HR กด &ldquo;ยืนยันสร้างแผน&rdquo; ให้พนักงานคนนี้ครับ
-            </p>
-          </div>
+            </Typography>
+          </Paper>
         ) : loading && !data ? (
-          <div className="space-y-3">
-            <div className="h-40 animate-pulse rounded-[26px] bg-[#0D2545]/15" />
-            <div className="h-24 animate-pulse rounded-2xl bg-[#0D2545]/10" />
-            <div className="h-32 animate-pulse rounded-2xl bg-[#0D2545]/10" />
-          </div>
+          <Stack spacing={1.5}>
+            <Skeleton variant="rounded" height={160} sx={{ borderRadius: "26px" }} />
+            <Skeleton variant="rounded" height={90} sx={{ borderRadius: "18px" }} />
+            <Skeleton variant="rounded" height={130} sx={{ borderRadius: "18px" }} />
+          </Stack>
         ) : data ? (
-          <div key={`${employeeId}-${tab}`} className="space-y-3.5 animate-view-enter">
-            {/* ==================== TAB 1: HOME (หน้าหลัก) ==================== */}
+          <Stack
+            key={`${employeeId}-${tab}`}
+            spacing={1.75}
+            className="animate-view-enter"
+          >
+            {/* TAB 1: HOME */}
             {tab === "home" && (
               <>
-                {/* Hero Royal Navy Countdown Card — Instant Clarity in 1 Glance! */}
-                <div className="relative overflow-hidden rounded-[26px] bg-gradient-to-br from-[#12325E] via-[#0B203E] to-[#081529] p-5 text-white shadow-[0_16px_34px_-12px_rgba(11,32,62,0.5)] ring-1 ring-[#D4AF37]/30">
-                  <div
-                    aria-hidden
-                    className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-[#D4AF37]/20 blur-2xl"
-                  />
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#D4AF37]/20 px-2.5 py-0.5 text-[10.5px] font-semibold text-[#F5DF99] ring-1 ring-[#D4AF37]/30">
-                        {STATUS_LABELS[data.status] ?? data.status}
-                      </span>
-                      <h2 className="mt-2.5 text-[22px] font-bold leading-snug tracking-tight">
+                <Box className="talmo-hero-card" sx={{ p: 2.5, borderRadius: "26px" }}>
+                  <Stack direction="row" justifyContent="space-between" spacing={1.5}>
+                    <Box sx={{ minWidth: 0 }}>
+                      <Chip
+                        size="small"
+                        label={STATUS_LABELS[data.status] ?? data.status}
+                        sx={{
+                          height: 22,
+                          fontSize: 10.5,
+                          bgcolor: "rgba(212,175,55,0.2)",
+                          color: "#F5DF99",
+                          border: "1px solid rgba(212,175,55,0.3)",
+                        }}
+                      />
+                      <Typography sx={{ mt: 1.25, fontSize: 22, fontWeight: 700, color: "#FFF" }}>
                         สวัสดี, {data.name.split(" ")[0]}
-                      </h2>
-                      <p className="mt-0.5 text-[12.5px] text-[#B8C7DC]">
+                      </Typography>
+                      <Typography sx={{ fontSize: 12.5, color: "#B8C7DC" }}>
                         วันเริ่มงาน {formatThaiDate(data.startDate)}
-                      </p>
-                    </div>
+                      </Typography>
+                    </Box>
 
-                    {/* Big Crisp Countdown Pill */}
-                    <div className="flex shrink-0 flex-col items-center justify-center rounded-2xl border border-[#F0D588]/30 bg-white/[0.07] px-3.5 py-2.5 text-center backdrop-blur-md">
-                      <span className="text-[22px] font-extrabold leading-none tabular-nums text-[#F5DF99]">
+                    <Box
+                      sx={{
+                        flexShrink: 0,
+                        px: 1.75,
+                        py: 1.25,
+                        borderRadius: "16px",
+                        border: "1px solid rgba(240,213,136,0.3)",
+                        bgcolor: "rgba(255,255,255,0.07)",
+                        textAlign: "center",
+                      }}
+                    >
+                      <Typography
+                        className="tabular-nums"
+                        sx={{ fontSize: 22, fontWeight: 800, lineHeight: 1, color: "#F5DF99" }}
+                      >
                         {data.daysToStart > 0
                           ? `D-${data.daysToStart}`
                           : data.daysToStart === 0
                           ? "วันนี้!"
                           : `D+${Math.abs(data.daysToStart)}`}
-                      </span>
-                      <span className="mt-1 text-[10px] text-white/75">
-                        {data.daysToStart > 0
-                          ? `อีก ${data.daysToStart} วัน`
-                          : "เริ่มงานแล้ว"}
-                      </span>
-                    </div>
-                  </div>
+                      </Typography>
+                      <Typography sx={{ mt: 0.5, fontSize: 10, color: "rgba(255,255,255,0.75)" }}>
+                        {data.daysToStart > 0 ? `อีก ${data.daysToStart} วัน` : "เริ่มงานแล้ว"}
+                      </Typography>
+                    </Box>
+                  </Stack>
 
-                  {/* Readiness Progress Bar right inside Hero */}
-                  <div className="mt-4 rounded-2xl bg-black/25 p-3">
-                    <div className="mb-1.5 flex items-center justify-between text-[12px]">
-                      <span className="text-white/80">
+                  <Box sx={{ mt: 2, p: 1.5, borderRadius: "16px", bgcolor: "rgba(0,0,0,0.25)" }}>
+                    <Stack
+                      direction="row"
+                      justifyContent="space-between"
+                      sx={{ mb: 0.75, fontSize: 12 }}
+                    >
+                      <span style={{ color: "rgba(255,255,255,0.8)" }}>
                         บริษัทเตรียมพร้อมให้คุณแล้ว
                       </span>
-                      <span className="font-bold text-[#F5DF99] tabular-nums">
+                      <span
+                        className="tabular-nums"
+                        style={{ fontWeight: 700, color: "#F5DF99" }}
+                      >
                         {readyPct}% ({preparedDone}/{preparedTotal})
                       </span>
-                    </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-white/15">
-                      <div
-                        style={{ width: `${readyPct}%` }}
-                        className="h-full rounded-full bg-gradient-to-r from-[#C89B3C] to-[#F5DF99] transition-all duration-500"
-                      />
-                    </div>
-                  </div>
-                </div>
+                    </Stack>
+                    <LinearProgress
+                      variant="determinate"
+                      value={readyPct}
+                      sx={{
+                        height: 8,
+                        borderRadius: 99,
+                        bgcolor: "rgba(255,255,255,0.15)",
+                        "& .MuiLinearProgress-bar": {
+                          borderRadius: 99,
+                          background: "linear-gradient(90deg, #C89B3C, #F5DF99)",
+                        },
+                      }}
+                    />
+                  </Box>
+                </Box>
 
-                {/* Quick 2-Column Contacts (Manager + Buddy) */}
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div className={`rounded-2xl p-3.5 ${cardBg}`}>
-                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#9A7422] dark:text-[#E6C567]">
-                      <Users className="h-3.5 w-3.5" />
-                      หัวหน้างานของคุณ
-                    </div>
-                    <div className={`mt-1.5 text-[13.5px] font-bold leading-snug ${strongText}`}>
-                      {data.manager || "กำลังยืนยัน"}
-                    </div>
-                  </div>
+                {/* Manager & Buddy */}
+                <Grid container spacing={1.25}>
+                  <Grid size={6}>
+                    <Paper sx={{ p: 1.75, borderRadius: "18px", height: "100%", ...cardSx }}>
+                      <Stack direction="row" spacing={0.75} alignItems="center" sx={{ color: lightPhone ? "#9A7422" : "#E6C567", fontSize: 11, fontWeight: 600 }}>
+                        <Users size={14} />
+                        <span>หัวหน้างานของคุณ</span>
+                      </Stack>
+                      <Typography sx={{ mt: 0.75, fontSize: 13.5, fontWeight: 700, color: strongColor }}>
+                        {data.manager || "กำลังยืนยัน"}
+                      </Typography>
+                    </Paper>
+                  </Grid>
+                  <Grid size={6}>
+                    <Paper sx={{ p: 1.75, borderRadius: "18px", height: "100%", ...cardSx }}>
+                      <Stack direction="row" spacing={0.75} alignItems="center" sx={{ color: lightPhone ? "#9A7422" : "#E6C567", fontSize: 11, fontWeight: 600 }}>
+                        <Sparkles size={14} />
+                        <span>Buddy พี่เลี้ยง</span>
+                      </Stack>
+                      <Typography sx={{ mt: 0.75, fontSize: 13.5, fontWeight: 700, color: strongColor }}>
+                        {data.buddy || "กำลังจับคู่ให้คุณ"}
+                      </Typography>
+                    </Paper>
+                  </Grid>
+                </Grid>
 
-                  <div className={`rounded-2xl p-3.5 ${cardBg}`}>
-                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#9A7422] dark:text-[#E6C567]">
-                      <Sparkles className="h-3.5 w-3.5" />
-                      Buddy พี่เลี้ยง
-                    </div>
-                    <div className={`mt-1.5 text-[13.5px] font-bold leading-snug ${strongText}`}>
-                      {data.buddy || "กำลังจับคู่ให้คุณ"}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Quick Status Jump Cards (Docs & Day-1 shortcut) */}
-                <div className="grid grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setTab("day1")}
-                    className={`flex items-center justify-between rounded-2xl p-3.5 text-left transition active:scale-[0.98] ${cardBg}`}
-                  >
-                    <div>
-                      <div className={`text-[12.5px] font-bold ${strongText}`}>
-                        ข้อมูลวันแรก
-                      </div>
-                      <div className={`mt-0.5 text-[11px] ${mutedText}`}>
-                        {data.day1?.arrivalTime
-                          ? `เข้างาน ${data.day1.arrivalTime.slice(0, 5)} น.`
-                          : "จุดนัดพบ · แต่งกาย"}
-                      </div>
-                    </div>
-                    <MapPin className="h-5 w-5 shrink-0 text-[#C89B3C]" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setTab("docs")}
-                    className={`flex items-center justify-between rounded-2xl p-3.5 text-left transition active:scale-[0.98] ${cardBg}`}
-                  >
-                    <div>
-                      <div className={`text-[12.5px] font-bold ${strongText}`}>
-                        เอกสาร ({docsDone}/{docsTotal})
-                      </div>
-                      <div className={`mt-0.5 text-[11px] ${mutedText}`}>
-                        ดูรายการที่ต้องเตรียม
-                      </div>
-                    </div>
-                    <FileText className="h-5 w-5 shrink-0 text-[#C89B3C]" />
-                  </button>
-                </div>
+                {/* Quick Jump Shortcuts */}
+                <Grid container spacing={1.25}>
+                  <Grid size={6}>
+                    <ButtonBase
+                      onClick={() => setTab("day1")}
+                      sx={{
+                        width: "100%",
+                        p: 1.75,
+                        borderRadius: "18px",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        textAlign: "left",
+                        ...cardSx,
+                      }}
+                    >
+                      <Box>
+                        <Typography sx={{ fontSize: 12.5, fontWeight: 700, color: strongColor }}>
+                          ข้อมูลวันแรก
+                        </Typography>
+                        <Typography sx={{ fontSize: 11, color: mutedColor }}>
+                          {data.day1?.arrivalTime
+                            ? `เข้างาน ${data.day1.arrivalTime.slice(0, 5)} น.`
+                            : "จุดนัดพบ · แต่งกาย"}
+                        </Typography>
+                      </Box>
+                      <MapPin size={19} color="#C89B3C" />
+                    </ButtonBase>
+                  </Grid>
+                  <Grid size={6}>
+                    <ButtonBase
+                      onClick={() => setTab("docs")}
+                      sx={{
+                        width: "100%",
+                        p: 1.75,
+                        borderRadius: "18px",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        textAlign: "left",
+                        ...cardSx,
+                      }}
+                    >
+                      <Box>
+                        <Typography sx={{ fontSize: 12.5, fontWeight: 700, color: strongColor }}>
+                          เอกสาร ({docsDone}/{docsTotal})
+                        </Typography>
+                        <Typography sx={{ fontSize: 11, color: mutedColor }}>
+                          ดูรายการที่ต้องเตรียม
+                        </Typography>
+                      </Box>
+                      <FileText size={19} color="#C89B3C" />
+                    </ButtonBase>
+                  </Grid>
+                </Grid>
 
                 {/* Prepared For You Checklist */}
-                <div className={`rounded-3xl p-4 ${cardBg}`}>
-                  <div className="mb-3 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <CheckCheck className="h-4 w-4 text-[#C89B3C]" />
-                      <h3 className={`text-[14px] font-bold ${strongText}`}>
+                <Paper sx={{ p: 2, borderRadius: "24px", ...cardSx }}>
+                  <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1.5 }}>
+                    <Stack direction="row" alignItems="center" spacing={1}>
+                      <CheckCheck size={16} color="#C89B3C" />
+                      <Typography sx={{ fontSize: 14, fontWeight: 700, color: strongColor }}>
                         สิ่งที่บริษัทเตรียมไว้ให้คุณ
-                      </h3>
-                    </div>
-                    <span className="rounded-full bg-[#0D2545]/[0.07] px-2.5 py-0.5 text-[11px] font-bold text-[#0D2545] tabular-nums dark:bg-[#D4AF37]/20 dark:text-[#F0D588]">
-                      {preparedDone}/{preparedTotal}
-                    </span>
-                  </div>
+                      </Typography>
+                    </Stack>
+                    <Chip
+                      size="small"
+                      className="tabular-nums"
+                      label={`${preparedDone}/${preparedTotal}`}
+                      sx={{
+                        height: 22,
+                        fontSize: 11,
+                        bgcolor: lightPhone ? "rgba(13,37,69,0.07)" : "rgba(212,175,55,0.2)",
+                        color: lightPhone ? "#0D2545" : "#F0D588",
+                      }}
+                    />
+                  </Stack>
 
-                  <div className="space-y-2.5">
+                  <Stack spacing={1}>
                     {data.preparedForYou?.length ? (
                       data.preparedForYou.map((item, idx) => (
-                        <div
+                        <Stack
                           key={idx}
-                          className={`flex items-center gap-3 rounded-2xl px-3 py-2.5 ${
-                            item.done
-                              ? lightPhone
-                                ? "bg-[#0D2545]/[0.04]"
-                                : "bg-[#D4AF37]/10"
-                              : lightPhone
-                              ? "bg-[#F6F4EF]/80"
-                              : "bg-white/[0.04]"
-                          }`}
+                          direction="row"
+                          alignItems="center"
+                          spacing={1.25}
+                          sx={{ px: 1.5, py: 1.25, borderRadius: "14px", bgcolor: softTileBg }}
                         >
                           {item.done ? (
-                            <CheckCircle2 className="h-5 w-5 shrink-0 text-[#C89B3C]" />
+                            <CheckCircle2 size={18} color="#C89B3C" />
                           ) : (
-                            <Circle className="h-5 w-5 shrink-0 text-slate-400/50" />
+                            <Circle size={18} color="rgba(148,163,184,0.6)" />
                           )}
-                          <span
-                            className={`flex-1 text-[13px] font-medium ${
-                              item.done ? strongText : mutedText
-                            }`}
+                          <Typography
+                            sx={{
+                              flex: 1,
+                              fontSize: 13,
+                              fontWeight: 500,
+                              color: item.done ? strongColor : mutedColor,
+                            }}
                           >
                             {item.title}
-                          </span>
-                          <span
-                            className={`text-[11px] font-semibold ${
-                              item.done ? "text-[#9A7422] dark:text-[#F0D588]" : mutedText
-                            }`}
+                          </Typography>
+                          <Typography
+                            sx={{
+                              fontSize: 11,
+                              fontWeight: 600,
+                              color: item.done
+                                ? lightPhone
+                                  ? "#9A7422"
+                                  : "#F0D588"
+                                : mutedColor,
+                            }}
                           >
                             {item.done ? "พร้อมแล้ว" : "กำลังเตรียม"}
-                          </span>
-                        </div>
+                          </Typography>
+                        </Stack>
                       ))
                     ) : (
-                      <div className={`py-4 text-center text-[13px] ${mutedText}`}>
+                      <Typography sx={{ py: 2, textAlign: "center", fontSize: 13, color: mutedColor }}>
                         รอ HR ยืนยันแผนงาน
-                      </div>
+                      </Typography>
                     )}
-                  </div>
-                </div>
-
-                {/* New Hire's Own Tasks (if any) */}
-                {data.myTasks && data.myTasks.length > 0 && (
-                  <div className={`rounded-3xl p-4 ${cardBg}`}>
-                    <h3 className={`mb-2.5 text-[14px] font-bold ${strongText}`}>
-                      สิ่งที่คุณต้องทำ ({data.myTasks.length})
-                    </h3>
-                    <div className="space-y-2">
-                      {data.myTasks.map((t) => (
-                        <div
-                          key={t.id}
-                          className="flex items-center justify-between gap-2 rounded-2xl bg-[#0D2545]/[0.04] px-3 py-2.5 dark:bg-white/[0.04]"
-                        >
-                          <span className={`text-[13px] font-medium ${strongText}`}>
-                            {t.title}
-                          </span>
-                          <span className={`shrink-0 text-[11px] ${mutedText}`}>
-                            {formatThaiDate(t.dueDate)}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                  </Stack>
+                </Paper>
               </>
             )}
 
-            {/* ==================== TAB 2: DAY 1 & TIMELINE (วันแรก & แผน 119 วัน) ==================== */}
+            {/* TAB 2: DAY 1 & TIMELINE */}
             {tab === "day1" && (
               <>
-                <div className={`rounded-3xl p-4 ${cardBg}`}>
-                  <div className="mb-3 flex items-center justify-between">
-                    <h3 className={`text-[15px] font-bold ${strongText}`}>
+                <Paper sx={{ p: 2, borderRadius: "24px", ...cardSx }}>
+                  <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1.5 }}>
+                    <Typography sx={{ fontSize: 15, fontWeight: 700, color: strongColor }}>
                       คู่มือเริ่มงานวันแรก (Day 1)
-                    </h3>
-                    <span className="rounded-full bg-[#0D2545] px-2.5 py-0.5 text-[11px] font-semibold text-[#F0D588]">
-                      {formatThaiDate(data.startDate)}
-                    </span>
-                  </div>
+                    </Typography>
+                    <Chip
+                      size="small"
+                      label={formatThaiDate(data.startDate)}
+                      sx={{ bgcolor: "#0D2545", color: "#F0D588", fontSize: 11 }}
+                    />
+                  </Stack>
 
                   {data.day1 ? (
-                    <div className="space-y-2.5">
+                    <Stack spacing={1.25}>
                       {[
                         {
                           icon: Clock,
@@ -461,261 +660,502 @@ export function MobilePortalView({ standalone = false }: MobilePortalViewProps) 
                             ? `${data.day1.arrivalTime.slice(0, 5)} น.`
                             : "08:30 น.",
                         },
-                        {
-                          icon: MapPin,
-                          label: "จุดนัดพบ",
-                          value: data.day1.meetingPoint,
-                        },
-                        {
-                          icon: Shirt,
-                          label: "การแต่งกาย",
-                          value: data.day1.dressCode,
-                        },
-                        {
-                          icon: Car,
-                          label: "ที่จอดรถ",
-                          value: data.day1.parking,
-                        },
+                        { icon: MapPin, label: "จุดนัดพบ", value: data.day1.meetingPoint },
+                        { icon: Shirt, label: "การแต่งกาย", value: data.day1.dressCode },
+                        { icon: Car, label: "ที่จอดรถ", value: data.day1.parking },
                       ]
                         .filter((r) => Boolean(r.value))
                         .map((row) => {
                           const Icon = row.icon;
                           return (
-                            <div
+                            <Stack
                               key={row.label}
-                              className={`flex items-start gap-3 rounded-2xl p-3 ${
-                                lightPhone ? "bg-[#F6F4EF]" : "bg-white/[0.04]"
-                              }`}
+                              direction="row"
+                              spacing={1.5}
+                              alignItems="flex-start"
+                              sx={{ p: 1.5, borderRadius: "16px", bgcolor: softTileBg }}
                             >
-                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0D2545] text-[#F0D588]">
-                                <Icon className="h-4 w-4" />
-                              </div>
-                              <div className="min-w-0">
-                                <div className={`text-[11px] font-semibold ${mutedText}`}>
+                              <Box
+                                sx={{
+                                  width: 36,
+                                  height: 36,
+                                  flexShrink: 0,
+                                  borderRadius: "12px",
+                                  bgcolor: "#0D2545",
+                                  color: "#F0D588",
+                                  display: "flex",
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                }}
+                              >
+                                <Icon size={16} />
+                              </Box>
+                              <Box>
+                                <Typography sx={{ fontSize: 11, fontWeight: 600, color: mutedColor }}>
                                   {row.label}
-                                </div>
-                                <div className={`mt-0.5 text-[13.5px] font-semibold leading-snug ${strongText}`}>
+                                </Typography>
+                                <Typography sx={{ mt: 0.25, fontSize: 13.5, fontWeight: 600, color: strongColor }}>
                                   {row.value}
-                                </div>
-                              </div>
-                            </div>
+                                </Typography>
+                              </Box>
+                            </Stack>
                           );
                         })}
 
                       {bringList.length > 0 && (
-                        <div
-                          className={`rounded-2xl p-3 ${
-                            lightPhone ? "bg-[#F6F4EF]" : "bg-white/[0.04]"
-                          }`}
-                        >
-                          <div className="flex items-center gap-2 text-[12px] font-bold text-[#9A7422] dark:text-[#F0D588]">
-                            <Backpack className="h-4 w-4" />
-                            สิ่งที่ต้องนำมาในวันแรก
-                          </div>
-                          <ul className={`mt-1.5 list-disc pl-5 space-y-1 text-[13px] ${strongText}`}>
+                        <Box sx={{ p: 1.5, borderRadius: "16px", bgcolor: softTileBg }}>
+                          <Stack direction="row" spacing={1} alignItems="center" sx={{ color: lightPhone ? "#9A7422" : "#F0D588", fontSize: 12, fontWeight: 700 }}>
+                            <Backpack size={15} />
+                            <span>สิ่งที่ต้องนำมาในวันแรก</span>
+                          </Stack>
+                          <Box component="ul" sx={{ m: 0, mt: 0.75, pl: 2.5, fontSize: 13, color: strongColor }}>
                             {bringList.map((b, i) => (
                               <li key={i}>{b}</li>
                             ))}
-                          </ul>
-                        </div>
+                          </Box>
+                        </Box>
                       )}
-                    </div>
+                    </Stack>
                   ) : (
-                    <div className={`py-6 text-center text-[13px] ${mutedText}`}>
+                    <Typography sx={{ py: 3, textAlign: "center", fontSize: 13, color: mutedColor }}>
                       กำลังจัดเตรียมข้อมูลวันแรกให้คุณ
-                    </div>
+                    </Typography>
                   )}
-                </div>
+                </Paper>
 
-                {/* 119-Day Vertical Milestone Stepper */}
-                <div className={`rounded-3xl p-4 ${cardBg}`}>
-                  <h3 className={`mb-3.5 text-[15px] font-bold ${strongText}`}>
+                <Paper sx={{ p: 2, borderRadius: "24px", ...cardSx }}>
+                  <Typography sx={{ mb: 2, fontSize: 15, fontWeight: 700, color: strongColor }}>
                     เส้นทาง 119 วันของคุณ
-                  </h3>
+                  </Typography>
                   {data.timeline && data.timeline.length > 0 ? (
-                    <div className="relative space-y-4 pl-6">
-                      <div className="absolute left-[11px] top-2 bottom-2 w-0.5 bg-[#D4AF37]/30" />
+                    <Stack spacing={2} sx={{ position: "relative", pl: 3.5 }}>
+                      <Box
+                        sx={{
+                          position: "absolute",
+                          left: 11,
+                          top: 8,
+                          bottom: 8,
+                          width: 2,
+                          bgcolor: "rgba(212,175,55,0.32)",
+                        }}
+                      />
                       {data.timeline.map((m, idx) => (
-                        <div key={m.code} className="relative flex items-start justify-between gap-3">
-                          <span
-                            className={`absolute -left-6 top-0.5 flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold ${
-                              m.done
-                                ? "bg-[#C89B3C] text-[#08182E]"
-                                : "bg-[#0D2545] text-[#F0D588] ring-2 ring-[#D4AF37]/35"
-                            }`}
+                        <Stack
+                          key={m.code}
+                          direction="row"
+                          justifyContent="space-between"
+                          alignItems="flex-start"
+                          spacing={1.5}
+                          sx={{ position: "relative" }}
+                        >
+                          <Box
+                            sx={{
+                              position: "absolute",
+                              left: -28,
+                              top: 2,
+                              width: 24,
+                              height: 24,
+                              borderRadius: "50%",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              fontSize: 10,
+                              fontWeight: 700,
+                              bgcolor: m.done ? "#C89B3C" : "#0D2545",
+                              color: m.done ? "#08182E" : "#F0D588",
+                              border: "2px solid rgba(212,175,55,0.35)",
+                            }}
                           >
                             {idx + 1}
-                          </span>
-                          <div>
-                            <div className={`text-[13.5px] font-semibold ${strongText}`}>
+                          </Box>
+                          <Box>
+                            <Typography sx={{ fontSize: 13.5, fontWeight: 600, color: strongColor }}>
                               {m.name}
-                            </div>
-                            <div className={`text-[11.5px] ${mutedText}`}>
+                            </Typography>
+                            <Typography sx={{ fontSize: 11.5, color: mutedColor }}>
                               {m.done ? "ผ่านหมุดหมายนี้แล้ว" : "กำหนดการตามแผน"}
-                            </div>
-                          </div>
-                          <span className={`shrink-0 text-[11.5px] font-medium tabular-nums ${mutedText}`}>
+                            </Typography>
+                          </Box>
+                          <Typography className="tabular-nums" sx={{ fontSize: 11.5, color: mutedColor, flexShrink: 0 }}>
                             {formatThaiDate(m.dueDate)}
-                          </span>
-                        </div>
+                          </Typography>
+                        </Stack>
                       ))}
-                    </div>
+                    </Stack>
                   ) : (
-                    <div className={`py-4 text-center text-[13px] ${mutedText}`}>
+                    <Typography sx={{ py: 2, textAlign: "center", fontSize: 13, color: mutedColor }}>
                       ยังไม่มีข้อมูลไทม์ไลน์
-                    </div>
+                    </Typography>
                   )}
-                </div>
+                </Paper>
               </>
             )}
 
-            {/* ==================== TAB 3: DOCUMENTS (เอกสาร) ==================== */}
+            {/* TAB 3: DOCUMENTS + MISTRAL OCR SCANNER */}
             {tab === "docs" && (
-              <div className={`rounded-3xl p-4 ${cardBg}`}>
-                <div className="mb-3 flex items-center justify-between">
-                  <div>
-                    <h3 className={`text-[15px] font-bold ${strongText}`}>
+              <Paper sx={{ p: 2, borderRadius: "24px", ...cardSx }}>
+                <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5 }}>
+                  <Box>
+                    <Typography sx={{ fontSize: 15, fontWeight: 700, color: strongColor }}>
                       เอกสารที่ต้องเตรียมส่ง
-                    </h3>
-                    <p className={`text-[12px] ${mutedText}`}>
-                      ตรวจผ่านแล้ว {docsDone} จาก {docsTotal} รายการ
-                    </p>
-                  </div>
-                  <ShieldCheck className="h-6 w-6 text-[#C89B3C]" />
-                </div>
+                    </Typography>
+                    <Typography sx={{ fontSize: 12, color: mutedColor }}>
+                      ตรวจผ่าน/สแกนแล้ว {docsDone} จาก {docsTotal} รายการ
+                    </Typography>
+                  </Box>
+                  <Chip
+                    size="small"
+                    icon={<ScanLine size={13} />}
+                    label="Mistral OCR"
+                    sx={{
+                      height: 24,
+                      fontSize: 10.5,
+                      bgcolor: "#0D2545",
+                      color: "#F0D588",
+                      "& .MuiChip-icon": { color: "#F0D588" },
+                    }}
+                  />
+                </Stack>
+                <Stack spacing={1.25}>
+                  {data.documents?.map((d, i) => {
+                    const ocrRecord = uploadedDocs[`${employeeId}::${d.name}`];
+                    const ok =
+                      ["verified", "approved", "waived"].includes(d.status) ||
+                      Boolean(ocrRecord);
+                    return (
+                      <Box key={i} sx={{ p: 1.75, borderRadius: "16px", bgcolor: softTileBg }}>
+                        <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
+                          <Box sx={{ minWidth: 0 }}>
+                            <Typography sx={{ fontSize: 13.5, fontWeight: 600, color: strongColor }}>
+                              {d.name}
+                            </Typography>
+                            {ocrRecord ? (
+                              <Typography sx={{ mt: 0.25, fontSize: 11, color: lightPhone ? "#9A7422" : "#F0D588" }}>
+                                สแกน OCR ผ่าน ({ocrRecord.confidence}%) · {ocrRecord.fileName}
+                              </Typography>
+                            ) : d.dueDate ? (
+                              <Typography sx={{ mt: 0.25, fontSize: 11.5, color: mutedColor }}>
+                                ส่งภายใน {formatThaiDate(d.dueDate)}
+                              </Typography>
+                            ) : null}
+                          </Box>
+                          <Chip
+                            size="small"
+                            label={
+                              ocrRecord
+                                ? "OCR ผ่านแล้ว"
+                                : DOC_STATUS_LABELS[d.status] ?? d.status
+                            }
+                            sx={{
+                              height: 24,
+                              fontSize: 11,
+                              flexShrink: 0,
+                              bgcolor: ok ? "#0D2545" : "rgba(212,175,55,0.18)",
+                              color: ok
+                                ? "#F0D588"
+                                : lightPhone
+                                ? "#8C6D23"
+                                : "#F0D588",
+                            }}
+                          />
+                        </Stack>
 
-                <div className="space-y-2.5">
-                  {data.documents && data.documents.length > 0 ? (
-                    data.documents.map((d, i) => {
-                      const ok = ["verified", "approved", "waived"].includes(d.status);
-                      const rejected = d.status === "rejected";
-                      return (
-                        <div
-                          key={i}
-                          className={`rounded-2xl p-3.5 ${
-                            lightPhone ? "bg-[#F6F4EF]" : "bg-white/[0.04]"
-                          }`}
+                        <Stack
+                          direction="row"
+                          spacing={0.85}
+                          alignItems="center"
+                          justifyContent="space-between"
+                          sx={{ mt: 1.25 }}
                         >
-                          <div className="flex items-start justify-between gap-2.5">
-                            <div className="min-w-0">
-                              <div className={`text-[13.5px] font-semibold leading-snug ${strongText}`}>
-                                {d.name}
-                              </div>
-                              {d.dueDate && (
-                                <div className={`mt-1 text-[11.5px] ${mutedText}`}>
-                                  ส่งภายใน {formatThaiDate(d.dueDate)}
-                                </div>
-                              )}
-                            </div>
-                            <span
-                              className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${
-                                ok
-                                  ? "bg-[#0D2545] text-[#F0D588]"
-                                  : rejected
-                                  ? "bg-rose-500/15 text-rose-600 dark:text-rose-300"
-                                  : "bg-[#D4AF37]/18 text-[#8C6D23] dark:text-[#F0D588]"
-                              }`}
-                            >
-                              {DOC_STATUS_LABELS[d.status] ?? d.status}
-                            </span>
-                          </div>
-                          {d.rejectReason && (
-                            <div className="mt-2 rounded-xl bg-rose-500/10 px-3 py-1.5 text-[11.5px] text-rose-600 dark:text-rose-300">
-                              หมายเหตุ: {d.rejectReason}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })
-                  ) : (
-                    <div className={`py-6 text-center text-[13px] ${mutedText}`}>
-                      ไม่มีรายการเอกสารที่ต้องส่ง
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* ==================== TAB 4: BENEFITS (สวัสดิการ) ==================== */}
-            {tab === "benefits" && (
-              <div className={`rounded-3xl p-4 ${cardBg}`}>
-                <div className="mb-3 flex items-center justify-between">
-                  <div>
-                    <h3 className={`text-[15px] font-bold ${strongText}`}>
-                      สิทธิสวัสดิการของคุณ
-                    </h3>
-                    <p className={`text-[12px] ${mutedText}`}>
-                      แสดงสิทธิ์ที่ได้รับและวันเริ่มใช้สิทธิ์อัตโนมัติ
-                    </p>
-                  </div>
-                  <Gift className="h-6 w-6 text-[#C89B3C]" />
-                </div>
-
-                <div className="space-y-2.5">
-                  {data.benefits && data.benefits.length > 0 ? (
-                    data.benefits.map((b, i) => {
-                      const active = ["eligible", "enrolled"].includes(b.status);
-                      return (
-                        <div
-                          key={i}
-                          className={`flex items-center justify-between gap-3 rounded-2xl p-3.5 ${
-                            lightPhone ? "bg-[#F6F4EF]" : "bg-white/[0.04]"
-                          }`}
-                        >
-                          <div className="min-w-0">
-                            <div className={`text-[13.5px] font-semibold ${strongText}`}>
-                              {b.name}
-                            </div>
-                            <div className={`mt-0.5 text-[11.5px] ${mutedText}`}>
-                              {b.eligibleDate
-                                ? `เริ่มใช้สิทธิ์ ${formatThaiDate(b.eligibleDate)}`
-                                : b.note || BENEFIT_STATUS_LABELS[b.status] || b.status}
-                            </div>
-                          </div>
-                          <span
-                            className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${
-                              active
-                                ? "bg-[#0D2545] text-[#F0D588]"
-                                : "bg-[#D4AF37]/18 text-[#8C6D23] dark:text-[#F0D588]"
-                            }`}
+                          <ButtonBase
+                            onClick={() => {
+                              downloadBlankDocumentForm({
+                                docName: d.name,
+                                employeeName: data.name,
+                                dueDateLabel: d.dueDate
+                                  ? formatThaiDate(d.dueDate)
+                                  : undefined,
+                              });
+                              setDownloadedNotice(`ดาวน์โหลดแบบฟอร์ม "${d.name}" แล้ว`);
+                              window.setTimeout(
+                                () => setDownloadedNotice(null),
+                                2800
+                              );
+                            }}
+                            sx={{
+                              px: 1.25,
+                              py: 0.65,
+                              borderRadius: 9999,
+                              fontSize: 11,
+                              fontWeight: 600,
+                              fontFamily: "inherit",
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 0.55,
+                              flexShrink: 0,
+                              bgcolor: lightPhone
+                                ? "#FFFFFF"
+                                : "rgba(255,255,255,0.08)",
+                              color: lightPhone ? "#0D2545" : "#E6C567",
+                              border: lightPhone
+                                ? "1px solid rgba(13,37,69,0.16)"
+                                : "1px solid rgba(212,175,55,0.28)",
+                              "&:hover": {
+                                borderColor: "#C89B3C",
+                              },
+                            }}
                           >
-                            {BENEFIT_STATUS_LABELS[b.status] ?? b.status}
-                          </span>
-                        </div>
-                      );
-                    })
-                  ) : (
-                    <div className={`py-6 text-center text-[13px] ${mutedText}`}>
-                      ยังไม่มีรายการสวัสดิการ
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        ) : null}
-      </div>
+                            <Download size={12.5} />
+                            <span>โหลดเอกสารเปล่า</span>
+                          </ButtonBase>
 
-      {/* Thumb-Friendly Floating Mobile Bottom Tab Bar with Liquid Water-Flow Pill! */}
-      <div
-        className={`${
-          standalone ? "fixed max-w-md mx-auto" : "absolute"
-        } inset-x-3 bottom-3 z-30 rounded-[26px] p-1.5 backdrop-blur-xl ${
-          lightPhone
-            ? "bg-white/95 border border-[#0D2545]/10 shadow-[0_12px_30px_-8px_rgba(13,37,69,0.22)]"
-            : "bg-[#0D1C34]/95 border border-[#D4AF37]/24 shadow-[0_14px_34px_-8px_rgba(0,0,0,0.75)]"
-        }`}
+                          <ButtonBase
+                            onClick={() => setOcrDocName(d.name)}
+                            sx={{
+                              px: 1.35,
+                              py: 0.65,
+                              borderRadius: 9999,
+                              fontSize: 11,
+                              fontWeight: 700,
+                              fontFamily: "inherit",
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 0.55,
+                              flexShrink: 0,
+                              ...(ocrRecord
+                                ? {
+                                    bgcolor: lightPhone
+                                      ? "rgba(13,37,69,0.08)"
+                                      : "rgba(255,255,255,0.1)",
+                                    color: strongColor,
+                                  }
+                                : {
+                                    background: "linear-gradient(90deg, #E6C567, #C89B3C)",
+                                    color: "#08182E",
+                                  }),
+                            }}
+                          >
+                            {ocrRecord ? (
+                              <>
+                                <ShieldCheck size={12.5} />
+                                <span>ดูผลตรวจ OCR</span>
+                              </>
+                            ) : (
+                              <>
+                                <ScanLine size={12.5} />
+                                <span>อัปโหลด / สแกน OCR</span>
+                              </>
+                            )}
+                          </ButtonBase>
+                        </Stack>
+                      </Box>
+                    );
+                  })}
+                </Stack>
+              </Paper>
+            )}
+
+            {/* TAB 4: BENEFITS */}
+            {tab === "benefits" && (
+              <Paper sx={{ p: 2, borderRadius: "24px", ...cardSx }}>
+                <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5 }}>
+                  <Box>
+                    <Typography sx={{ fontSize: 15, fontWeight: 700, color: strongColor }}>
+                      สิทธิสวัสดิการของคุณ
+                    </Typography>
+                    <Typography sx={{ fontSize: 12, color: mutedColor }}>
+                      แสดงสิทธิ์ที่ได้รับและวันเริ่มใช้สิทธิ์อัตโนมัติ
+                    </Typography>
+                  </Box>
+                  <Gift size={22} color="#C89B3C" />
+                </Stack>
+                <Stack spacing={1.25}>
+                  {data.benefits?.map((b, i) => {
+                    const active = ["eligible", "enrolled"].includes(b.status);
+                    return (
+                      <Stack
+                        key={i}
+                        direction="row"
+                        justifyContent="space-between"
+                        alignItems="center"
+                        spacing={1.5}
+                        sx={{ p: 1.75, borderRadius: "16px", bgcolor: softTileBg }}
+                      >
+                        <Box sx={{ minWidth: 0 }}>
+                          <Typography sx={{ fontSize: 13.5, fontWeight: 600, color: strongColor }}>
+                            {b.name}
+                          </Typography>
+                          <Typography sx={{ mt: 0.25, fontSize: 11.5, color: mutedColor }}>
+                            {b.eligibleDate
+                              ? `เริ่มใช้สิทธิ์ ${formatThaiDate(b.eligibleDate)}`
+                              : b.note || BENEFIT_STATUS_LABELS[b.status] || b.status}
+                          </Typography>
+                        </Box>
+                        <Chip
+                          size="small"
+                          label={BENEFIT_STATUS_LABELS[b.status] ?? b.status}
+                          sx={{
+                            height: 24,
+                            fontSize: 11,
+                            bgcolor: active ? "#0D2545" : "rgba(212,175,55,0.18)",
+                            color: active
+                              ? "#F0D588"
+                              : lightPhone
+                              ? "#8C6D23"
+                              : "#F0D588",
+                          }}
+                        />
+                      </Stack>
+                    );
+                  })}
+                </Stack>
+              </Paper>
+            )}
+          </Stack>
+        ) : null}
+      </Box>
+
+      {/* Compact Download Confirmation Toast inside Phone */}
+      {downloadedNotice && (
+        <Box
+          className="animate-view-enter"
+          sx={{
+            position: standalone ? "fixed" : "absolute",
+            left: 16,
+            right: 16,
+            bottom: 132,
+            maxWidth: standalone ? 416 : undefined,
+            mx: standalone ? "auto" : undefined,
+            zIndex: 38,
+            px: 1.75,
+            py: 1,
+            borderRadius: "14px",
+            bgcolor: "#0D2545",
+            color: "#F5DF99",
+            border: "1px solid rgba(212,175,55,0.45)",
+            boxShadow: "0 12px 28px -8px rgba(0,0,0,0.45)",
+            display: "flex",
+            alignItems: "center",
+            gap: 1,
+            fontSize: 12,
+            fontWeight: 600,
+          }}
+        >
+          <CheckCircle2 size={15} color="#F5DF99" />
+          <Typography noWrap sx={{ fontSize: 12, fontWeight: 600, color: "#FFF" }}>
+            {downloadedNotice}
+          </Typography>
+        </Box>
+      )}
+
+      {/* Floating AI Onboarding Buddy Pill Button */}
+      <ButtonBase
+        onClick={() => setAiOpen(true)}
+        aria-label="เปิดแชท น้องศุภา AI Buddy"
+        sx={{
+          position: standalone ? "fixed" : "absolute",
+          right: standalone ? 16 : 16,
+          bottom: 84,
+          zIndex: 35,
+          px: 1.75,
+          py: 1,
+          borderRadius: 9999,
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 0.85,
+          background: "linear-gradient(135deg, #102D54 0%, #091C36 100%)",
+          color: "#F5DF99",
+          border: "1px solid rgba(240, 213, 136, 0.55)",
+          boxShadow: "0 10px 26px -6px rgba(9, 28, 54, 0.65)",
+          fontFamily: "inherit",
+          transition: "transform 180ms ease",
+          "&:hover": { transform: "scale(1.04)" },
+        }}
       >
-        <div ref={tabBarRef} className="relative grid grid-cols-4 gap-1">
-          <div
+        <Bot size={16} />
+        <Typography sx={{ fontSize: 12, fontWeight: 700, color: "#FFF" }}>
+          ถาม AI Buddy
+        </Typography>
+      </ButtonBase>
+
+      {/* In-Phone AI Onboarding Buddy Chat Sheet */}
+      <PortalAiBuddy
+        open={aiOpen}
+        onClose={() => setAiOpen(false)}
+        data={data}
+        lightPhone={lightPhone}
+        standalone={standalone}
+        uploadedDocsCount={uploadedForCurrentCount}
+        onNavigateTab={(nextTab) => setTab(nextTab)}
+      />
+
+      {/* In-Phone Document Upload & Mistral OCR Scanner Sheet */}
+      <PortalDocOcrModal
+        open={Boolean(ocrDocName)}
+        docName={ocrDocName}
+        employeeName={data?.name ?? activeHireMeta.short}
+        existingRecord={
+          ocrDocName ? uploadedDocs[`${employeeId}::${ocrDocName}`] ?? null : null
+        }
+        lightPhone={lightPhone}
+        standalone={standalone}
+        onClose={() => setOcrDocName(null)}
+        onConfirmUpload={(record) => {
+          setUploadedDocs((prev) => ({
+            ...prev,
+            [`${employeeId}::${record.docName}`]: record,
+          }));
+        }}
+      />
+
+      {/* Thumb-Friendly Bottom 4-Tab Bar with Liquid Water-Flow Pill */}
+      <Box
+        sx={{
+          position: standalone ? "fixed" : "absolute",
+          left: 12,
+          right: 12,
+          bottom: 12,
+          maxWidth: standalone ? 424 : undefined,
+          mx: standalone ? "auto" : undefined,
+          zIndex: 30,
+          borderRadius: "26px",
+          p: "6px",
+          backdropFilter: "blur(20px)",
+          bgcolor: lightPhone ? "rgba(255,255,255,0.95)" : "rgba(13,28,52,0.95)",
+          border: lightPhone
+            ? "1px solid rgba(13,37,69,0.1)"
+            : "1px solid rgba(212,175,55,0.24)",
+          boxShadow: lightPhone
+            ? "0 12px 30px -8px rgba(13,37,69,0.22)"
+            : "0 14px 34px -8px rgba(0,0,0,0.75)",
+        }}
+      >
+        <Box
+          ref={tabBarRef}
+          sx={{
+            position: "relative",
+            display: "grid",
+            gridTemplateColumns: "repeat(4, 1fr)",
+            gap: "4px",
+          }}
+        >
+          <Box
             ref={tabIndicatorRef}
             aria-hidden
-            style={{ opacity: 0 }}
-            className={`pointer-events-none absolute left-0 top-0 bottom-0 z-0 rounded-[20px] shadow-md will-change-transform ${
-              lightPhone
-                ? "bg-[#0D2545]"
-                : "bg-gradient-to-r from-[#E6C567] to-[#C89B3C]"
-            }`}
+            sx={{
+              opacity: 0,
+              pointerEvents: "none",
+              position: "absolute",
+              left: 0,
+              top: 0,
+              bottom: 0,
+              zIndex: 0,
+              borderRadius: "20px",
+              willChange: "transform, width",
+              background: lightPhone
+                ? "#0D2545"
+                : "linear-gradient(90deg, #E6C567, #C89B3C)",
+            }}
           />
           {(
             [
@@ -728,113 +1168,184 @@ export function MobilePortalView({ standalone = false }: MobilePortalViewProps) 
             const Icon = item.icon;
             const active = tab === item.id;
             return (
-              <button
+              <ButtonBase
                 key={item.id}
                 ref={setTabRef(item.id)}
-                type="button"
                 onClick={() => setTab(item.id)}
-                className={`relative z-10 flex flex-col items-center justify-center gap-0.5 rounded-[20px] py-2 focus:outline-none transition-colors duration-200 active:scale-95 ${
-                  active
+                disableRipple
+                sx={{
+                  position: "relative",
+                  zIndex: 1,
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: "2px",
+                  borderRadius: "20px",
+                  py: 1,
+                  fontFamily: "inherit",
+                  color: active
                     ? lightPhone
-                      ? "text-[#F5DF99]"
-                      : "text-[#08182E]"
+                      ? "#F5DF99"
+                      : "#08182E"
                     : lightPhone
-                    ? "text-[#5C697C]"
-                    : "text-slate-400"
-                }`}
+                    ? "#5C697C"
+                    : "#94A3B8",
+                }}
               >
-                <Icon className="h-[18px] w-[18px]" />
-                <span className="text-[10.5px] font-semibold">{item.label}</span>
-              </button>
+                <Icon size={18} />
+                <Typography sx={{ fontSize: 10.5, fontWeight: 600 }}>
+                  {item.label}
+                </Typography>
+              </ButtonBase>
             );
           })}
-        </div>
-      </div>
-    </div>
+        </Box>
+      </Box>
+    </Box>
   );
 
-  // Full-screen standalone native mobile view (/portal)
   if (standalone) {
     return (
-      <div
-        className={`min-h-screen w-full transition-colors duration-300 ${
-          lightPhone ? "bg-[#ECEAE3] sm:py-6" : "bg-[#040912] sm:py-6"
-        }`}
+      <Box
+        sx={{
+          minHeight: "100vh",
+          width: "100%",
+          bgcolor: lightPhone ? "#ECEAE3" : "#040912",
+          py: { xs: 0, sm: 3 },
+        }}
       >
-        <div
-          className={`mx-auto min-h-screen sm:min-h-[820px] max-w-md overflow-hidden sm:rounded-[36px] sm:shadow-2xl sm:ring-1 ${
-            lightPhone
-              ? "bg-[#F6F4EF] sm:ring-[#0D2545]/10"
-              : "bg-[#07101E] sm:ring-[#D4AF37]/20"
-          }`}
+        <Box
+          sx={{
+            mx: "auto",
+            maxWidth: 448,
+            minHeight: { xs: "100vh", sm: 820 },
+            overflow: "hidden",
+            borderRadius: { xs: 0, sm: "36px" },
+            boxShadow: { sm: "0 24px 64px -16px rgba(0,0,0,0.35)" },
+          }}
         >
           {phoneBody}
-        </div>
-      </div>
+        </Box>
+      </Box>
     );
   }
 
-  // Embedded Desktop Preview Stage (inside Admin tab "พอร์ทัล")
   return (
-    <div className="space-y-5">
-      {/* Top Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-[28px] font-semibold tracking-[-0.03em] text-[#0D2545] dark:text-white">
+    <Stack spacing={2.5}>
+      <Stack
+        direction="row"
+        flexWrap="wrap"
+        alignItems="center"
+        justifyContent="space-between"
+        gap={2}
+      >
+        <Box>
+          <Typography
+            variant="h1"
+            sx={{ fontSize: 28, color: outerDark ? "#FFF" : "#0D2545" }}
+          >
             พอร์ทัลน้องใหม่ (Mobile App)
-          </h1>
-          <p className="mt-0.5 text-[13px] text-[#667080] dark:text-slate-400">
+          </Typography>
+          <Typography sx={{ mt: 0.25, fontSize: 13, color: "text.secondary" }}>
             ออกแบบสำหรับหน้าจอมือถือโดยเฉพาะ แบ่ง 4 แท็บใช้งานด้วยมือเดียว · เปิดเต็มจอได้ที่{" "}
             <Link
               href="/portal"
               target="_blank"
-              className="font-semibold text-[#9A7422] underline underline-offset-2 dark:text-[#F0D588]"
+              style={{
+                fontWeight: 600,
+                color: outerDark ? "#F0D588" : "#9A7422",
+                textDecoration: "underline",
+              }}
             >
               /portal
             </Link>
-          </p>
-        </div>
+          </Typography>
+        </Box>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <Stack direction="row" flexWrap="wrap" gap={1} alignItems="center">
           {DEMO_HIRES.map((h) => (
-            <button
+            <Button
               key={h.id}
-              type="button"
+              size="small"
+              variant={employeeId === h.id ? "contained" : "outlined"}
+              color="primary"
               onClick={() => setEmployeeId(h.id)}
-              className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition active:scale-95 ${
-                employeeId === h.id
-                  ? "bg-[#0D2545] text-[#F0D588] ring-1 ring-[#D4AF37]/35 dark:bg-gradient-to-r dark:from-[#E6C567] dark:to-[#C89B3C] dark:text-[#08182E]"
-                  : "border border-[#0D2545]/10 bg-white text-[#526075] hover:bg-[#0D2545]/[0.04] dark:border-[#D4AF37]/15 dark:bg-[#0E1A2B] dark:text-slate-300"
-              }`}
+              sx={{ fontSize: 12.5 }}
             >
               {h.short} · {h.tag}
-            </button>
+            </Button>
           ))}
-          <Link
-            href="/portal"
+          <Button
+            component={Link}
+            href={`/portal?emp=${encodeURIComponent(employeeId)}`}
             target="_blank"
-            className="flex items-center gap-1.5 rounded-full bg-[#0D2545] px-4 py-1.5 text-[12.5px] font-semibold text-white ring-1 ring-[#D4AF37]/30 transition hover:bg-[#143561] dark:bg-white/10 dark:text-[#F0D588]"
+            size="small"
+            variant="contained"
+            color="primary"
+            startIcon={<ExternalLink size={14} />}
+            sx={{ fontSize: 12.5 }}
           >
-            <ExternalLink className="h-3.5 w-3.5" />
             เปิดเต็มจอมือถือ
-          </Link>
-        </div>
-      </div>
+          </Button>
+        </Stack>
+      </Stack>
 
-      {/* Realistic Prestige Mobile Stage */}
-      <div className="relative flex justify-center overflow-hidden rounded-[32px] border border-[#D4AF37]/20 bg-gradient-to-br from-[#0A1A32] via-[#071224] to-[#0C1D38] px-4 py-8 shadow-2xl">
-        <div
+      <Box
+        sx={{
+          position: "relative",
+          display: "flex",
+          justifyContent: "center",
+          overflow: "hidden",
+          borderRadius: "32px",
+          border: "1px solid rgba(212,175,55,0.22)",
+          background:
+            "linear-gradient(135deg, #0A1A32 0%, #071224 55%, #0C1D38 100%)",
+          px: { xs: 2, md: 4 },
+          py: 4,
+          boxShadow: "0 24px 64px -16px rgba(6,16,32,0.5)",
+        }}
+      >
+        <Box
           aria-hidden
-          className="pointer-events-none absolute inset-0"
-          style={{
+          sx={{
+            pointerEvents: "none",
+            position: "absolute",
+            inset: 0,
             background:
               "radial-gradient(circle at 26% 24%, rgba(212,175,55,0.22), transparent 50%), radial-gradient(circle at 78% 76%, rgba(30,78,140,0.4), transparent 52%)",
           }}
         />
-        <div className="relative z-10 w-full flex justify-center">
-          {phoneBody}
-        </div>
-      </div>
-    </div>
+        <Stack
+          direction={{ xs: "column", lg: "row" }}
+          spacing={4}
+          alignItems="center"
+          justifyContent="center"
+          sx={{ position: "relative", zIndex: 1, width: "100%" }}
+        >
+          <Box sx={{ width: "100%", maxWidth: 394, display: "flex", justifyContent: "center" }}>
+            {phoneBody}
+          </Box>
+          <PortalQrCard
+            employeeId={employeeId}
+            employeeLabel={`${activeHireMeta.short} (${activeHireMeta.tag})`}
+            onOpenAiDemo={() => setAiOpen(true)}
+            onOpenDocsDemo={() => {
+              setTab("docs");
+              const firstPending = data?.documents?.find(
+                (d) =>
+                  !["verified", "approved", "waived"].includes(d.status) &&
+                  !uploadedDocs[`${employeeId}::${d.name}`]
+              );
+              if (firstPending) {
+                setOcrDocName(firstPending.name);
+              } else if (data?.documents?.[0]) {
+                setOcrDocName(data.documents[0].name);
+              }
+            }}
+          />
+        </Stack>
+      </Box>
+    </Stack>
   );
 }

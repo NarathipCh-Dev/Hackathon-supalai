@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { Box, ButtonBase, useTheme } from "@mui/material";
 import { useLiquidIndicator } from "@/lib/useLiquidIndicator";
 
 export interface SegmentOption<T extends string> {
@@ -15,11 +16,10 @@ interface LiquidSegmentedControlProps<T extends string> {
   size?: "sm" | "md";
   fullWidth?: boolean;
   rebindKey?: string | boolean | number;
-  className?: string;
 }
 
 /**
- * Reusable Talmo-style segmented pill track with 2-spring liquid water-flow capsule!
+ * MUI 7 Segmented Control with 2-Spring Liquid Water-Flow Pill!
  */
 export function LiquidSegmentedControl<T extends string>({
   options,
@@ -28,8 +28,10 @@ export function LiquidSegmentedControl<T extends string>({
   size = "md",
   fullWidth = false,
   rebindKey,
-  className = "",
 }: LiquidSegmentedControlProps<T>) {
+  const theme = useTheme();
+  const isDark = theme.palette.mode === "dark";
+
   const { containerRef, indicatorRef, setItemRef } = useLiquidIndicator<T>(
     value,
     {
@@ -44,49 +46,86 @@ export function LiquidSegmentedControl<T extends string>({
   );
 
   return (
-    <div
-      className={`rounded-full bg-[#0D2545]/[0.055] p-1 dark:bg-[#13243C]/90 ${
-        fullWidth ? "w-full" : "inline-flex"
-      } ${className}`}
+    <Box
+      sx={{
+        display: fullWidth ? "flex" : "inline-flex",
+        width: fullWidth ? "100%" : "auto",
+        borderRadius: 9999,
+        p: "4px",
+        bgcolor: isDark ? "rgba(19, 36, 60, 0.9)" : "rgba(13, 37, 69, 0.055)",
+      }}
     >
-      <div
+      <Box
         ref={containerRef}
-        className={`relative flex items-center gap-0.5 ${
-          fullWidth ? "w-full" : ""
-        }`}
+        sx={{
+          position: "relative",
+          display: "flex",
+          alignItems: "center",
+          gap: "2px",
+          width: fullWidth ? "100%" : "auto",
+        }}
       >
-        {/* Flowing Liquid White (Light) / Gold (Dark) Pill */}
-        <div
+        {/* Flowing Liquid Pill */}
+        <Box
           ref={indicatorRef}
           aria-hidden
-          style={{ opacity: 0 }}
-          className="pointer-events-none absolute left-0 top-0 bottom-0 z-0 rounded-full bg-white shadow-[0_2px_8px_-1px_rgba(13,37,69,0.12),inset_0_1px_0_rgba(255,255,255,0.95)] will-change-transform dark:bg-gradient-to-r dark:from-[#E6C567] dark:to-[#C89B3C] dark:shadow-[0_2px_12px_-1px_rgba(212,175,55,0.35)]"
+          sx={{
+            opacity: 0,
+            pointerEvents: "none",
+            position: "absolute",
+            left: 0,
+            top: 0,
+            bottom: 0,
+            zIndex: 0,
+            borderRadius: 9999,
+            willChange: "transform, width",
+            background: isDark
+              ? "linear-gradient(90deg, #E6C567 0%, #C89B3C 100%)"
+              : "#FFFFFF",
+            boxShadow: isDark
+              ? "0 2px 12px -1px rgba(212, 175, 55, 0.35)"
+              : "0 2px 8px -1px rgba(13, 37, 69, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.95)",
+          }}
         />
         {options.map((opt) => {
           const active = value === opt.id;
           return (
-            <button
+            <ButtonBase
               key={opt.id}
               ref={setItemRef(opt.id)}
-              type="button"
               onClick={() => onChange(opt.id)}
-              className={`relative z-10 shrink-0 rounded-full font-medium focus:outline-none transition-colors duration-250 active:scale-[0.97] ${
-                fullWidth ? "flex-1 text-center" : ""
-              } ${
-                size === "sm"
-                  ? "px-3.5 py-1.5 text-[12px]"
-                  : "px-4 py-1.5 text-[12.5px]"
-              } ${
-                active
-                  ? "text-[#0D2545] font-semibold"
-                  : "text-[#5C697C] hover:text-[#0D2545] dark:text-slate-400 dark:hover:text-white"
-              }`}
+              disableRipple
+              sx={{
+                position: "relative",
+                zIndex: 1,
+                flex: fullWidth ? 1 : "0 0 auto",
+                flexShrink: 0,
+                borderRadius: 9999,
+                px: size === "sm" ? 1.75 : 2,
+                py: 0.75,
+                fontSize: size === "sm" ? 12 : 12.5,
+                fontWeight: active ? 600 : 500,
+                fontFamily: "inherit",
+                whiteSpace: "nowrap",
+                color: active
+                  ? "#0D2545"
+                  : isDark
+                  ? "#94A3B8"
+                  : "#5C697C",
+                transition: "color 220ms ease, transform 150ms ease",
+                "&:hover": {
+                  color: active ? "#0D2545" : isDark ? "#FFFFFF" : "#0D2545",
+                },
+                "&:active": {
+                  transform: "scale(0.97)",
+                },
+              }}
             >
               {opt.label}
-            </button>
+            </ButtonBase>
           );
         })}
-      </div>
-    </div>
+      </Box>
+    </Box>
   );
 }
