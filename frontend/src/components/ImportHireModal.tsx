@@ -3,6 +3,8 @@
 import React, { useState } from "react";
 import { X, Sparkles, UserPlus, CheckCircle2 } from "lucide-react";
 import { addDaysIso } from "@/lib/api";
+import { useAnimatedPresence } from "@/lib/useAnimatedPresence";
+import { LiquidSegmentedControl } from "@/components/LiquidSegmentedControl";
 
 interface Props {
   open: boolean;
@@ -11,6 +13,7 @@ interface Props {
 }
 
 export function ImportHireModal({ open, onClose, onImported }: Props) {
+  const { mounted, visible } = useAnimatedPresence(open, 280);
   const [mode, setMode] = useState<"samples" | "custom">("samples");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +33,7 @@ export function ImportHireModal({ open, onClose, onImported }: Props) {
     managerEmail: "manager.it@demo.local",
   });
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   async function handleImportSamples() {
     setLoading(true);
@@ -83,9 +86,19 @@ export function ImportHireModal({ open, onClose, onImported }: Props) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs">
+    <div
+      className={`motion-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 ${
+        visible
+          ? "bg-black/45 opacity-100 backdrop-blur-[6px]"
+          : "pointer-events-none bg-black/0 opacity-0 backdrop-blur-none"
+      }`}
+    >
       <div className="absolute inset-0" onClick={onClose} aria-hidden />
-      <div className="relative z-10 w-full max-w-lg rounded-[26px] border border-black/10 bg-white p-6 shadow-2xl dark:border-white/15 dark:bg-[#16181D]">
+      <div
+        className={`motion-modal relative z-10 w-full max-w-lg rounded-[26px] border border-black/10 bg-white p-6 shadow-2xl dark:border-white/15 dark:bg-[#16181D] ${
+          visible ? "is-open" : "is-closed"
+        }`}
+      >
         <div className="flex items-start justify-between">
           <div>
             <h2 className="text-lg font-bold tracking-tight text-neutral-900 dark:text-white">
@@ -104,30 +117,18 @@ export function ImportHireModal({ open, onClose, onImported }: Props) {
           </button>
         </div>
 
-        {/* Mode switch */}
-        <div className="mt-4 flex gap-1 rounded-full bg-neutral-100 p-1 dark:bg-white/[0.08]">
-          <button
-            type="button"
-            onClick={() => setMode("samples")}
-            className={`flex-1 rounded-full py-2 text-[12.5px] font-semibold transition ${
-              mode === "samples"
-                ? "bg-white text-neutral-900 shadow-xs dark:bg-white dark:text-neutral-950"
-                : "text-neutral-500 dark:text-neutral-400"
-            }`}
-          >
-            ชุดตัวอย่าง Demo (3 คน)
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode("custom")}
-            className={`flex-1 rounded-full py-2 text-[12.5px] font-semibold transition ${
-              mode === "custom"
-                ? "bg-white text-neutral-900 shadow-xs dark:bg-white dark:text-neutral-950"
-                : "text-neutral-500 dark:text-neutral-400"
-            }`}
-          >
-            กรอกข้อมูลเอง
-          </button>
+        {/* Mode switch with Liquid Water-Flow Pill */}
+        <div className="mt-4">
+          <LiquidSegmentedControl
+            fullWidth
+            value={mode}
+            onChange={setMode}
+            rebindKey={visible}
+            options={[
+              { id: "samples", label: "ชุดตัวอย่าง Demo (3 คน)" },
+              { id: "custom", label: "กรอกข้อมูลเอง" },
+            ]}
+          />
         </div>
 
         {error && (
@@ -137,7 +138,7 @@ export function ImportHireModal({ open, onClose, onImported }: Props) {
         )}
 
         {mode === "samples" ? (
-          <div className="mt-4 space-y-3">
+          <div key="samples" className="mt-4 space-y-3 animate-inline-in">
             <div className="space-y-2">
               {[
                 {
@@ -157,7 +158,7 @@ export function ImportHireModal({ open, onClose, onImported }: Props) {
                   key={item.name}
                   className="flex items-start gap-2.5 rounded-2xl border border-black/[0.07] bg-neutral-50/70 p-3 dark:border-white/10 dark:bg-white/[0.04]"
                 >
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#C89B3C]" />
                   <div>
                     <div className="text-[13px] font-semibold text-neutral-900 dark:text-white">
                       {item.name}
@@ -174,16 +175,20 @@ export function ImportHireModal({ open, onClose, onImported }: Props) {
               type="button"
               disabled={loading}
               onClick={handleImportSamples}
-              className="mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-neutral-900 py-3 text-[13.5px] font-semibold text-white transition hover:bg-neutral-800 disabled:opacity-50 dark:bg-emerald-500 dark:text-neutral-950"
+              className="mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-[#0D2545] py-3 text-[13.5px] font-semibold text-white ring-1 ring-[#D4AF37]/30 transition hover:bg-[#143561] disabled:opacity-50 dark:bg-gradient-to-r dark:from-[#E6C567] dark:to-[#C89B3C] dark:text-[#08182E]"
             >
-              <Sparkles className="h-4 w-4" />
+              <Sparkles className="h-4 w-4 text-[#F0D588] dark:text-[#08182E]" />
               {loading
                 ? "กำลังส่งเข้า Backend..."
                 : "นำเข้าทั้ง 3 คนจาก Manpower ทันที"}
             </button>
           </div>
         ) : (
-          <form onSubmit={handleCustomSubmit} className="mt-4 space-y-3">
+          <form
+            key="custom"
+            onSubmit={handleCustomSubmit}
+            className="mt-4 space-y-3 animate-inline-in"
+          >
             <div className="grid grid-cols-2 gap-2.5">
               <input
                 required

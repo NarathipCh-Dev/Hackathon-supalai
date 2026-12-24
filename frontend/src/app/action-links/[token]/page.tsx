@@ -60,32 +60,32 @@ export default function ActionLinkPublicPage() {
   }
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center bg-[#0C0D10] p-4 text-white">
+    <div className="relative flex min-h-screen items-center justify-center bg-[#060D1A] p-4 text-white">
       <div
         aria-hidden
         className="pointer-events-none fixed inset-0"
         style={{
           background:
-            "radial-gradient(circle at 30% 25%, rgba(29,185,84,0.28), transparent 55%)",
+            "radial-gradient(circle at 30% 25%, rgba(212,175,55,0.22), transparent 55%), radial-gradient(circle at 75% 75%, rgba(20,53,97,0.4), transparent 55%)",
         }}
       />
 
-      <div className="relative z-10 w-full max-w-md rounded-[30px] border border-white/15 bg-white/[0.08] p-7 shadow-2xl backdrop-blur-2xl">
+      <div className="relative z-10 w-full max-w-md rounded-[30px] border border-[#F0D588]/22 bg-[#0D1E38]/75 p-7 shadow-2xl backdrop-blur-2xl">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500 text-neutral-950">
+          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#F0D588] to-[#C89B3C] text-[#08182E]">
             <Sparkles className="h-4 w-4" />
           </div>
           <div>
-            <div className="text-[14px] font-bold">C2C Onboarding · Quick Action</div>
-            <div className="text-[11.5px] text-white/60">
+            <div className="text-[14px] font-bold">Supalai C2C · Quick Action</div>
+            <div className="text-[11.5px] text-[#E6C567]/75">
               ลิงก์ยืนยันงานแบบไม่ต้อง Login
             </div>
           </div>
         </div>
 
         {doneMsg ? (
-          <div className="mt-6 rounded-2xl border border-emerald-400/30 bg-emerald-500/15 p-5 text-center">
-            <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-400" />
+          <div className="mt-6 rounded-2xl border border-[#D4AF37]/35 bg-[#D4AF37]/15 p-5 text-center">
+            <CheckCircle2 className="mx-auto h-10 w-10 text-[#F0D588]" />
             <p className="mt-3 text-[15px] font-semibold">{doneMsg}</p>
           </div>
         ) : error ? (
@@ -95,8 +95,8 @@ export default function ActionLinkPublicPage() {
           </div>
         ) : info ? (
           <form onSubmit={handleComplete} className="mt-6 space-y-4">
-            <div className="rounded-2xl border border-white/12 bg-black/30 p-4">
-              <div className="text-[11px] uppercase tracking-wider text-emerald-300">
+            <div className="rounded-2xl border border-[#F0D588]/18 bg-[#081529]/55 p-4">
+              <div className="text-[11px] uppercase tracking-wider text-[#F0D588]">
                 งานที่ต้องดำเนินการ
               </div>
               <div className="mt-1 text-[17px] font-bold">{info.title}</div>
@@ -122,7 +122,7 @@ export default function ActionLinkPublicPage() {
             <button
               type="submit"
               disabled={busy}
-              className="w-full rounded-full bg-emerald-500 py-3 text-[13.5px] font-bold text-neutral-950 transition hover:bg-emerald-400 disabled:opacity-50"
+              className="w-full rounded-full bg-gradient-to-r from-[#E6C567] to-[#C89B3C] py-3 text-[13.5px] font-bold text-[#08182E] transition hover:brightness-105 disabled:opacity-50"
             >
               {busy ? "กำลังบันทึก..." : "ยืนยันทำเสร็จแล้ว"}
             </button>

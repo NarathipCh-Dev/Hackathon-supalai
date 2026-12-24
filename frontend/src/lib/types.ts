@@ -191,7 +191,7 @@ export const DEMO_PERSONAS: DemoPersona[] = [
     label: "พี่นภา",
     roleLabel: "HR Admin",
     shortCode: "HR",
-    accent: "from-emerald-400 to-teal-500",
+    accent: "from-[#E6C567] to-[#B8892B]",
     defaultTeam: "HR",
     isHr: true,
   },

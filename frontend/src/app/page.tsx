@@ -16,8 +16,13 @@ import {
   Play,
   RefreshCw,
   Bell,
+  BarChart3,
+  Users,
+  CheckSquare,
+  Smartphone,
 } from "lucide-react";
 import { api, addDaysIso, formatThaiDate } from "@/lib/api";
+import { useAnimatedPresence } from "@/lib/useAnimatedPresence";
 import {
   DEMO_PERSONAS,
   EMPLOYMENT_LABELS,
@@ -32,6 +37,7 @@ import {
 } from "@/lib/types";
 import { GlassSidebar, type ActiveTab } from "@/components/GlassSidebar";
 import { TopPillBar } from "@/components/TopPillBar";
+import { LiquidSegmentedControl } from "@/components/LiquidSegmentedControl";
 import {
   AnimatedNumber,
   MonochromeAreaChart,
@@ -84,10 +90,20 @@ export default function OnboardingApp() {
     token: string;
   } | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
+  const { mounted: searchMounted, visible: searchVisible } = useAnimatedPresence(
+    searchOpen,
+    240
+  );
   const [searchQuery, setSearchQuery] = useState("");
   const [toast, setToast] = useState<string | null>(null);
+  const [cachedToast, setCachedToast] = useState<string | null>(null);
+  const { mounted: toastMounted, visible: toastVisible } = useAnimatedPresence(
+    Boolean(toast),
+    260
+  );
 
   const showToast = useCallback((msg: string) => {
+    setCachedToast(msg);
     setToast(msg);
   }, []);
 
@@ -159,6 +175,10 @@ export default function OnboardingApp() {
         setSearchOpen((v) => !v);
       } else if (e.key === "Escape") {
         setSearchOpen(false);
+        setImportOpen(false);
+        setSelectedHireId(null);
+        setCompletingTask(null);
+        setActionLinkData(null);
         setSidebarExpanded(false);
       }
     };
@@ -711,14 +731,14 @@ export default function OnboardingApp() {
 
           {/* ==================== OVERVIEW (99% TALMO REPORTS!) ==================== */}
           {activeTab === "overview" && (
-            <div className="space-y-5">
+            <div key="tab-overview" className="space-y-5 animate-view-enter">
               {/* Header Row: Title + Subtitle + Solid Black "Export CSV" Pill */}
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
-                  <h1 className="text-[32px] font-semibold leading-tight tracking-[-0.03em] text-[#111111] dark:text-white">
+                  <h1 className="text-[32px] font-semibold leading-tight tracking-[-0.03em] text-[#0D2545] dark:text-white">
                     Reports
                   </h1>
-                  <p className="mt-1 text-[13.5px] text-[#787872] dark:text-neutral-400">
+                  <p className="mt-1 text-[13.5px] text-[#667080] dark:text-slate-400">
                     ติดตามความพร้อมพนักงานใหม่ตั้งแต่รับเข้าถึงผ่านทดลองงาน 119 วัน
                   </p>
                 </div>
@@ -726,71 +746,43 @@ export default function OnboardingApp() {
                 <button
                   type="button"
                   onClick={handleExportCsv}
-                  className="flex h-10 items-center gap-2 rounded-full bg-[#111111] px-5 text-[13px] font-medium text-white shadow-xs transition hover:bg-[#262624] active:scale-[0.98] dark:bg-white dark:text-[#111111] dark:hover:bg-neutral-200"
+                  className="flex h-10 items-center gap-2 rounded-full bg-[#0D2545] px-5 text-[13px] font-medium text-white shadow-xs ring-1 ring-[#D4AF37]/30 transition hover:bg-[#143561] active:scale-[0.98] dark:bg-gradient-to-r dark:from-[#E6C567] dark:to-[#C89B3C] dark:text-[#08182E] dark:font-semibold"
                 >
                   <Download className="h-3.5 w-3.5" />
                   <span>Export CSV</span>
                 </button>
               </div>
 
-              {/* Exact Talmo Segmented Pill Bar (4 metric tabs left + 6w/12w right) */}
+              {/* Exact Talmo Segmented Pill Bar with Liquid Water-Flow Pills! */}
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <div className="flex flex-wrap items-center gap-0.5 rounded-full bg-black/[0.04] p-1 dark:bg-white/[0.07]">
-                  {(
-                    [
-                      { id: "readiness", label: "ความพร้อมวันแรก" },
-                      { id: "tasks", label: "งานเตรียมพร้อม" },
-                      { id: "ontime", label: "ตรงเวลา" },
-                      { id: "plan119", label: "แผน 119 วัน" },
-                    ] as const
-                  ).map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => setReportMetric(tab.id)}
-                      className={`rounded-full px-4 py-1.5 text-[12.5px] font-medium transition-all duration-200 ${
-                        reportMetric === tab.id
-                          ? "bg-white text-[#111111] shadow-[0_1px_4px_rgba(0,0,0,0.08)] dark:bg-white dark:text-[#111111]"
-                          : "text-[#6E6E68] hover:text-[#111111] dark:text-neutral-400 dark:hover:text-white"
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
+                <LiquidSegmentedControl
+                  value={reportMetric}
+                  onChange={setReportMetric}
+                  options={[
+                    { id: "readiness", label: "ความพร้อมวันแรก" },
+                    { id: "tasks", label: "งานเตรียมพร้อม" },
+                    { id: "ontime", label: "ตรงเวลา" },
+                    { id: "plan119", label: "แผน 119 วัน" },
+                  ]}
+                />
 
-                <div className="flex items-center gap-0.5 rounded-full bg-black/[0.04] p-1 dark:bg-white/[0.07]">
-                  <button
-                    type="button"
-                    onClick={() => setWeeksSpan(6)}
-                    className={`rounded-full px-3.5 py-1.5 text-[12px] font-medium transition-all ${
-                      weeksSpan === 6
-                        ? "bg-white text-[#111111] shadow-[0_1px_4px_rgba(0,0,0,0.08)] dark:bg-white dark:text-[#111111]"
-                        : "text-[#6E6E68] hover:text-[#111111] dark:text-neutral-400"
-                    }`}
-                  >
-                    6 สัปดาห์
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setWeeksSpan(12)}
-                    className={`rounded-full px-3.5 py-1.5 text-[12px] font-medium transition-all ${
-                      weeksSpan === 12
-                        ? "bg-white text-[#111111] shadow-[0_1px_4px_rgba(0,0,0,0.08)] dark:bg-white dark:text-[#111111]"
-                        : "text-[#6E6E68] hover:text-[#111111] dark:text-neutral-400"
-                    }`}
-                  >
-                    12 สัปดาห์
-                  </button>
-                </div>
+                <LiquidSegmentedControl
+                  size="sm"
+                  value={String(weeksSpan) as "6" | "12"}
+                  onChange={(v) => setWeeksSpan(v === "6" ? 6 : 12)}
+                  options={[
+                    { id: "6", label: "6 สัปดาห์" },
+                    { id: "12", label: "12 สัปดาห์" },
+                  ]}
+                />
               </div>
 
               {/* 4-Column Talmo KPI Row (Hero Matte-Black #0E0E0E + 3 Crisp White Cards) */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                {/* HERO BLACK CARD */}
+                {/* HERO ROYAL NAVY & GOLD CARD */}
                 <div className="talmo-hero-card flex min-h-[146px] flex-col justify-between p-5.5">
                   <div>
-                    <div className="text-[12px] font-medium text-[#8C8C86]">
+                    <div className="text-[12px] font-medium text-[#B8C7DC]">
                       {reportView.heroLabel}
                     </div>
                     <div className="mt-2 text-[32px] font-semibold leading-none tracking-[-0.03em] text-white">
@@ -801,10 +793,10 @@ export default function OnboardingApp() {
                     </div>
                   </div>
                   <div className="mt-5 flex items-center gap-2 text-[11.5px]">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/18 px-2.5 py-0.5 font-medium text-[#4ADE80]">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#D4AF37]/20 px-2.5 py-0.5 font-semibold text-[#F5DF99] ring-1 ring-[#D4AF37]/30">
                       ↗ {reportView.heroDelta}
                     </span>
-                    <span className="text-[#8C8C86]">
+                    <span className="text-[#9AB0CE]">
                       {reportView.heroFootnote}
                     </span>
                   </div>
@@ -813,17 +805,17 @@ export default function OnboardingApp() {
                 {/* KPI CARD 2 */}
                 <div className="talmo-card flex min-h-[146px] flex-col justify-between p-5.5">
                   <div>
-                    <div className="text-[12px] font-medium text-[#787872] dark:text-neutral-400">
+                    <div className="text-[12px] font-medium text-[#667080] dark:text-slate-400">
                       {reportView.card2.label}
                     </div>
-                    <div className="mt-2 text-[30px] font-semibold leading-none tracking-[-0.03em] text-[#111111] dark:text-white">
+                    <div className="mt-2 text-[30px] font-semibold leading-none tracking-[-0.03em] text-[#0D2545] dark:text-white">
                       <AnimatedNumber
                         value={reportView.card2.value}
                         suffix={reportView.card2.suffix}
                       />
                     </div>
                   </div>
-                  <div className="mt-5 text-[11.5px] text-[#8E8E88] dark:text-neutral-500">
+                  <div className="mt-5 text-[11.5px] text-[#7D8796] dark:text-slate-500">
                     {reportView.card2.caption}
                   </div>
                 </div>
@@ -831,17 +823,17 @@ export default function OnboardingApp() {
                 {/* KPI CARD 3 */}
                 <div className="talmo-card flex min-h-[146px] flex-col justify-between p-5.5">
                   <div>
-                    <div className="text-[12px] font-medium text-[#787872] dark:text-neutral-400">
+                    <div className="text-[12px] font-medium text-[#667080] dark:text-slate-400">
                       {reportView.card3.label}
                     </div>
-                    <div className="mt-2 text-[30px] font-semibold leading-none tracking-[-0.03em] text-[#111111] dark:text-white">
+                    <div className="mt-2 text-[30px] font-semibold leading-none tracking-[-0.03em] text-[#0D2545] dark:text-white">
                       <AnimatedNumber
                         value={reportView.card3.value}
                         suffix={reportView.card3.suffix}
                       />
                     </div>
                   </div>
-                  <div className="mt-5 text-[11.5px] text-[#8E8E88] dark:text-neutral-500">
+                  <div className="mt-5 text-[11.5px] text-[#7D8796] dark:text-slate-500">
                     {reportView.card3.caption}
                   </div>
                 </div>
@@ -849,10 +841,10 @@ export default function OnboardingApp() {
                 {/* KPI CARD 4 */}
                 <div className="talmo-card flex min-h-[146px] flex-col justify-between p-5.5">
                   <div>
-                    <div className="text-[12px] font-medium text-[#787872] dark:text-neutral-400">
+                    <div className="text-[12px] font-medium text-[#667080] dark:text-slate-400">
                       {reportView.card4.label}
                     </div>
-                    <div className="mt-2 text-[30px] font-semibold leading-none tracking-[-0.03em] text-[#111111] dark:text-white">
+                    <div className="mt-2 text-[30px] font-semibold leading-none tracking-[-0.03em] text-[#0D2545] dark:text-white">
                       <AnimatedNumber
                         value={reportView.card4.value}
                         decimals={reportView.card4.decimals ?? 0}
@@ -860,7 +852,7 @@ export default function OnboardingApp() {
                       />
                     </div>
                   </div>
-                  <div className="mt-5 text-[11.5px] text-[#8E8E88] dark:text-neutral-500">
+                  <div className="mt-5 text-[11.5px] text-[#7D8796] dark:text-slate-500">
                     {reportView.card4.caption}
                   </div>
                 </div>
@@ -991,7 +983,7 @@ export default function OnboardingApp() {
                               className={`h-full rounded-full transition-all duration-500 ${
                                 h.overdueTasks > 0
                                   ? "bg-rose-500"
-                                  : "bg-[#111111] dark:bg-[#1DB954]"
+                                  : "bg-gradient-to-r from-[#0D2545] to-[#C89B3C] dark:from-[#C89B3C] dark:to-[#F0D588]"
                               }`}
                             />
                           </div>
@@ -1001,12 +993,12 @@ export default function OnboardingApp() {
                           className="flex items-center gap-2"
                           onClick={(e) => e.stopPropagation()}
                         >
-                          {currentPersona.isHr &&
+                            {currentPersona.isHr &&
                             h.status === "pending_confirmation" && (
                               <button
                                 type="button"
                                 onClick={() => handleConfirmHireQuick(h)}
-                                className="flex items-center gap-1.5 rounded-full bg-[#111111] px-3.5 py-1.5 text-[12px] font-medium text-white transition hover:bg-neutral-800 dark:bg-[#1DB954] dark:text-neutral-950"
+                                className="flex items-center gap-1.5 rounded-full bg-[#0D2545] px-3.5 py-1.5 text-[12px] font-medium text-white transition hover:bg-[#143561] dark:bg-gradient-to-r dark:from-[#E6C567] dark:to-[#C89B3C] dark:text-[#08182E] dark:font-semibold"
                               >
                                 <UserCheck className="h-3.5 w-3.5" />
                                 ยืนยันสร้างแผน
@@ -1015,7 +1007,7 @@ export default function OnboardingApp() {
                           <button
                             type="button"
                             onClick={() => setSelectedHireId(h.id)}
-                            className="flex h-8 w-8 items-center justify-center rounded-full border border-black/[0.08] text-[#52524E] transition hover:bg-[#111111] hover:text-white dark:border-white/15 dark:text-neutral-300 dark:hover:bg-white dark:hover:text-[#111111]"
+                            className="flex h-8 w-8 items-center justify-center rounded-full border border-[#0D2545]/12 text-[#526075] transition hover:bg-[#0D2545] hover:text-[#F0D588] dark:border-[#D4AF37]/20 dark:text-slate-300 dark:hover:bg-[#D4AF37] dark:hover:text-[#08182E]"
                           >
                             <ArrowUpRight className="h-4 w-4" />
                           </button>
@@ -1030,7 +1022,7 @@ export default function OnboardingApp() {
 
           {/* ==================== NEW HIRES TAB ==================== */}
           {activeTab === "new-hires" && (
-            <div className="space-y-5">
+            <div key="tab-hires" className="space-y-5 animate-view-enter">
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <h1 className="text-[30px] font-semibold tracking-[-0.03em] text-[#111111] dark:text-white">
@@ -1043,7 +1035,7 @@ export default function OnboardingApp() {
                 <button
                   type="button"
                   onClick={() => setImportOpen(true)}
-                  className="rounded-full bg-[#111111] px-4.5 py-2 text-[13px] font-medium text-white dark:bg-white dark:text-[#111111]"
+                  className="rounded-full bg-[#0D2545] px-4.5 py-2 text-[13px] font-medium text-white ring-1 ring-[#D4AF37]/30 dark:bg-gradient-to-r dark:from-[#E6C567] dark:to-[#C89B3C] dark:text-[#08182E] dark:font-semibold"
                 >
                   + รับพนักงานใหม่
                 </button>
@@ -1065,7 +1057,7 @@ export default function OnboardingApp() {
                           {h.position || "—"} · {h.orgUnit || "—"}
                         </div>
                       </div>
-                      <span className="rounded-full bg-[#111111] px-2.5 py-0.5 text-[11px] font-medium text-white dark:bg-[#1DB954] dark:text-neutral-950">
+                      <span className="rounded-full bg-[#0D2545] px-2.5 py-0.5 text-[11px] font-medium text-[#F0D588] dark:bg-[#D4AF37] dark:text-[#08182E]">
                         {STATUS_LABELS[h.status] ?? h.status}
                       </span>
                     </div>
@@ -1092,7 +1084,7 @@ export default function OnboardingApp() {
                       <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/[0.07] dark:bg-white/10">
                         <div
                           style={{ width: `${h.readinessPct ?? 0}%` }}
-                          className="h-full rounded-full bg-[#111111] dark:bg-[#1DB954]"
+                          className="h-full rounded-full bg-gradient-to-r from-[#0D2545] to-[#C89B3C] dark:from-[#C89B3C] dark:to-[#F0D588]"
                         />
                       </div>
                     </div>
@@ -1118,7 +1110,7 @@ export default function OnboardingApp() {
 
           {/* ==================== TASKS TAB ==================== */}
           {activeTab === "tasks" && (
-            <div className="space-y-5">
+            <div key="tab-tasks" className="space-y-5 animate-view-enter">
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <h1 className="text-[30px] font-semibold tracking-[-0.03em] text-[#111111] dark:text-white">
@@ -1176,8 +1168,8 @@ export default function OnboardingApp() {
                     onClick={() => setSelectedTeam(tc.code)}
                     className={`rounded-full px-4 py-1.5 text-[12.5px] font-medium transition ${
                       selectedTeam === tc.code
-                        ? "bg-[#111111] text-white dark:bg-[#1DB954] dark:text-neutral-950"
-                        : "border border-black/[0.07] bg-white text-[#585852] dark:border-white/10 dark:bg-[#16181D] dark:text-neutral-300"
+                        ? "bg-[#0D2545] text-[#F0D588] dark:bg-[#D4AF37] dark:text-[#08182E]"
+                        : "border border-[#0D2545]/[0.08] bg-white text-[#526075] dark:border-[#D4AF37]/15 dark:bg-[#0E1A2B] dark:text-slate-300"
                     }`}
                   >
                     {tc.label} ({(teamTasksMap[tc.code] ?? []).length})
@@ -1201,9 +1193,9 @@ export default function OnboardingApp() {
                         <div className="min-w-[240px] flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             {t.status === "done" ? (
-                              <CheckCircle2 className="h-4 w-4 text-[#1DB954]" />
+                              <CheckCircle2 className="h-4 w-4 text-[#C89B3C]" />
                             ) : (
-                              <Clock className="h-4 w-4 text-neutral-400" />
+                              <Clock className="h-4 w-4 text-slate-400" />
                             )}
                             <span
                               className={`text-[14px] font-semibold ${
@@ -1220,7 +1212,7 @@ export default function OnboardingApp() {
                               </span>
                             )}
                             {t.blocksDay1 && (
-                              <span className="rounded-md bg-[#111111]/10 px-2 py-0.5 text-[10.5px] font-medium text-[#111111] dark:bg-[#1DB954]/20 dark:text-[#4ADE80]">
+                              <span className="rounded-md bg-[#0D2545]/10 px-2 py-0.5 text-[10.5px] font-medium text-[#0D2545] dark:bg-[#D4AF37]/20 dark:text-[#F0D588]">
                                 สำคัญวันแรก
                               </span>
                             )}
@@ -1270,7 +1262,7 @@ export default function OnboardingApp() {
 
           {/* ==================== NOTIFICATIONS TAB ==================== */}
           {activeTab === "notifications" && (
-            <div className="space-y-5">
+            <div key="tab-notifs" className="space-y-5 animate-view-enter">
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <h1 className="text-[30px] font-semibold tracking-[-0.03em] text-[#111111] dark:text-white">
@@ -1285,7 +1277,7 @@ export default function OnboardingApp() {
                     type="button"
                     disabled={simulating}
                     onClick={() => handleRunDailyJobs(10)}
-                    className="flex items-center gap-2 rounded-full bg-[#111111] px-4.5 py-2 text-[13px] font-medium text-white dark:bg-[#1DB954] dark:text-neutral-950"
+                    className="flex items-center gap-2 rounded-full bg-[#0D2545] px-4.5 py-2 text-[13px] font-medium text-white ring-1 ring-[#D4AF37]/30 dark:bg-gradient-to-r dark:from-[#E6C567] dark:to-[#C89B3C] dark:text-[#08182E] dark:font-semibold"
                   >
                     <Play className="h-3.5 w-3.5 fill-current" />
                     {simulating ? "กำลังจำลอง..." : "รันงานรายวัน (+10 วัน)"}
@@ -1305,7 +1297,7 @@ export default function OnboardingApp() {
                       className="flex flex-wrap items-center justify-between gap-3 px-6 py-4"
                     >
                       <div className="flex items-start gap-3">
-                        <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black/[0.05] text-[#52524E] dark:bg-white/10 dark:text-[#1DB954]">
+                        <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0D2545]/[0.07] text-[#0D2545] dark:bg-[#D4AF37]/15 dark:text-[#F0D588]">
                           <Bell className="h-4 w-4" />
                         </div>
                         <div>
@@ -1335,7 +1327,11 @@ export default function OnboardingApp() {
           )}
 
           {/* ==================== MOBILE PORTAL TAB ==================== */}
-          {activeTab === "portal" && <MobilePortalView />}
+          {activeTab === "portal" && (
+            <div key="tab-portal" className="animate-view-enter">
+              <MobilePortalView />
+            </div>
+          )}
         </main>
       </div>
 
@@ -1377,15 +1373,25 @@ export default function OnboardingApp() {
         onClose={() => setActionLinkData(null)}
       />
 
-      {/* Command Palette Search Modal (⌘K) */}
-      {searchOpen && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/45 px-4 pt-24 backdrop-blur-xs">
+      {/* Command Palette Search Modal (⌘K) with Spring Drop-In + Fade-Out */}
+      {searchMounted && (
+        <div
+          className={`motion-backdrop fixed inset-0 z-50 flex items-start justify-center px-4 pt-24 ${
+            searchVisible
+              ? "bg-black/45 opacity-100 backdrop-blur-[6px]"
+              : "pointer-events-none bg-black/0 opacity-0 backdrop-blur-none"
+          }`}
+        >
           <div
             className="absolute inset-0"
             onClick={() => setSearchOpen(false)}
             aria-hidden
           />
-          <div className="relative z-10 w-full max-w-lg overflow-hidden rounded-[24px] border border-black/10 bg-white shadow-2xl dark:border-white/15 dark:bg-[#16181D]">
+          <div
+            className={`motion-command relative z-10 w-full max-w-lg overflow-hidden rounded-[24px] border border-black/10 bg-white shadow-2xl dark:border-white/15 dark:bg-[#16181D] ${
+              searchVisible ? "is-open" : "is-closed"
+            }`}
+          >
             <div className="flex items-center gap-3 border-b border-black/[0.07] px-4 py-3.5 dark:border-white/10">
               <Search className="h-4 w-4 text-neutral-400" />
               <input
@@ -1461,15 +1467,55 @@ export default function OnboardingApp() {
         </div>
       )}
 
-      {/* 99% Talmo Floating Matte-Black Bottom Toast Bar (Video 1 exact!) */}
-      {toast && (
-        <div className="animate-toast-in fixed bottom-5 left-1/2 z-50 flex h-12 -translate-x-1/2 items-center gap-3 rounded-full bg-[#111111] px-4.5 text-[13px] font-medium text-white shadow-[0_20px_50px_-10px_rgba(0,0,0,0.55)] ring-1 ring-white/12">
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-white/90" />
-          <span className="max-w-[68vw] truncate">{toast}</span>
+      {/* Mobile Sticky Bottom Navigation Bar (phones < 768px only!) */}
+      <nav
+        aria-label="Mobile Navigation"
+        className="fixed inset-x-3 bottom-3 z-40 rounded-[24px] border border-[#0D2545]/10 bg-white/95 p-1.5 shadow-[0_14px_36px_-8px_rgba(13,37,69,0.28)] backdrop-blur-xl dark:border-[#D4AF37]/24 dark:bg-[#0D1A2E]/95 md:hidden"
+      >
+        <div className="grid grid-cols-5 gap-0.5">
+          {(
+            [
+              { id: "overview", label: "Reports", icon: BarChart3 },
+              { id: "new-hires", label: "พนักงาน", icon: Users },
+              { id: "tasks", label: "งาน", icon: CheckSquare },
+              { id: "notifications", label: "เตือน", icon: Bell },
+              { id: "portal", label: "พอร์ทัล", icon: Smartphone },
+            ] as const
+          ).map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                className={`flex flex-col items-center justify-center gap-0.5 rounded-[18px] py-2 transition active:scale-95 ${
+                  active
+                    ? "bg-[#0D2545] text-[#F5DF99] dark:bg-gradient-to-r dark:from-[#E6C567] dark:to-[#C89B3C] dark:text-[#08182E]"
+                    : "text-[#5C697C] dark:text-slate-400"
+                }`}
+              >
+                <Icon className="h-[18px] w-[18px]" />
+                <span className="text-[10px] font-semibold">{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Supalai Prestige Deep Navy & Gold Bottom Floating Toast Bar */}
+      {toastMounted && (toast ?? cachedToast) && (
+        <div
+          className={`motion-toast fixed bottom-5 left-1/2 z-50 flex h-12 items-center gap-3 rounded-full bg-[#0A1E3A] px-4.5 text-[13px] font-medium text-white shadow-[0_20px_50px_-10px_rgba(6,18,36,0.6)] ring-1 ring-[#D4AF37]/35 ${
+            toastVisible ? "is-open" : "is-closed pointer-events-none"
+          }`}
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-[#F0D588]" />
+          <span className="max-w-[68vw] truncate">{toast ?? cachedToast}</span>
           <button
             type="button"
             onClick={() => setToast(null)}
-            className="ml-1 rounded-full bg-white/12 px-3 py-1 text-[11.5px] font-medium text-white transition hover:bg-white/22"
+            className="ml-1 rounded-full bg-[#D4AF37]/18 px-3 py-1 text-[11.5px] font-medium text-[#F5DF99] transition hover:bg-[#D4AF37]/30 active:scale-95"
           >
             ปิด
           </button>

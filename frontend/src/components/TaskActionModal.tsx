@@ -1,9 +1,11 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { X, CheckCircle2, AlertTriangle, Copy, Check, ExternalLink } from "lucide-react";
 import { api } from "@/lib/api";
 import type { OnboardingTask } from "@/lib/types";
+import { useAnimatedPresence } from "@/lib/useAnimatedPresence";
+import { LiquidSegmentedControl } from "@/components/LiquidSegmentedControl";
 
 interface CompleteModalProps {
   task: OnboardingTask | null;
@@ -18,17 +20,30 @@ export function CompleteTaskModal({
   onClose,
   onDone,
 }: CompleteModalProps) {
+  const { mounted, visible } = useAnimatedPresence(Boolean(task), 280);
+  const [cachedTask, setCachedTask] = useState<OnboardingTask | null>(task);
   const [fieldValue, setFieldValue] = useState("");
   const [issueText, setIssueText] = useState("");
   const [mode, setMode] = useState<"complete" | "issue">("complete");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (!task) return null;
+  useEffect(() => {
+    if (task) {
+      setCachedTask(task);
+      setError(null);
+      setMode("complete");
+    }
+  }, [task]);
 
-  const isAccount = task.code.includes("ACCOUNT");
-  const isLaptop = task.code.includes("LAPTOP") || task.code.includes("EQUIP");
-  const needsEvidence = task.evidenceType && task.evidenceType !== "none";
+  const activeTask = task ?? cachedTask;
+  if (!mounted || !activeTask) return null;
+
+  const isAccount = activeTask.code.includes("ACCOUNT");
+  const isLaptop =
+    activeTask.code.includes("LAPTOP") || activeTask.code.includes("EQUIP");
+  const needsEvidence =
+    activeTask.evidenceType && activeTask.evidenceType !== "none";
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -71,17 +86,27 @@ export function CompleteTaskModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs">
+    <div
+      className={`motion-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 ${
+        visible
+          ? "bg-black/45 opacity-100 backdrop-blur-[6px]"
+          : "pointer-events-none bg-black/0 opacity-0 backdrop-blur-none"
+      }`}
+    >
       <div className="absolute inset-0" onClick={onClose} aria-hidden />
-      <div className="relative z-10 w-full max-w-md rounded-[26px] border border-black/10 bg-white p-6 shadow-2xl dark:border-white/15 dark:bg-[#16181D]">
+      <div
+        className={`motion-modal relative z-10 w-full max-w-md rounded-[26px] border border-black/10 bg-white p-6 shadow-2xl dark:border-white/15 dark:bg-[#16181D] ${
+          visible ? "is-open" : "is-closed"
+        }`}
+      >
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="text-[16px] font-bold text-neutral-900 dark:text-white">
-              {task.title}
+              {activeTask.title}
             </h3>
             <p className="mt-0.5 text-[12px] text-neutral-500">
-              {task.newHire ? `${task.newHire} · ` : ""}
-              {task.team || task.ownerType}
+              {activeTask.newHire ? `${activeTask.newHire} · ` : ""}
+              {activeTask.team || activeTask.ownerType}
             </p>
           </div>
           <button
@@ -93,29 +118,17 @@ export function CompleteTaskModal({
           </button>
         </div>
 
-        <div className="mt-4 flex gap-1 rounded-full bg-neutral-100 p-1 dark:bg-white/[0.08]">
-          <button
-            type="button"
-            onClick={() => setMode("complete")}
-            className={`flex-1 rounded-full py-1.5 text-[12.5px] font-semibold transition ${
-              mode === "complete"
-                ? "bg-white text-neutral-900 shadow-xs dark:bg-white dark:text-neutral-950"
-                : "text-neutral-500"
-            }`}
-          >
-            ทำเสร็จแล้ว
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode("issue")}
-            className={`flex-1 rounded-full py-1.5 text-[12.5px] font-semibold transition ${
-              mode === "issue"
-                ? "bg-white text-neutral-900 shadow-xs dark:bg-white dark:text-neutral-950"
-                : "text-neutral-500"
-            }`}
-          >
-            แจ้งปัญหา
-          </button>
+        <div className="mt-4">
+          <LiquidSegmentedControl
+            fullWidth
+            value={mode}
+            onChange={setMode}
+            rebindKey={visible}
+            options={[
+              { id: "complete", label: "ทำเสร็จแล้ว" },
+              { id: "issue", label: "แจ้งปัญหา" },
+            ]}
+          />
         </div>
 
         {error && (
@@ -134,7 +147,7 @@ export function CompleteTaskModal({
                   : isLaptop
                   ? "Serial Number อุปกรณ์ (หลักฐาน)"
                   : needsEvidence
-                  ? `หลักฐาน (${task.evidenceType})`
+                  ? `หลักฐาน (${activeTask.evidenceType})`
                   : "บันทึกเพิ่มเติม (ไม่บังคับ)"}
               </label>
               <input
@@ -173,7 +186,7 @@ export function CompleteTaskModal({
             disabled={busy}
             className={`flex w-full items-center justify-center gap-2 rounded-full py-2.5 text-[13.5px] font-semibold text-white transition disabled:opacity-50 ${
               mode === "complete"
-                ? "bg-neutral-900 hover:bg-neutral-800 dark:bg-emerald-500 dark:text-neutral-950"
+                ? "bg-[#0D2545] hover:bg-[#143561] ring-1 ring-[#D4AF37]/30 dark:bg-gradient-to-r dark:from-[#E6C567] dark:to-[#C89B3C] dark:text-[#08182E]"
                 : "bg-rose-600 hover:bg-rose-700"
             }`}
           >
@@ -197,13 +210,24 @@ export function ActionLinkResultModal({
   linkData: { taskTitle: string; token: string } | null;
   onClose: () => void;
 }) {
+  const { mounted, visible } = useAnimatedPresence(Boolean(linkData), 280);
+  const [cachedLink, setCachedLink] = useState(linkData);
   const [copied, setCopied] = useState(false);
-  if (!linkData) return null;
+
+  useEffect(() => {
+    if (linkData) {
+      setCachedLink(linkData);
+      setCopied(false);
+    }
+  }, [linkData]);
+
+  const activeLink = linkData ?? cachedLink;
+  if (!mounted || !activeLink) return null;
 
   const webUrl =
     typeof window !== "undefined"
-      ? `${window.location.origin}/action-links/${linkData.token}`
-      : `/action-links/${linkData.token}`;
+      ? `${window.location.origin}/action-links/${activeLink.token}`
+      : `/action-links/${activeLink.token}`;
 
   function handleCopy() {
     navigator.clipboard.writeText(webUrl);
@@ -212,9 +236,19 @@ export function ActionLinkResultModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs">
+    <div
+      className={`motion-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 ${
+        visible
+          ? "bg-black/45 opacity-100 backdrop-blur-[6px]"
+          : "pointer-events-none bg-black/0 opacity-0 backdrop-blur-none"
+      }`}
+    >
       <div className="absolute inset-0" onClick={onClose} aria-hidden />
-      <div className="relative z-10 w-full max-w-md rounded-[26px] border border-black/10 bg-white p-6 shadow-2xl dark:border-white/15 dark:bg-[#16181D]">
+      <div
+        className={`motion-modal relative z-10 w-full max-w-md rounded-[26px] border border-black/10 bg-white p-6 shadow-2xl dark:border-white/15 dark:bg-[#16181D] ${
+          visible ? "is-open" : "is-closed"
+        }`}
+      >
         <div className="flex items-start justify-between">
           <div>
             <h3 className="text-[16px] font-bold text-neutral-900 dark:text-white">

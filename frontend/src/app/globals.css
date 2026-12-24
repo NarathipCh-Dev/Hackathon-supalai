@@ -3,27 +3,31 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  /* Talmo exact warm neutral stone canvas */
-  --canvas: #efefec;
+  /* Supalai Prestige Light: Warm Architectural Limestone + Deep Navy + Champagne Gold */
+  --canvas: #f2f0eb;
   --surface: #ffffff;
-  --surface-muted: #e8e8e4;
-  --ink: #121212;
-  --ink-muted: #72726c;
-  --hairline: rgba(18, 18, 18, 0.06);
-  --card-shadow: 0 1px 2px rgba(18, 18, 18, 0.03),
-    0 6px 20px -12px rgba(18, 18, 18, 0.06);
+  --surface-muted: #e8e5dd;
+  --ink: #0d213b;
+  --ink-muted: #667080;
+  --hairline: rgba(13, 37, 69, 0.08);
+  --supalai-navy: #0d2545;
+  --supalai-navy-deep: #08182e;
+  --supalai-gold: #d4af37;
+  --supalai-gold-soft: #f0d588;
+  --card-shadow: 0 1px 2px rgba(13, 37, 69, 0.04),
+    0 8px 24px -14px rgba(13, 37, 69, 0.08);
 }
 
 .dark {
-  /* Deep obsidian dark canvas (Talmo 00:04 + Wavely 00:07) */
-  --canvas: #090a0c;
-  --surface: #14161a;
-  --surface-muted: #1c1f25;
-  --ink: #f4f4f1;
-  --ink-muted: #8b909a;
-  --hairline: rgba(255, 255, 255, 0.08);
-  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.4),
-    0 12px 32px -12px rgba(0, 0, 0, 0.6);
+  /* Supalai Prestige Night: Midnight Sapphire Obsidian + Champagne Gold */
+  --canvas: #060c16;
+  --surface: #0d1726;
+  --surface-muted: #142238;
+  --ink: #f5f3ee;
+  --ink-muted: #8b9bb4;
+  --hairline: rgba(212, 175, 55, 0.14);
+  --card-shadow: 0 2px 6px rgba(0, 0, 0, 0.45),
+    0 16px 36px -14px rgba(0, 0, 0, 0.72);
 }
 
 html,
@@ -40,7 +44,7 @@ body {
 }
 
 /* =====================================================================
-   Talmo 00:04 Circular Radial Reveal View Transition (Dark/Light Wipe!)
+   Talmo Circular Radial Reveal View Transition (Dark/Light Wipe!)
    ===================================================================== */
 ::view-transition-old(root),
 ::view-transition-new(root) {
@@ -74,75 +78,75 @@ body {
 }
 
 /* =====================================================================
-   Talmo Hero Pitch-Black KPI Card (Rock-solid contrast in Light & Dark)
+   Supalai Prestige Hero KPI Card (Deep Royal Navy + Champagne Gold Edge)
    ===================================================================== */
 .talmo-hero-card {
-  background-color: #0e0e0e;
+  background: linear-gradient(145deg, #102d54 0%, #091c36 100%);
   color: #ffffff;
   border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  box-shadow: 0 14px 34px -14px rgba(0, 0, 0, 0.42);
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  box-shadow: 0 18px 40px -14px rgba(9, 28, 54, 0.5),
+    inset 0 1px 0 rgba(240, 213, 136, 0.22);
 }
 
 .dark .talmo-hero-card {
-  background-color: #181b21;
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  box-shadow: 0 18px 40px -14px rgba(0, 0, 0, 0.72);
+  background: linear-gradient(145deg, #132c50 0%, #0b1a30 100%);
+  border: 1px solid rgba(212, 175, 55, 0.34);
+  box-shadow: 0 20px 44px -14px rgba(0, 0, 0, 0.78),
+    inset 0 1px 0 rgba(240, 213, 136, 0.26);
 }
 
 /* =====================================================================
-   Wavely Exact Frosted Glass Sidebar (Video 2 00:01–00:09)
-   - Light mode: Smoked Platinum Frosted Glass (00:02)
-   - Night mode: Deep Pitch Obsidian Frosted Glass (00:07)
+   Wavely Frosted Glass Sidebar — Supalai Prestige Smoked Navy Glass
    ===================================================================== */
 .wavely-glass {
   background: linear-gradient(
     165deg,
-    rgba(50, 54, 60, 0.82) 0%,
-    rgba(36, 40, 46, 0.86) 52%,
-    rgba(28, 31, 37, 0.9) 100%
+    rgba(19, 43, 78, 0.86) 0%,
+    rgba(12, 29, 55, 0.9) 52%,
+    rgba(8, 20, 39, 0.94) 100%
   );
-  backdrop-filter: blur(34px) saturate(185%);
-  -webkit-backdrop-filter: blur(34px) saturate(185%);
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  box-shadow: 0 30px 70px -14px rgba(0, 0, 0, 0.34),
-    0 6px 20px -6px rgba(0, 0, 0, 0.2),
-    inset 0 1px 0 rgba(255, 255, 255, 0.32),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(34px) saturate(180%);
+  -webkit-backdrop-filter: blur(34px) saturate(180%);
+  border: 1px solid rgba(240, 213, 136, 0.24);
+  box-shadow: 0 30px 70px -14px rgba(6, 16, 32, 0.46),
+    0 6px 20px -6px rgba(6, 16, 32, 0.26),
+    inset 0 1px 0 rgba(240, 213, 136, 0.36),
+    inset 0 -1px 0 rgba(212, 175, 55, 0.1);
   color: #ffffff;
 }
 
 .dark .wavely-glass {
   background: linear-gradient(
     165deg,
-    rgba(22, 24, 28, 0.82) 0%,
-    rgba(13, 15, 18, 0.88) 54%,
-    rgba(10, 12, 15, 0.92) 100%
+    rgba(14, 29, 52, 0.88) 0%,
+    rgba(9, 19, 36, 0.93) 54%,
+    rgba(6, 13, 25, 0.96) 100%
   );
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  box-shadow: 0 34px 80px -12px rgba(0, 0, 0, 0.82),
-    0 0 0 1px rgba(255, 255, 255, 0.05),
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(212, 175, 55, 0.22);
+  box-shadow: 0 34px 80px -12px rgba(0, 0, 0, 0.85),
+    0 0 0 1px rgba(212, 175, 55, 0.08),
+    inset 0 1px 0 rgba(240, 213, 136, 0.26),
+    inset 0 -1px 0 rgba(212, 175, 55, 0.06);
 }
 
-/* Wavely Popover (for Role Switcher) */
+/* Frosted Popover (Role Switcher) */
 .glass-popover {
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(24px) saturate(170%);
   -webkit-backdrop-filter: blur(24px) saturate(170%);
-  border: 1px solid rgba(18, 18, 18, 0.08);
-  box-shadow: 0 22px 54px -14px rgba(0, 0, 0, 0.18);
+  border: 1px solid rgba(13, 37, 69, 0.1);
+  box-shadow: 0 22px 54px -14px rgba(13, 37, 69, 0.22);
 }
 
 .dark .glass-popover {
-  background: rgba(20, 22, 27, 0.9);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 26px 64px -12px rgba(0, 0, 0, 0.78);
+  background: rgba(13, 24, 42, 0.94);
+  border: 1px solid rgba(212, 175, 55, 0.22);
+  box-shadow: 0 26px 64px -12px rgba(0, 0, 0, 0.82);
 }
 
 /* =====================================================================
-   Talmo Exact Editorial Card (Video 1 00:01–00:03)
+   Talmo Editorial Card — Prestige White & Midnight Navy
    ===================================================================== */
 .talmo-card {
   background: var(--surface);
@@ -154,28 +158,29 @@ body {
 }
 
 .talmo-card:hover {
-  border-color: rgba(18, 18, 18, 0.11);
+  border-color: rgba(200, 155, 60, 0.32);
 }
 
 .dark .talmo-card:hover {
-  border-color: rgba(255, 255, 255, 0.14);
+  border-color: rgba(212, 175, 55, 0.28);
 }
 
-/* Subtle organic ambient emerald haze in dark mode */
+/* Warm Champagne Gold + Royal Navy Ambient Aura */
 .ambient-aura {
   background: radial-gradient(
-    ellipse 42% 38% at 6% 48%,
-    rgba(29, 185, 84, 0.07),
-    transparent 68%
+    ellipse 44% 40% at 8% 46%,
+    rgba(212, 175, 55, 0.11),
+    rgba(13, 37, 69, 0.05) 45%,
+    transparent 70%
   );
 }
 
 .dark .ambient-aura {
   background: radial-gradient(
-    ellipse 48% 44% at 10% 48%,
-    rgba(29, 185, 84, 0.22),
-    rgba(16, 185, 129, 0.07) 44%,
-    transparent 70%
+    ellipse 52% 46% at 10% 46%,
+    rgba(212, 175, 55, 0.18),
+    rgba(22, 59, 107, 0.26) 44%,
+    transparent 72%
   );
 }
 
@@ -192,22 +197,24 @@ body {
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(128, 128, 128, 0.45);
+  background: rgba(212, 175, 55, 0.45);
 }
 
 @keyframes floatToastIn {
   from {
     opacity: 0;
-    transform: translate(-50%, 16px) scale(0.96);
+    transform: translate(-50%, 22px) scale(0.92);
+    filter: blur(4px);
   }
   to {
     opacity: 1;
     transform: translate(-50%, 0) scale(1);
+    filter: blur(0);
   }
 }
 
 .animate-toast-in {
-  animation: floatToastIn 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: floatToastIn 360ms cubic-bezier(0.16, 1.18, 0.3, 1) forwards;
 }
 
 @keyframes wavelyBlurIn {
@@ -225,6 +232,152 @@ body {
 
 .animate-wavely-in {
   animation: wavelyBlurIn 320ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* =====================================================================
+   Silky Spring Motion Primitives (Popups, Drawers, Popovers, Tooltips)
+   ===================================================================== */
+@keyframes tooltipSpringIn {
+  from {
+    opacity: 0;
+    transform: translateX(-8px) scale(0.92);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+.animate-tooltip-in {
+  animation: tooltipSpringIn 220ms cubic-bezier(0.16, 1.18, 0.3, 1) forwards;
+}
+
+@keyframes viewStageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.992);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+.animate-view-enter {
+  animation: viewStageEnter 340ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes inlinePanelIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-inline-in {
+  animation: inlinePanelIn 260ms cubic-bezier(0.16, 1.12, 0.3, 1) forwards;
+}
+
+/* Modal Backdrop & Spring Surface Transitions (Open + Close!) */
+.motion-backdrop {
+  transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    backdrop-filter 260ms ease;
+}
+
+.motion-modal {
+  transition: opacity 280ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 360ms cubic-bezier(0.16, 1.16, 0.3, 1),
+    filter 260ms ease;
+}
+
+.motion-modal.is-closed {
+  opacity: 0;
+  transform: translateY(18px) scale(0.93);
+  filter: blur(4px);
+}
+
+.motion-modal.is-open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  filter: blur(0);
+}
+
+.motion-command {
+  transition: opacity 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 300ms cubic-bezier(0.16, 1.14, 0.3, 1),
+    filter 220ms ease;
+}
+
+.motion-command.is-closed {
+  opacity: 0;
+  transform: translateY(-16px) scale(0.95);
+  filter: blur(4px);
+}
+
+.motion-command.is-open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  filter: blur(0);
+}
+
+.motion-drawer {
+  transition: transform 380ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 260ms ease;
+}
+
+.motion-drawer.is-closed {
+  transform: translateX(100%);
+  opacity: 0.6;
+}
+
+.motion-drawer.is-open {
+  transform: translateX(0);
+  opacity: 1;
+}
+
+.motion-popover {
+  transform-origin: top right;
+  transition: opacity 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 280ms cubic-bezier(0.16, 1.18, 0.3, 1),
+    filter 200ms ease;
+}
+
+.motion-popover.is-closed {
+  opacity: 0;
+  transform: translateY(-8px) scale(0.92);
+  filter: blur(3px);
+}
+
+.motion-popover.is-open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  filter: blur(0);
+}
+
+.motion-toast {
+  transition: opacity 240ms ease,
+    transform 340ms cubic-bezier(0.16, 1.18, 0.3, 1),
+    filter 240ms ease;
+}
+
+.motion-toast.is-closed {
+  opacity: 0;
+  transform: translate(-50%, 24px) scale(0.92);
+  filter: blur(4px);
+}
+
+.motion-toast.is-open {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+  filter: blur(0);
 }
 
 @keyframes barEqualizer {
@@ -245,4 +398,21 @@ body {
 }
 .eq-bar-3 {
   animation: barEqualizer 0.8s ease-in-out 0.3s infinite;
+}
+
+/* =====================================================================
+   Supalai Mobile Portal Realistic iPhone Frame (Rock-solid corner clip)
+   ===================================================================== */
+.phone-mockup-frame {
+  height: 760px;
+  width: 100%;
+  max-width: 394px;
+  border-radius: 46px;
+  border: 8px solid #0c192d;
+  overflow: hidden;
+  isolation: isolate;
+  transform: translateZ(0);
+  box-shadow: 0 34px 80px -16px rgba(4, 12, 26, 0.72),
+    0 0 0 1px rgba(212, 175, 55, 0.32),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
 }

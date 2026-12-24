@@ -17,6 +17,8 @@ import {
   UserCheck,
 } from "lucide-react";
 import { api, formatThaiDate } from "@/lib/api";
+import { useAnimatedPresence } from "@/lib/useAnimatedPresence";
+import { LiquidSegmentedControl } from "@/components/LiquidSegmentedControl";
 import {
   BENEFIT_STATUS_LABELS,
   DOC_STATUS_LABELS,
@@ -46,6 +48,7 @@ export function NewHireDetailModal({
   onOpenTaskComplete,
   onGenerateActionLink,
 }: Props) {
+  const { mounted, visible } = useAnimatedPresence(Boolean(hireId), 340);
   const [detail, setDetail] = useState<NewHireDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -75,14 +78,14 @@ export function NewHireDetailModal({
 
   useEffect(() => {
     if (!hireId) {
-      setDetail(null);
-      setRevealedId(null);
       return;
     }
     let cancelled = false;
     setLoading(true);
     setError(null);
     setRevealedId(null);
+    setRescheduleOpen(false);
+    setProbationOpen(false);
     api
       .getNewHireDetail(demoUser, hireId)
       .then((d) => {
@@ -102,7 +105,7 @@ export function NewHireDetailModal({
     };
   }, [hireId, demoUser]);
 
-  if (!hireId) return null;
+  if (!mounted) return null;
 
   async function refresh() {
     if (!hireId) return;
@@ -208,23 +211,33 @@ export function NewHireDetailModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs">
+    <div
+      className={`motion-backdrop fixed inset-0 z-50 flex justify-end ${
+        visible
+          ? "bg-black/40 opacity-100 backdrop-blur-[5px]"
+          : "pointer-events-none bg-black/0 opacity-0 backdrop-blur-none"
+      }`}
+    >
       <div
         className="absolute inset-0"
         onClick={onClose}
         aria-hidden
       />
-      <div className="relative z-10 flex h-full w-full max-w-2xl flex-col bg-[#F7F7F5] shadow-2xl dark:bg-[#111216] border-l border-black/10 dark:border-white/10">
+      <div
+        className={`motion-drawer relative z-10 flex h-full w-full max-w-2xl flex-col bg-[#F4F2ED] shadow-2xl dark:bg-[#08111F] border-l border-[#0D2545]/10 dark:border-[#D4AF37]/20 ${
+          visible ? "is-open" : "is-closed"
+        }`}
+      >
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 border-b border-black/[0.07] bg-white px-6 py-5 dark:border-white/10 dark:bg-[#16181D]">
+        <div className="flex items-start justify-between gap-4 border-b border-[#0D2545]/[0.08] bg-white px-6 py-5 dark:border-[#D4AF37]/15 dark:bg-[#0D1A2E]">
           <div className="min-w-0">
             {detail ? (
               <>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-xl font-bold tracking-tight text-neutral-900 dark:text-white">
+                  <h2 className="text-xl font-bold tracking-tight text-[#0D2545] dark:text-white">
                     {detail.name}
                   </h2>
-                  <span className="rounded-full bg-neutral-900 px-2.5 py-0.5 text-[11px] font-semibold text-white dark:bg-emerald-500 dark:text-neutral-950">
+                  <span className="rounded-full bg-[#0D2545] px-2.5 py-0.5 text-[11px] font-semibold text-[#F0D588] dark:bg-[#D4AF37] dark:text-[#08182E]">
                     {STATUS_LABELS[detail.status] ?? detail.status}
                   </span>
                   {detail.isUrgent && (
@@ -271,14 +284,14 @@ export function NewHireDetailModal({
             <>
               {/* Summary Hero Card + Quick Info */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="rounded-2xl bg-neutral-900 p-4 text-white dark:bg-[#1C1F26] dark:ring-1 dark:ring-white/10">
-                  <div className="text-[11px] font-medium text-neutral-400">
+                <div className="talmo-hero-card p-4">
+                  <div className="text-[11px] font-medium text-[#B8C7DC]">
                     ความพร้อมวันแรก
                   </div>
                   <div className="mt-1 text-3xl font-bold tracking-tight tabular-nums">
                     {detail.readiness ? `${detail.readiness.pct}%` : "0%"}
                   </div>
-                  <div className="mt-1 text-[11.5px] text-emerald-400">
+                  <div className="mt-1 text-[11.5px] text-[#F0D588]">
                     {detail.readiness
                       ? `เสร็จแล้ว ${detail.readiness.done}/${detail.readiness.total} รายการสำคัญ`
                       : "รอ HR ยืนยันสร้างแผน"}
@@ -317,15 +330,15 @@ export function NewHireDetailModal({
               <div className="talmo-card flex flex-wrap items-center justify-between gap-3 p-4">
                 <div className="space-y-1 text-[12.5px]">
                   <div className="flex items-center gap-2 text-neutral-500 dark:text-neutral-400">
-                    <ShieldCheck className="h-4 w-4 text-emerald-500" />
+                    <ShieldCheck className="h-4 w-4 text-[#C89B3C]" />
                     <span>รหัสพนักงาน:</span>
-                    <strong className="text-neutral-900 dark:text-white">
+                    <strong className="text-[#0D2545] dark:text-white">
                       {detail.employeeId}
                     </strong>
                     {detail.companyEmail && (
                       <>
                         <span>·</span>
-                        <span className="text-emerald-600 dark:text-emerald-400">
+                        <span className="text-[#8C6D23] dark:text-[#F0D588]">
                           {detail.companyEmail}
                         </span>
                       </>
@@ -359,7 +372,7 @@ export function NewHireDetailModal({
                     type="button"
                     disabled={busy}
                     onClick={handleConfirm}
-                    className="flex items-center gap-2 rounded-full bg-neutral-900 px-4 py-2 text-[13px] font-semibold text-white shadow-sm transition hover:bg-neutral-800 disabled:opacity-50 dark:bg-emerald-500 dark:text-neutral-950"
+                    className="flex items-center gap-2 rounded-full bg-[#0D2545] px-4 py-2 text-[13px] font-semibold text-white shadow-sm ring-1 ring-[#D4AF37]/30 transition hover:bg-[#143561] disabled:opacity-50 dark:bg-gradient-to-r dark:from-[#E6C567] dark:to-[#C89B3C] dark:text-[#08182E]"
                   >
                     <UserCheck className="h-4 w-4" />
                     {busy ? "กำลังสร้างแผน..." : "ยืนยัน & สร้างแผน 119 วัน"}
@@ -397,7 +410,7 @@ export function NewHireDetailModal({
               {rescheduleOpen && (
                 <form
                   onSubmit={handleReschedule}
-                  className="talmo-card space-y-3 p-4"
+                  className="talmo-card space-y-3 p-4 animate-inline-in"
                 >
                   <div className="text-[13px] font-semibold text-neutral-900 dark:text-white">
                     เลื่อนวันเริ่มงาน (งานและสวัสดิการจะเลื่อนตามอัตโนมัติ)
@@ -441,7 +454,7 @@ export function NewHireDetailModal({
               {probationOpen && (
                 <form
                   onSubmit={handleSubmitProbation}
-                  className="talmo-card space-y-3 p-4"
+                  className="talmo-card space-y-3 p-4 animate-inline-in"
                 >
                   <div className="text-[13.5px] font-semibold text-neutral-900 dark:text-white">
                     ส่งผลประเมินทดลองงาน (ผ่านโปร = ส่งกลับ Manpower ผ่าน Outbox)
@@ -518,44 +531,34 @@ export function NewHireDetailModal({
                 </form>
               )}
 
-              {/* Sub-tabs */}
-              <div className="flex gap-1 overflow-x-auto rounded-full bg-black/[0.05] p-1 dark:bg-white/[0.07]">
-                {[
-                  { id: "tasks", label: `งาน (${detail.tasks?.length ?? 0})` },
-                  {
-                    id: "milestones",
-                    label: `ไทม์ไลน์ (${detail.milestones?.length ?? 0})`,
-                  },
-                  {
-                    id: "documents",
-                    label: `เอกสาร (${detail.documents?.length ?? 0})`,
-                  },
-                  {
-                    id: "benefits",
-                    label: `สวัสดิการ (${detail.benefits?.length ?? 0})`,
-                  },
-                  { id: "history", label: "ประวัติ" },
-                ].map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() =>
-                      setSubTab(t.id as typeof subTab)
-                    }
-                    className={`shrink-0 rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition ${
-                      subTab === t.id
-                        ? "bg-white text-neutral-900 shadow-xs dark:bg-white dark:text-neutral-950"
-                        : "text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white"
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
+              {/* Sub-tabs with Liquid Water-Flow Pill */}
+              <div className="overflow-x-auto pb-0.5">
+                <LiquidSegmentedControl
+                  value={subTab}
+                  onChange={setSubTab}
+                  rebindKey={`${detail.id}-${visible}`}
+                  options={[
+                    { id: "tasks", label: `งาน (${detail.tasks?.length ?? 0})` },
+                    {
+                      id: "milestones",
+                      label: `ไทม์ไลน์ (${detail.milestones?.length ?? 0})`,
+                    },
+                    {
+                      id: "documents",
+                      label: `เอกสาร (${detail.documents?.length ?? 0})`,
+                    },
+                    {
+                      id: "benefits",
+                      label: `สวัสดิการ (${detail.benefits?.length ?? 0})`,
+                    },
+                    { id: "history", label: "ประวัติ" },
+                  ]}
+                />
               </div>
 
               {/* Sub-tab content */}
               {subTab === "tasks" && (
-                <div className="space-y-2">
+                <div key="tasks" className="space-y-2 animate-inline-in">
                   {detail.tasks && detail.tasks.length > 0 ? (
                     detail.tasks.map((t) => (
                       <div
