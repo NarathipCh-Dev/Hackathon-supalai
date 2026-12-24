@@ -231,15 +231,20 @@ export function useLiquidIndicator<T extends string>(
 
     let prevWidth = container.clientWidth;
     let prevHeight = container.clientHeight;
+    let resizeRaf = 0;
     const ro = new ResizeObserver(() => {
-      if (
-        container.clientWidth !== prevWidth ||
-        container.clientHeight !== prevHeight
-      ) {
-        prevWidth = container.clientWidth;
-        prevHeight = container.clientHeight;
-        snapCurrent();
-      }
+      if (resizeRaf) return;
+      resizeRaf = requestAnimationFrame(() => {
+        resizeRaf = 0;
+        if (
+          container.clientWidth !== prevWidth ||
+          container.clientHeight !== prevHeight
+        ) {
+          prevWidth = container.clientWidth;
+          prevHeight = container.clientHeight;
+          snapCurrent();
+        }
+      });
     });
     ro.observe(container);
 
@@ -249,6 +254,7 @@ export function useLiquidIndicator<T extends string>(
 
     return () => {
       ro.disconnect();
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
     };
   }, [animateTo, measureKey, rebindKey]);
 

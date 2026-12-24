@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { Box, ButtonBase, Chip, Paper, Stack, Typography, useTheme } from "@mui/material";
 
 export interface TrendPoint {
   label: string;
@@ -15,9 +16,7 @@ export interface BarItem {
   sublabel?: string;
 }
 
-/**
- * Smooth ease-out count-up animation for Talmo KPI figures (Video 1 00:01 -> 00:03!)
- */
+/** Smooth ease-out count-up animation for KPI figures */
 export function AnimatedNumber({
   value,
   suffix = "",
@@ -44,7 +43,6 @@ export function AnimatedNumber({
     function tick(now: number) {
       const elapsed = now - startTime;
       const t = Math.min(1, elapsed / duration);
-      // easeOutCubic
       const eased = 1 - Math.pow(1 - t, 3);
       setDisplay(startVal + (endVal - startVal) * eased);
       if (t < 1) {
@@ -72,12 +70,8 @@ export function AnimatedNumber({
   );
 }
 
-/**
- * 99% Talmo Monochrome Area Spline Chart (Video 1 left chart:
- * 4 crisp horizontal reference lines, solid matte charcoal spline,
- * soft flat editorial gray fill, dashed comparison curve, and interactive hover!)
- */
-export function MonochromeAreaChart({
+/** MUI 7 Paper + Liquid RAF-Morphed Area Spline Chart (Supalai Navy & Gold) */
+export const MonochromeAreaChart = React.memo(function MonochromeAreaChart({
   title,
   subtitle,
   unit = "%",
@@ -90,6 +84,8 @@ export function MonochromeAreaChart({
   points: TrendPoint[];
   maxOverride?: number;
 }) {
+  const theme = useTheme();
+  const isDark = theme.palette.mode === "dark";
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
   const width = 680;
@@ -116,7 +112,6 @@ export function MonochromeAreaChart({
   const plotW = width - padL - padR;
   const plotH = height - padT - padB;
 
-  // Target normalized ratios [0..1] for smooth liquid RAF SVG path morphing!
   const targetValues = safePoints.map((p) => Math.min(p.value, maxVal) / maxVal);
   const targetBaselines = safePoints.map((p) =>
     p.baseline !== undefined ? Math.min(p.baseline, maxVal) / maxVal : null
@@ -131,8 +126,13 @@ export function MonochromeAreaChart({
   );
   const prevValsRef = useRef<number[]>(targetValues);
   const prevBasesRef = useRef<Array<number | null>>(targetBaselines);
+  const prevKeyRef = useRef<string>(targetKey);
 
   useEffect(() => {
+    // Skip animation entirely on initial mount or identical data (zero wasted RAF frames!)
+    if (prevKeyRef.current === targetKey) return;
+    prevKeyRef.current = targetKey;
+
     const resample = (arr: number[], len: number): number[] => {
       if (arr.length === len) return arr;
       if (arr.length === 0) return Array(len).fill(0);
@@ -158,7 +158,6 @@ export function MonochromeAreaChart({
 
     function step(now: number) {
       const p = Math.min(1, (now - t0) / duration);
-      // easeOutQuart for velvety liquid glide
       const e = 1 - Math.pow(1 - p, 4);
       const nextV = targetValues.map((tv, i) => startV[i] + (tv - startV[i]) * e);
       const nextB = targetBaselines.map((tb, i) =>
@@ -184,7 +183,10 @@ export function MonochromeAreaChart({
     const vRatio = animValues[i] ?? targetValues[i] ?? 0;
     const bRatio = animBaselines[i] ?? targetBaselines[i];
     const y = padT + plotH - vRatio * plotH;
-    const by = bRatio !== null && bRatio !== undefined ? padT + plotH - bRatio * plotH : null;
+    const by =
+      bRatio !== null && bRatio !== undefined
+        ? padT + plotH - bRatio * plotH
+        : null;
     return { x, y, by, ...p };
   });
 
@@ -220,45 +222,81 @@ export function MonochromeAreaChart({
     Math.round(maxVal * 0.66),
     maxVal,
   ];
-
-  // Show ~6 evenly spaced X-axis labels just like Talmo (31 Aug, 14 Sept, 28 Sept, ...)
   const labelStride = Math.max(1, Math.floor((coords.length - 1) / 5));
 
   return (
-    <div className="talmo-card p-6">
-      <div className="mb-3 flex items-start justify-between gap-4">
-        <div>
-          <h3 className="text-[15px] font-semibold tracking-[-0.015em] text-[#0D2545] dark:text-white">
+    <Paper
+      variant="outlined"
+      sx={{
+        p: 3,
+        borderRadius: "20px",
+        borderColor: "divider",
+        transition: "border-color 220ms ease",
+        "&:hover": { borderColor: "rgba(200, 155, 60, 0.35)" },
+      }}
+    >
+      <Stack
+        direction="row"
+        alignItems="flex-start"
+        justifyContent="space-between"
+        spacing={2}
+        sx={{ mb: 1.5 }}
+      >
+        <Box>
+          <Typography
+            sx={{
+              fontSize: 15,
+              fontWeight: 600,
+              letterSpacing: "-0.015em",
+              color: isDark ? "#FFFFFF" : "#0D2545",
+            }}
+          >
             {title}
-          </h3>
-          <p className="mt-0.5 text-[12px] text-[#667080] dark:text-slate-400">
+          </Typography>
+          <Typography sx={{ mt: 0.25, fontSize: 12, color: "text.secondary" }}>
             {subtitle}
-          </p>
-        </div>
+          </Typography>
+        </Box>
         {activePoint && (
-          <div className="rounded-full bg-[#0D2545] px-3 py-1 text-[11.5px] font-semibold text-[#F0D588] tabular-nums shadow-xs dark:bg-[#D4AF37] dark:text-[#08182E]">
-            {activePoint.label} · {activePoint.value}
-            {unit}
-            {activePoint.baseline !== undefined &&
-              ` (เป้า ${activePoint.baseline}${unit})`}
-          </div>
+          <Chip
+            size="small"
+            className="tabular-nums"
+            label={`${activePoint.label} · ${activePoint.value}${unit}${
+              activePoint.baseline !== undefined
+                ? ` (เป้า ${activePoint.baseline}${unit})`
+                : ""
+            }`}
+            sx={{
+              bgcolor: isDark ? "#D4AF37" : "#0D2545",
+              color: isDark ? "#08182E" : "#F0D588",
+              fontSize: 11.5,
+              fontWeight: 600,
+            }}
+          />
         )}
-      </div>
+      </Stack>
 
-      <div className="relative w-full">
+      <Box sx={{ position: "relative", width: "100%" }}>
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="h-[238px] w-full overflow-visible"
+          style={{ height: 238, width: "100%", overflow: "visible" }}
           onMouseLeave={() => setHoverIdx(null)}
         >
           <defs>
-            <linearGradient id="talmoEditorialFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="currentColor" stopOpacity="0.09" />
-              <stop offset="100%" stopColor="currentColor" stopOpacity="0.03" />
+            <linearGradient id="supalaiAreaFill" x1="0" y1="0" x2="0" y2="1">
+              <stop
+                offset="0%"
+                stopColor={isDark ? "#D4AF37" : "#0D2545"}
+                stopOpacity="0.11"
+              />
+              <stop
+                offset="100%"
+                stopColor={isDark ? "#D4AF37" : "#0D2545"}
+                stopOpacity="0.02"
+              />
             </linearGradient>
           </defs>
 
-          {/* 4 Subtle horizontal gridlines */}
           {yTicks.map((tick, idx) => {
             const y = padT + plotH - (tick / maxVal) * plotH;
             return (
@@ -268,14 +306,17 @@ export function MonochromeAreaChart({
                   x2={width - padR}
                   y1={y}
                   y2={y}
-                  className="stroke-black/[0.06] dark:stroke-white/[0.07]"
+                  stroke={
+                    isDark ? "rgba(255,255,255,0.07)" : "rgba(13,37,69,0.07)"
+                  }
                   strokeWidth="1"
                 />
                 <text
                   x={padL - 10}
                   y={y + 3.5}
                   textAnchor="end"
-                  className="fill-[#8E8E88] text-[10.5px] tabular-nums dark:fill-neutral-500"
+                  fill={isDark ? "#64748B" : "#8E99AA"}
+                  fontSize="10.5"
                 >
                   {tick}
                   {unit}
@@ -284,34 +325,26 @@ export function MonochromeAreaChart({
             );
           })}
 
-          {/* Soft Supalai Navy / Gold Area Fill */}
-          <path
-            d={areaPath}
-            className="text-[#0D2545] dark:text-[#D4AF37]"
-            fill="url(#talmoEditorialFill)"
-          />
+          <path d={areaPath} fill="url(#supalaiAreaFill)" />
 
-          {/* Dashed Champagne Gold Comparison Curve */}
           {baselinePath && (
             <path
               d={baselinePath}
               fill="none"
-              className="stroke-[#B88D31]/80 dark:stroke-[#8B9BB4]/70"
-              strokeWidth="1.3"
+              stroke={isDark ? "rgba(139,155,180,0.65)" : "rgba(184,141,49,0.78)"}
+              strokeWidth="1.35"
               strokeDasharray="3.5 3.5"
             />
           )}
 
-          {/* Crisp Royal Navy (Light) / Champagne Gold (Dark) Spline */}
           <path
             d={linePath}
             fill="none"
-            className="stroke-[#0D2545] dark:stroke-[#E6C567]"
-            strokeWidth="1.9"
+            stroke={isDark ? "#E6C567" : "#0D2545"}
+            strokeWidth="2"
             strokeLinecap="round"
           />
 
-          {/* Interactive Hover Vertical Crosshair + Gold-Ringed Dot */}
           {activePoint && (
             <g>
               <line
@@ -319,7 +352,7 @@ export function MonochromeAreaChart({
                 x2={activePoint.x}
                 y1={padT}
                 y2={padT + plotH}
-                className="stroke-[#D4AF37]/45"
+                stroke="rgba(212,175,55,0.5)"
                 strokeWidth="1"
                 strokeDasharray="3 3"
               />
@@ -327,13 +360,13 @@ export function MonochromeAreaChart({
                 cx={activePoint.x}
                 cy={activePoint.y}
                 r="5"
-                className="fill-[#D4AF37] stroke-[#0D2545] dark:fill-[#F0D588] dark:stroke-[#0D1726]"
+                fill={isDark ? "#F0D588" : "#D4AF37"}
+                stroke={isDark ? "#0D1726" : "#0D2545"}
                 strokeWidth="2.2"
               />
             </g>
           )}
 
-          {/* X-axis Labels + Hover Hit Columns */}
           {coords.map((c, i) => {
             const sliceW = plotW / Math.max(coords.length - 1, 1);
             const showLabel =
@@ -354,11 +387,17 @@ export function MonochromeAreaChart({
                         ? "end"
                         : "middle"
                     }
-                    className={`text-[10.5px] transition-colors ${
+                    fill={
                       hoverIdx === i
-                        ? "fill-[#111111] font-semibold dark:fill-white"
-                        : "fill-[#8E8E88] dark:fill-neutral-500"
-                    }`}
+                        ? isDark
+                          ? "#F0D588"
+                          : "#0D2545"
+                        : isDark
+                        ? "#64748B"
+                        : "#8E99AA"
+                    }
+                    fontWeight={hoverIdx === i ? 600 : 400}
+                    fontSize="10.5"
                   >
                     {c.label}
                   </text>
@@ -369,24 +408,20 @@ export function MonochromeAreaChart({
                   width={sliceW}
                   height={plotH + padB}
                   fill="transparent"
-                  className="cursor-pointer"
+                  style={{ cursor: "pointer" }}
                   onMouseEnter={() => setHoverIdx(i)}
                 />
               </g>
             );
           })}
         </svg>
-      </div>
-    </div>
+      </Box>
+    </Paper>
   );
-}
+});
 
-/**
- * 99% Talmo Monochrome 12-Bar Chart ("By week · Hover a bar to read it" — Video 1 right chart:
- * 3 faint horizontal gridlines with Y-axis labels, 6 or 12 slim rounded-top bars,
- * resting neutral gray #747470, latest or hovered bar solid pitch black #111111!)
- */
-export function MonochromeBarChart({
+/** MUI 7 Paper + 12-Bar Weekly Chart (Supalai Slate-Navy & Gold Highlight) */
+export const MonochromeBarChart = React.memo(function MonochromeBarChart({
   title,
   subtitle,
   unit = "",
@@ -399,6 +434,8 @@ export function MonochromeBarChart({
   items: BarItem[];
   onSelectBar?: (key: string) => void;
 }) {
+  const theme = useTheme();
+  const isDark = theme.palette.mode === "dark";
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
 
   const maxVal = Math.max(1, ...items.map((it) => it.value));
@@ -406,86 +443,187 @@ export function MonochromeBarChart({
   const activeItem = items.find((it) => it.key === hoveredKey) ?? null;
 
   return (
-    <div className="talmo-card flex flex-col justify-between p-6">
-      <div className="mb-3 flex items-start justify-between gap-2">
-        <div>
-          <h3 className="text-[15px] font-semibold tracking-[-0.015em] text-[#0D2545] dark:text-white">
+    <Paper
+      variant="outlined"
+      sx={{
+        p: 3,
+        height: "100%",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-between",
+        borderRadius: "20px",
+        borderColor: "divider",
+        transition: "border-color 220ms ease",
+        "&:hover": { borderColor: "rgba(200, 155, 60, 0.35)" },
+      }}
+    >
+      <Stack
+        direction="row"
+        alignItems="flex-start"
+        justifyContent="space-between"
+        spacing={1}
+        sx={{ mb: 1.5 }}
+      >
+        <Box>
+          <Typography
+            sx={{
+              fontSize: 15,
+              fontWeight: 600,
+              letterSpacing: "-0.015em",
+              color: isDark ? "#FFFFFF" : "#0D2545",
+            }}
+          >
             {title}
-          </h3>
-          <p className="mt-0.5 text-[12px] text-[#667080] dark:text-slate-400">
+          </Typography>
+          <Typography sx={{ mt: 0.25, fontSize: 12, color: "text.secondary" }}>
             {activeItem
               ? `${activeItem.sublabel || activeItem.label}: ${activeItem.value}${unit}`
               : subtitle}
-          </p>
-        </div>
+          </Typography>
+        </Box>
         {activeItem && (
-          <span className="rounded-full bg-[#0D2545] px-2.5 py-0.5 text-[11.5px] font-semibold text-[#F0D588] tabular-nums dark:bg-[#D4AF37] dark:text-[#08182E]">
-            {activeItem.value}
-            {unit}
-          </span>
+          <Chip
+            size="small"
+            className="tabular-nums"
+            label={`${activeItem.value}${unit}`}
+            sx={{
+              bgcolor: isDark ? "#D4AF37" : "#0D2545",
+              color: isDark ? "#08182E" : "#F0D588",
+              fontSize: 11.5,
+              fontWeight: 600,
+            }}
+          />
         )}
-      </div>
+      </Stack>
 
-      {/* Chart Area with 3 horizontal gridlines + Y-axis labels (EXACT Video 1!) */}
-      <div className="relative mt-2 flex h-[226px] items-end pl-10 pb-6">
-        {/* Horizontal Gridlines & Left Labels */}
+      <Box
+        sx={{
+          position: "relative",
+          mt: 1,
+          height: 226,
+          display: "flex",
+          alignItems: "flex-end",
+          pl: 5,
+          pb: 3,
+        }}
+      >
         {[
           { val: maxVal, top: "0%" },
           { val: midVal, top: "50%" },
           { val: 0, top: "100%" },
         ].map((line) => (
-          <div
+          <Box
             key={line.top}
-            style={{ top: line.top }}
-            className="pointer-events-none absolute inset-x-0 flex items-center"
+            sx={{
+              pointerEvents: "none",
+              position: "absolute",
+              left: 0,
+              right: 0,
+              top: line.top,
+              display: "flex",
+              alignItems: "center",
+            }}
           >
-            <span className="w-8 -translate-y-1/2 pr-2 text-right text-[10px] text-[#8E8E88] tabular-nums dark:fill-neutral-500">
+            <Typography
+              className="tabular-nums"
+              sx={{
+                width: 34,
+                pr: 1,
+                textAlign: "right",
+                fontSize: 10,
+                color: isDark ? "#64748B" : "#8E99AA",
+                transform: "translateY(-50%)",
+              }}
+            >
               {line.val}
               {unit}
-            </span>
-            <div className="h-px flex-1 bg-black/[0.06] dark:bg-white/[0.07]" />
-          </div>
+            </Typography>
+            <Box
+              sx={{
+                height: "1px",
+                flex: 1,
+                bgcolor: isDark
+                  ? "rgba(255,255,255,0.07)"
+                  : "rgba(13,37,69,0.07)",
+              }}
+            />
+          </Box>
         ))}
 
-        {/* Slim Rounded-Top Vertical Bars */}
-        <div className="relative z-10 flex h-full w-full items-end gap-[7px] pl-1">
+        <Box
+          sx={{
+            position: "relative",
+            zIndex: 1,
+            display: "flex",
+            alignItems: "flex-end",
+            width: "100%",
+            height: "100%",
+            gap: "7px",
+            pl: 0.5,
+          }}
+        >
           {items.map((item, idx) => {
             const pct = Math.max(8, Math.round((item.value / maxVal) * 100));
             const isHovered = hoveredKey === item.key;
             const isLatest = hoveredKey === null && idx === items.length - 1;
-            const isBlack = isHovered || isLatest;
+            const isHighlight = isHovered || isLatest;
 
             return (
-              <button
+              <ButtonBase
                 key={item.key}
-                type="button"
+                disableRipple
                 onMouseEnter={() => setHoveredKey(item.key)}
                 onMouseLeave={() => setHoveredKey(null)}
                 onClick={() => onSelectBar?.(item.key)}
-                className="group relative flex h-full flex-1 flex-col items-center justify-end focus:outline-none"
+                sx={{
+                  position: "relative",
+                  height: "100%",
+                  flex: 1,
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "flex-end",
+                }}
               >
-                <div
-                  style={{ height: `${pct}%` }}
-                  className={`w-full rounded-t-[6px] transition-all duration-400 ease-[cubic-bezier(0.16,1.15,0.3,1)] ${
-                    isBlack
-                      ? "bg-gradient-to-t from-[#0D2545] via-[#153A6B] to-[#C89B3C] dark:from-[#B8892B] dark:to-[#F0D588] scale-y-[1.01] origin-bottom shadow-sm"
-                      : "bg-[#8D99AB]/80 group-hover:bg-[#0D2545] dark:bg-[#23395B] dark:group-hover:bg-[#E6C567]"
-                  }`}
+                <Box
+                  sx={{
+                    width: "100%",
+                    height: `${pct}%`,
+                    borderRadius: "6px 6px 0 0",
+                    transition:
+                      "height 420ms cubic-bezier(0.16, 1.15, 0.3, 1), background 200ms ease",
+                    background: isHighlight
+                      ? isDark
+                        ? "linear-gradient(180deg, #F0D588 0%, #B8892B 100%)"
+                        : "linear-gradient(180deg, #C89B3C 0%, #153A6B 48%, #0D2545 100%)"
+                      : isDark
+                      ? "#23395B"
+                      : "rgba(141, 153, 171, 0.82)",
+                  }}
                 />
-                <span
-                  className={`absolute -bottom-6 text-[10px] tabular-nums transition-colors ${
-                    isBlack
-                      ? "font-semibold text-[#0D2545] dark:text-[#F0D588]"
-                      : "text-[#7B8696] dark:text-slate-500"
-                  }`}
+                <Typography
+                  className="tabular-nums"
+                  sx={{
+                    position: "absolute",
+                    bottom: -24,
+                    fontSize: 10,
+                    fontWeight: isHighlight ? 600 : 400,
+                    color: isHighlight
+                      ? isDark
+                        ? "#F0D588"
+                        : "#0D2545"
+                      : isDark
+                      ? "#64748B"
+                      : "#7B8696",
+                  }}
                 >
                   {item.label}
-                </span>
-              </button>
+                </Typography>
+              </ButtonBase>
             );
           })}
-        </div>
-      </div>
-    </div>
+        </Box>
+      </Box>
+    </Paper>
   );
-}
+});

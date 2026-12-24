@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, IBM_Plex_Sans_Thai } from "next/font/google";
+import { ThemeRegistry } from "@/theme/ThemeRegistry";
 import "./globals.css";
 
 const jakarta = Plus_Jakarta_Sans({
@@ -19,7 +20,7 @@ const ibmThai = IBM_Plex_Sans_Thai({
 export const metadata: Metadata = {
   title: "C2C Onboarding · Supalai HR Tech",
   description:
-    "ระบบ Onboarding พนักงานใหม่ครบวงจร 119 วัน — C2C TechX HR Tech Hackathon",
+    "ระบบ Onboarding พนักงานใหม่ครบวงจร 119 วัน — C2C TechX HR Tech Hackathon (Next.js 16 + React 19 + MUI 7)",
 };
 
 export default function RootLayout({
@@ -33,8 +34,8 @@ export default function RootLayout({
       className={`${jakarta.variable} ${ibmThai.variable}`}
       suppressHydrationWarning
     >
-      <body className="antialiased selection:bg-[#D4AF37]/25 selection:text-[#0D2545] dark:selection:text-[#F0D588]">
-        {children}
+      <body>
+        <ThemeRegistry>{children}</ThemeRegistry>
       </body>
     </html>
   );

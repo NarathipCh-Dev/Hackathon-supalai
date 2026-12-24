@@ -2,7 +2,19 @@
 
 import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { CheckCircle2, AlertTriangle, Sparkles } from "lucide-react";
+import {
+  Alert,
+  Avatar,
+  Box,
+  Button,
+  Divider,
+  Paper,
+  Skeleton,
+  Stack,
+  TextField,
+  Typography,
+} from "@mui/material";
+import { CheckCircle2, Sparkles } from "lucide-react";
 import { api, formatThaiDate } from "@/lib/api";
 
 export default function ActionLinkPublicPage() {
@@ -60,97 +72,172 @@ export default function ActionLinkPublicPage() {
   }
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center bg-[#060D1A] p-4 text-white">
-      <div
+    <Box
+      sx={{
+        position: "relative",
+        minHeight: "100vh",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        p: 2,
+        bgcolor: "#060D1A",
+        color: "#FFFFFF",
+      }}
+    >
+      <Box
         aria-hidden
-        className="pointer-events-none fixed inset-0"
-        style={{
+        sx={{
+          pointerEvents: "none",
+          position: "fixed",
+          inset: 0,
           background:
-            "radial-gradient(circle at 30% 25%, rgba(212,175,55,0.22), transparent 55%), radial-gradient(circle at 75% 75%, rgba(20,53,97,0.4), transparent 55%)",
+            "radial-gradient(circle at 30% 25%, rgba(212,175,55,0.22), transparent 55%), radial-gradient(circle at 75% 75%, rgba(20,53,97,0.42), transparent 55%)",
         }}
       />
 
-      <div className="relative z-10 w-full max-w-md rounded-[30px] border border-[#F0D588]/22 bg-[#0D1E38]/75 p-7 shadow-2xl backdrop-blur-2xl">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#F0D588] to-[#C89B3C] text-[#08182E]">
-            <Sparkles className="h-4 w-4" />
-          </div>
-          <div>
-            <div className="text-[14px] font-bold">Supalai C2C · Quick Action</div>
-            <div className="text-[11.5px] text-[#E6C567]/75">
+      <Paper
+        sx={{
+          position: "relative",
+          zIndex: 1,
+          width: "100%",
+          maxWidth: 448,
+          p: 3.5,
+          borderRadius: "30px",
+          bgcolor: "rgba(13, 30, 56, 0.78)",
+          color: "#FFFFFF",
+          border: "1px solid rgba(240, 213, 136, 0.24)",
+          backdropFilter: "blur(24px)",
+          boxShadow: "0 30px 70px -14px rgba(0,0,0,0.8)",
+        }}
+      >
+        <Stack direction="row" alignItems="center" spacing={1.5}>
+          <Avatar
+            sx={{
+              width: 38,
+              height: 38,
+              background: "linear-gradient(135deg, #F0D588, #C89B3C)",
+              color: "#08182E",
+            }}
+          >
+            <Sparkles size={18} />
+          </Avatar>
+          <Box>
+            <Typography sx={{ fontSize: 14.5, fontWeight: 700 }}>
+              Supalai C2C · Quick Action
+            </Typography>
+            <Typography sx={{ fontSize: 11.5, color: "rgba(230,197,103,0.78)" }}>
               ลิงก์ยืนยันงานแบบไม่ต้อง Login
-            </div>
-          </div>
-        </div>
+            </Typography>
+          </Box>
+        </Stack>
 
         {doneMsg ? (
-          <div className="mt-6 rounded-2xl border border-[#D4AF37]/35 bg-[#D4AF37]/15 p-5 text-center">
-            <CheckCircle2 className="mx-auto h-10 w-10 text-[#F0D588]" />
-            <p className="mt-3 text-[15px] font-semibold">{doneMsg}</p>
-          </div>
+          <Box
+            sx={{
+              mt: 3,
+              p: 3,
+              borderRadius: "20px",
+              textAlign: "center",
+              bgcolor: "rgba(212,175,55,0.14)",
+              border: "1px solid rgba(212,175,55,0.35)",
+            }}
+          >
+            <CheckCircle2 size={40} color="#F0D588" style={{ margin: "0 auto" }} />
+            <Typography sx={{ mt: 1.5, fontSize: 15, fontWeight: 600 }}>
+              {doneMsg}
+            </Typography>
+          </Box>
         ) : error ? (
-          <div className="mt-6 flex items-start gap-2.5 rounded-2xl border border-rose-400/30 bg-rose-500/15 p-4 text-[13px] text-rose-200">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{error}</span>
-          </div>
+          <Alert severity="error" sx={{ mt: 3, borderRadius: "16px" }}>
+            {error}
+          </Alert>
         ) : info ? (
-          <form onSubmit={handleComplete} className="mt-6 space-y-4">
-            <div className="rounded-2xl border border-[#F0D588]/18 bg-[#081529]/55 p-4">
-              <div className="text-[11px] uppercase tracking-wider text-[#F0D588]">
-                งานที่ต้องดำเนินการ
-              </div>
-              <div className="mt-1 text-[17px] font-bold">{info.title}</div>
-              <div className="mt-1.5 text-[12.5px] text-white/70">
-                พนักงานใหม่: {info.newHire} · กำหนดส่ง{" "}
-                {formatThaiDate(info.dueDate)}
-              </div>
-            </div>
+          <Box component="form" onSubmit={handleComplete} sx={{ mt: 3 }}>
+            <Stack spacing={2}>
+              <Box
+                sx={{
+                  p: 2,
+                  borderRadius: "18px",
+                  bgcolor: "rgba(8,21,41,0.6)",
+                  border: "1px solid rgba(240,213,136,0.2)",
+                }}
+              >
+                <Typography
+                  sx={{
+                    fontSize: 11,
+                    fontWeight: 700,
+                    letterSpacing: "0.08em",
+                    color: "#F0D588",
+                  }}
+                >
+                  งานที่ต้องดำเนินการ
+                </Typography>
+                <Typography sx={{ mt: 0.5, fontSize: 17, fontWeight: 700 }}>
+                  {info.title}
+                </Typography>
+                <Typography sx={{ mt: 0.75, fontSize: 12.5, color: "rgba(255,255,255,0.72)" }}>
+                  พนักงานใหม่: {info.newHire} · กำหนดส่ง {formatThaiDate(info.dueDate)}
+                </Typography>
+              </Box>
 
-            <div>
-              <label className="block text-[12px] font-medium text-white/80">
-                แนบหลักฐาน (เช่น Serial Number / อีเมล / บันทึก)
-              </label>
-              <input
-                type="text"
+              <TextField
+                fullWidth
+                size="small"
+                label="แนบหลักฐาน (เช่น Serial Number / อีเมล / บันทึก)"
+                placeholder="เช่น PF3X-0001"
                 value={evidenceText}
                 onChange={(e) => setEvidenceText(e.target.value)}
-                placeholder="เช่น PF3X-0001"
-                className="mt-1.5 w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5 text-[13.5px] text-white outline-none focus:border-emerald-400"
+                sx={{
+                  "& .MuiInputBase-root": { color: "#FFF", bgcolor: "rgba(0,0,0,0.25)" },
+                  "& .MuiInputLabel-root": { color: "rgba(255,255,255,0.7)" },
+                }}
               />
-            </div>
 
-            <button
-              type="submit"
-              disabled={busy}
-              className="w-full rounded-full bg-gradient-to-r from-[#E6C567] to-[#C89B3C] py-3 text-[13.5px] font-bold text-[#08182E] transition hover:brightness-105 disabled:opacity-50"
-            >
-              {busy ? "กำลังบันทึก..." : "ยืนยันทำเสร็จแล้ว"}
-            </button>
+              <Button
+                type="submit"
+                fullWidth
+                size="large"
+                disabled={busy}
+                sx={{
+                  py: 1.35,
+                  background: "linear-gradient(90deg, #E6C567, #C89B3C)",
+                  color: "#08182E",
+                  fontWeight: 700,
+                  "&:hover": { background: "linear-gradient(90deg, #F0D588, #D4AF37)" },
+                }}
+              >
+                {busy ? "กำลังบันทึก..." : "ยืนยันทำเสร็จแล้ว"}
+              </Button>
 
-            <div className="border-t border-white/10 pt-3">
-              <input
-                type="text"
+              <Divider sx={{ borderColor: "rgba(255,255,255,0.12)" }} />
+
+              <TextField
+                fullWidth
+                size="small"
+                placeholder="หรือพิมพ์ปัญหาที่พบแล้วกดแจ้งปัญหา..."
                 value={issueText}
                 onChange={(e) => setIssueText(e.target.value)}
-                placeholder="หรือพิมพ์ปัญหาที่พบแล้วกดแจ้งปัญหา..."
-                className="w-full rounded-xl border border-white/15 bg-black/25 px-3.5 py-2 text-[12.5px] text-white outline-none"
+                sx={{
+                  "& .MuiInputBase-root": { color: "#FFF", bgcolor: "rgba(0,0,0,0.2)" },
+                }}
               />
               {issueText.trim() && (
-                <button
-                  type="button"
+                <Button
+                  fullWidth
+                  variant="contained"
+                  color="error"
                   disabled={busy}
                   onClick={handleIssue}
-                  className="mt-2 w-full rounded-full bg-rose-600 py-2 text-[12.5px] font-semibold text-white"
                 >
                   ส่งแจ้งปัญหา
-                </button>
+                </Button>
               )}
-            </div>
-          </form>
+            </Stack>
+          </Box>
         ) : (
-          <div className="mt-6 h-32 animate-pulse rounded-2xl bg-white/10" />
+          <Skeleton variant="rounded" height={140} sx={{ mt: 3, borderRadius: "18px", bgcolor: "rgba(255,255,255,0.1)" }} />
         )}
-      </div>
-    </div>
+      </Paper>
+    </Box>
   );
 }

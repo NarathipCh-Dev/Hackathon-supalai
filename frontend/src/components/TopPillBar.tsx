@@ -1,6 +1,19 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useState } from "react";
+import {
+  Avatar,
+  Badge,
+  Box,
+  Button,
+  ButtonBase,
+  IconButton,
+  Popover,
+  Stack,
+  Tooltip,
+  Typography,
+  useTheme,
+} from "@mui/material";
 import {
   BarChart3,
   Users,
@@ -15,8 +28,18 @@ import {
 } from "lucide-react";
 import type { ActiveTab } from "./GlassSidebar";
 import { DEMO_PERSONAS, type DemoPersona } from "@/lib/types";
-import { useAnimatedPresence } from "@/lib/useAnimatedPresence";
 import { useLiquidIndicator } from "@/lib/useLiquidIndicator";
+
+const PERSONA_GRADIENTS: Record<string, string> = {
+  HR: "linear-gradient(135deg, #E6C567, #B8892B)",
+  IT: "linear-gradient(135deg, #38BDF8, #4F46E5)",
+  IL: "linear-gradient(135deg, #22D3EE, #2563EB)",
+  GA: "linear-gradient(135deg, #FB923C, #E11D48)",
+  MG: "linear-gradient(135deg, #A78BFA, #7C3AED)",
+  BD: "linear-gradient(135deg, #FBBF24, #F97316)",
+  PR: "linear-gradient(135deg, #F472B6, #C026D3)",
+  SF: "linear-gradient(135deg, #A3E635, #059669)",
+};
 
 interface TopPillBarProps {
   activeTab: ActiveTab;
@@ -33,12 +56,10 @@ interface TopPillBarProps {
 }
 
 /**
- * 99% Talmo Floating Top Navigation Bar (Video 1 exact layout:
- * black circular emblem + brand/subtitle, floating white pill nav with solid black active pill,
- * white Search ⌘K pill, circular Moon radial-wipe button, circular Bell with black count badge,
- * solid black circular Avatar with green online dot, and solid black "+ รับพนักงาน" pill CTA!)
+ * Pure MUI 7 Talmo Floating Top Pill Bar in Supalai Prestige (Navy & Gold)
+ * featuring 2-spring Liquid Water-Flow Pill + MUI Popover Role Switcher!
  */
-export function TopPillBar({
+export const TopPillBar = React.memo(function TopPillBar({
   activeTab,
   onSelectTab,
   openTaskCount,
@@ -51,12 +72,9 @@ export function TopPillBar({
   onToggleDarkMode,
   sidebarExpanded = false,
 }: TopPillBarProps) {
-  const [roleMenuOpen, setRoleMenuOpen] = useState(false);
-  const { mounted: roleMounted, visible: roleVisible } = useAnimatedPresence(
-    roleMenuOpen,
-    200
-  );
-  const roleRef = useRef<HTMLDivElement>(null);
+  const theme = useTheme();
+  const isDark = theme.palette.mode === "dark";
+  const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
 
   const {
     containerRef: navContainerRef,
@@ -71,20 +89,10 @@ export function TopPillBar({
     squashFactor: 0.32,
   });
 
-  useEffect(() => {
-    function handleOutside(e: MouseEvent) {
-      if (roleRef.current && !roleRef.current.contains(e.target as Node)) {
-        setRoleMenuOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
-  }, []);
-
   const tabs: Array<{
     id: ActiveTab;
     label: string;
-    icon: React.ComponentType<{ className?: string }>;
+    icon: React.ComponentType<{ size?: number; strokeWidth?: number }>;
     count?: number;
   }> = [
     { id: "new-hires", label: "พนักงานใหม่", icon: Users },
@@ -94,205 +102,507 @@ export function TopPillBar({
     { id: "overview", label: "Reports", icon: BarChart3 },
   ];
 
-  return (
-    <header className="sticky top-0 z-30 w-full px-4 pt-4 pb-2 sm:px-6 lg:px-8">
-      <div className="mx-auto flex max-w-[1380px] flex-wrap items-center justify-between gap-2.5 lg:flex-nowrap">
-        {/* Left: Supalai Prestige Deep Navy Emblem + Gold Monogram */}
-        <button
-          type="button"
-          onClick={() => onSelectTab("overview")}
-          className="flex shrink-0 items-center gap-2.5 text-left group"
-        >
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#0D2545] text-[#F0D588] shadow-xs ring-1 ring-[#D4AF37]/40 transition-transform duration-200 group-hover:scale-105 dark:bg-gradient-to-br dark:from-[#E6C567] dark:to-[#B8892B] dark:text-[#08182E]">
-            <span className="text-[13px] font-extrabold tracking-tighter">
-              SP
-            </span>
-          </div>
-          {!sidebarExpanded && (
-            <div className="leading-tight">
-              <div className="text-[15px] font-bold tracking-[-0.02em] text-[#0D2545] dark:text-white">
-                Supalai
-              </div>
-              <div className="text-[11px] font-medium text-[#8C6D23] dark:text-[#E6C567]/80">
-                C2C Onboarding
-              </div>
-            </div>
-          )}
-        </button>
+  const surfacePill = {
+    bgcolor: isDark ? "rgba(14, 26, 43, 0.96)" : "#FFFFFF",
+    border: isDark
+      ? "1px solid rgba(212, 175, 55, 0.16)"
+      : "1px solid rgba(13, 37, 69, 0.08)",
+    boxShadow: isDark
+      ? "0 4px 14px -4px rgba(0,0,0,0.42)"
+      : "0 2px 12px -4px rgba(13, 37, 69, 0.07)",
+  };
 
-        {/* Center: Supalai Prestige Floating Pill Navigation (hidden on small phones where Bottom Nav takes over!) */}
-        <nav
-          aria-label="Primary Navigation"
-          className="order-3 hidden w-full items-center overflow-x-auto rounded-full border border-[#0D2545]/[0.07] bg-white/95 p-1.5 shadow-[0_2px_14px_-4px_rgba(13,37,69,0.08)] backdrop-blur-xl dark:border-[#D4AF37]/15 dark:bg-[#0E1A2B]/90 md:flex lg:order-2 lg:w-auto"
+  return (
+    <Box
+      component="header"
+      sx={{
+        position: "sticky",
+        top: 0,
+        zIndex: 30,
+        width: "100%",
+        px: { xs: 2, sm: 3, lg: 4 },
+        pt: 2,
+        pb: 1.5,
+        background: isDark
+          ? "linear-gradient(180deg, #060C16 74%, rgba(6, 12, 22, 0.85) 92%, rgba(6, 12, 22, 0) 100%)"
+          : "linear-gradient(180deg, #F2F0EB 74%, rgba(242, 240, 235, 0.88) 92%, rgba(242, 240, 235, 0) 100%)",
+      }}
+    >
+      <Box
+        sx={{
+          mx: "auto",
+          maxWidth: 1380,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 1.5,
+          flexWrap: { xs: "wrap", lg: "nowrap" },
+        }}
+      >
+        {/* Left: Supalai Prestige Circular Emblem + Brand */}
+        <ButtonBase
+          onClick={() => onSelectTab("overview")}
+          disableRipple
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 1.25,
+            borderRadius: 9999,
+            textAlign: "left",
+            flexShrink: 0,
+            "&:hover .brand-circle": { transform: "scale(1.05)" },
+          }}
         >
-          <div
-            ref={navContainerRef}
-            className="relative flex items-center gap-1"
+          <Avatar
+            className="brand-circle"
+            sx={{
+              width: 40,
+              height: 40,
+              fontSize: 13,
+              fontWeight: 800,
+              letterSpacing: "-0.04em",
+              background: isDark
+                ? "linear-gradient(135deg, #E6C567, #B8892B)"
+                : "#0D2545",
+              color: isDark ? "#08182E" : "#F0D588",
+              border: "1px solid rgba(212, 175, 55, 0.42)",
+              transition: "transform 200ms ease",
+            }}
           >
-            {/* Liquid Royal Navy (Light) / Champagne Gold (Dark) Active Capsule */}
-            <div
+            SP
+          </Avatar>
+          {!sidebarExpanded && (
+            <Box sx={{ lineHeight: 1.15 }}>
+              <Typography
+                sx={{
+                  fontSize: 15,
+                  fontWeight: 700,
+                  letterSpacing: "-0.02em",
+                  color: isDark ? "#FFFFFF" : "#0D2545",
+                }}
+              >
+                Supalai
+              </Typography>
+              <Typography
+                sx={{
+                  fontSize: 11,
+                  fontWeight: 500,
+                  color: isDark ? "rgba(230, 197, 103, 0.8)" : "#8C6D23",
+                }}
+              >
+                C2C Onboarding
+              </Typography>
+            </Box>
+          )}
+        </ButtonBase>
+
+        {/* Center: Floating White Pill Navigation with Liquid Water-Flow Pill */}
+        <Box
+          component="nav"
+          aria-label="Primary Navigation"
+          sx={{
+            display: { xs: "none", md: "flex" },
+            alignItems: "center",
+            overflowX: "auto",
+            borderRadius: 9999,
+            p: "6px",
+            order: { md: 3, lg: 2 },
+            ...surfacePill,
+          }}
+        >
+          <Box
+            ref={navContainerRef}
+            sx={{ position: "relative", display: "flex", alignItems: "center", gap: 0.5 }}
+          >
+            {/* Liquid Royal Navy / Champagne Gold Flowing Capsule */}
+            <Box
               ref={navIndicatorRef}
               aria-hidden
-              style={{ opacity: 0 }}
-              className="pointer-events-none absolute left-0 top-0 bottom-0 z-0 rounded-full bg-[#0D2545] shadow-[0_4px_14px_-3px_rgba(13,37,69,0.38),inset_0_1px_0_rgba(240,213,136,0.28)] will-change-transform dark:bg-gradient-to-r dark:from-[#E6C567] dark:to-[#C89B3C] dark:shadow-[0_4px_18px_-3px_rgba(212,175,55,0.45)]"
+              sx={{
+                opacity: 0,
+                pointerEvents: "none",
+                position: "absolute",
+                left: 0,
+                top: 0,
+                bottom: 0,
+                zIndex: 0,
+                borderRadius: 9999,
+                willChange: "transform, width",
+                background: isDark
+                  ? "linear-gradient(90deg, #E6C567 0%, #C89B3C 100%)"
+                  : "#0D2545",
+                boxShadow: isDark
+                  ? "0 4px 18px -3px rgba(212, 175, 55, 0.45)"
+                  : "0 4px 14px -3px rgba(13, 37, 69, 0.38), inset 0 1px 0 rgba(240, 213, 136, 0.28)",
+              }}
             />
             {tabs.map((tab) => {
               const Icon = tab.icon;
               const active = activeTab === tab.id;
               return (
-                <button
+                <ButtonBase
                   key={tab.id}
                   ref={setNavItemRef(tab.id)}
-                  type="button"
                   onClick={() => onSelectTab(tab.id)}
-                  className={`relative z-10 flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-[13px] font-medium focus:outline-none transition-colors duration-250 active:scale-[0.97] ${
-                    active
-                      ? "text-white dark:text-[#08182E]"
-                      : "text-[#526075] hover:text-[#0D2545] dark:text-slate-300 dark:hover:text-white"
-                  }`}
+                  disableRipple
+                  sx={{
+                    position: "relative",
+                    zIndex: 1,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 1,
+                    flexShrink: 0,
+                    borderRadius: 9999,
+                    px: 1.75,
+                    py: 1,
+                    fontSize: 13,
+                    fontWeight: 500,
+                    fontFamily: "inherit",
+                    color: active
+                      ? isDark
+                        ? "#08182E"
+                        : "#FFFFFF"
+                      : isDark
+                      ? "#CBD5E1"
+                      : "#526075",
+                    transition: "color 220ms ease, transform 150ms ease",
+                    "&:hover": {
+                      color: active
+                        ? isDark
+                          ? "#08182E"
+                          : "#FFFFFF"
+                        : isDark
+                        ? "#FFFFFF"
+                        : "#0D2545",
+                    },
+                    "&:active": { transform: "scale(0.97)" },
+                  }}
                 >
-                  <Icon className="h-[15px] w-[15px] stroke-[1.8]" />
+                  <Icon size={15} strokeWidth={1.8} />
                   <span>{tab.label}</span>
                   {tab.count !== undefined && tab.count > 0 && (
-                    <span
-                      className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10.5px] font-semibold tabular-nums transition-colors duration-250 ${
-                        active
-                          ? "bg-[#D4AF37]/25 text-[#F5DF99] dark:bg-[#08182E]/18 dark:text-[#08182E]"
-                          : "bg-[#0D2545]/[0.07] text-[#46566E] dark:bg-white/10 dark:text-slate-300"
-                      }`}
+                    <Box
+                      component="span"
+                      className="tabular-nums"
+                      sx={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        height: 20,
+                        minWidth: 20,
+                        px: 0.75,
+                        borderRadius: 9999,
+                        fontSize: 10.5,
+                        fontWeight: 600,
+                        bgcolor: active
+                          ? isDark
+                            ? "rgba(8, 24, 46, 0.18)"
+                            : "rgba(212, 175, 55, 0.25)"
+                          : isDark
+                          ? "rgba(255,255,255,0.1)"
+                          : "rgba(13, 37, 69, 0.07)",
+                        color: active
+                          ? isDark
+                            ? "#08182E"
+                            : "#F5DF99"
+                          : isDark
+                          ? "#CBD5E1"
+                          : "#46566E",
+                      }}
                     >
                       {tab.count}
-                    </span>
+                    </Box>
                   )}
-                </button>
+                </ButtonBase>
               );
             })}
-          </div>
-        </nav>
+          </Box>
+        </Box>
 
-        {/* Right: Exact Talmo 5-Control Cluster in Supalai Navy & Gold */}
-        <div className="order-2 flex shrink-0 items-center gap-2 lg:order-3">
-          {/* 1. Search Pill with ⌘K */}
-          <button
-            type="button"
+        {/* Right: 5-Control Utility Cluster (Search, Moon Wipe, Bell, Role Popover, + New) */}
+        <Stack
+          direction="row"
+          spacing={1.25}
+          alignItems="center"
+          sx={{ order: { xs: 2, lg: 3 }, flexShrink: 0 }}
+        >
+          {/* 1. Search Pill */}
+          <ButtonBase
             onClick={onOpenSearch}
-            className="flex h-10 items-center gap-2 rounded-full border border-[#0D2545]/[0.07] bg-white/95 px-3 text-[13px] text-[#667080] shadow-[0_2px_10px_-4px_rgba(13,37,69,0.06)] transition hover:border-[#D4AF37]/40 hover:text-[#0D2545] dark:border-[#D4AF37]/15 dark:bg-[#0E1A2B]/90 dark:text-slate-400 dark:hover:text-white"
+            sx={{
+              height: 40,
+              px: 1.5,
+              borderRadius: 9999,
+              display: "flex",
+              alignItems: "center",
+              gap: 1,
+              fontSize: 13,
+              fontFamily: "inherit",
+              color: isDark ? "#94A3B8" : "#667080",
+              transition: "border-color 200ms ease, color 200ms ease",
+              ...surfacePill,
+              "&:hover": {
+                borderColor: "rgba(212, 175, 55, 0.45)",
+                color: isDark ? "#FFFFFF" : "#0D2545",
+              },
+            }}
           >
-            <Search className="h-3.5 w-3.5" />
+            <Search size={15} />
             {!sidebarExpanded && (
-              <span className="hidden xl:inline pr-1">Search...</span>
+              <Box component="span" sx={{ display: { xs: "none", xl: "inline" }, pr: 0.5 }}>
+                Search...
+              </Box>
             )}
-            <kbd className="hidden sm:inline rounded-md bg-[#0D2545]/[0.06] px-1.5 py-0.5 text-[10px] font-semibold text-[#667080] dark:bg-white/10 dark:text-slate-300">
-              ⌘K
-            </kbd>
-          </button>
-
-          {/* 2. Circular Moon/Sun Button (Circular Radial Dark Wipe!) */}
-          <button
-            type="button"
-            onClick={(e) => onToggleDarkMode(e)}
-            title={darkMode ? "สลับเป็นโหมดสว่าง" : "สลับเป็น Night mode"}
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-[#0D2545]/[0.07] bg-white/95 text-[#0D2545] shadow-[0_2px_10px_-4px_rgba(13,37,69,0.06)] transition hover:scale-105 hover:border-[#D4AF37]/45 active:scale-95 dark:border-[#D4AF37]/20 dark:bg-[#0E1A2B]/90 dark:text-[#F0D588] dark:hover:bg-[#14253E]"
-          >
-            {darkMode ? (
-              <Sun className="h-[17px] w-[17px]" />
-            ) : (
-              <Moon className="h-[17px] w-[17px]" />
-            )}
-          </button>
-
-          {/* 3. Circular Bell with Deep Navy Count Badge */}
-          <button
-            type="button"
-            onClick={() => onSelectTab("notifications")}
-            title="การแจ้งเตือน"
-            className="relative flex h-10 w-10 items-center justify-center rounded-full border border-[#0D2545]/[0.07] bg-white/95 text-[#0D2545] shadow-[0_2px_10px_-4px_rgba(13,37,69,0.06)] transition hover:scale-105 hover:border-[#D4AF37]/45 dark:border-[#D4AF37]/20 dark:bg-[#0E1A2B]/90 dark:text-white dark:hover:bg-[#14253E]"
-          >
-            <Bell className="h-[17px] w-[17px]" />
-            {notifCount > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-[#0D2545] px-1 text-[10px] font-bold text-[#F0D588] ring-2 ring-[#F2F0EB] dark:bg-[#D4AF37] dark:text-[#08182E] dark:ring-[#060C16]">
-                {notifCount > 99 ? "99+" : notifCount}
-              </span>
-            )}
-          </button>
-
-          {/* 4. Deep Navy Circular Avatar with Champagne Gold Online Dot */}
-          <div className="relative" ref={roleRef}>
-            <button
-              type="button"
-              onClick={() => setRoleMenuOpen((v) => !v)}
-              title={`บัญชี Demo: ${currentPersona.label} (${currentPersona.roleLabel})`}
-              className="relative flex h-10 w-10 items-center justify-center rounded-full bg-[#0D2545] text-[12px] font-semibold tracking-tight text-white shadow-xs ring-1 ring-[#D4AF37]/35 transition hover:scale-105 active:scale-95 dark:bg-[#152B4B] dark:text-[#F0D588]"
+            <Box
+              component="kbd"
+              sx={{
+                display: { xs: "none", sm: "inline-block" },
+                px: 0.75,
+                py: 0.25,
+                borderRadius: "6px",
+                whiteSpace: "nowrap",
+                lineHeight: 1.2,
+                fontSize: 10.5,
+                fontWeight: 600,
+                fontFamily: "inherit",
+                bgcolor: isDark
+                  ? "rgba(255,255,255,0.1)"
+                  : "rgba(13, 37, 69, 0.06)",
+              }}
             >
-              {currentPersona.shortCode}
-              <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-[#D4AF37] ring-2 ring-[#F2F0EB] dark:ring-[#060C16]" />
-            </button>
+              ⌘K
+            </Box>
+          </ButtonBase>
 
-            {roleMounted && (
-              <div
-                className={`glass-popover motion-popover absolute right-0 mt-2.5 w-64 rounded-2xl p-2 z-50 ${
-                  roleVisible ? "is-open" : "is-closed pointer-events-none"
-                }`}
+          {/* 2. Circular Moon/Sun Radial Wipe Button */}
+          <Tooltip title={darkMode ? "สลับเป็นโหมดสว่าง" : "สลับเป็น Night mode"}>
+            <IconButton
+              onClick={onToggleDarkMode}
+              sx={{
+                width: 40,
+                height: 40,
+                color: isDark ? "#F0D588" : "#0D2545",
+                ...surfacePill,
+                "&:hover": {
+                  borderColor: "rgba(212, 175, 55, 0.5)",
+                  transform: "scale(1.05)",
+                },
+              }}
+            >
+              {darkMode ? <Sun size={17} /> : <Moon size={17} />}
+            </IconButton>
+          </Tooltip>
+
+          {/* 3. Notification Bell with MUI Badge */}
+          <Tooltip title="การแจ้งเตือน">
+            <IconButton
+              onClick={() => onSelectTab("notifications")}
+              sx={{
+                width: 40,
+                height: 40,
+                color: isDark ? "#FFFFFF" : "#0D2545",
+                ...surfacePill,
+                "&:hover": {
+                  borderColor: "rgba(212, 175, 55, 0.5)",
+                  transform: "scale(1.05)",
+                },
+              }}
+            >
+              <Badge
+                badgeContent={notifCount > 99 ? "99+" : notifCount}
+                invisible={notifCount === 0}
+                sx={{
+                  "& .MuiBadge-badge": {
+                    top: -2,
+                    right: -2,
+                    bgcolor: isDark ? "#D4AF37" : "#0D2545",
+                    color: isDark ? "#08182E" : "#F0D588",
+                    fontWeight: 700,
+                    fontSize: 10,
+                    minWidth: 18,
+                    height: 18,
+                    border: `2px solid ${isDark ? "#060C16" : "#F2F0EB"}`,
+                  },
+                }}
               >
-                <div className="px-2.5 py-1.5 text-[10px] font-bold tracking-wider text-[#8C6D23] dark:text-[#E6C567]/75 uppercase">
-                  สลับบัญชี Demo (X-Demo-User)
-                </div>
-                <div className="max-h-72 space-y-0.5 overflow-y-auto">
-                  {DEMO_PERSONAS.map((p) => {
-                    const active = p.email === currentPersona.email;
-                    return (
-                      <button
-                        key={p.email}
-                        type="button"
-                        onClick={() => {
-                          onSelectPersona(p);
-                          setRoleMenuOpen(false);
-                        }}
-                        className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition ${
-                          active
-                            ? "bg-[#0D2545] text-white dark:bg-[#D4AF37]/18 dark:text-[#F5DF99]"
-                            : "text-slate-700 hover:bg-[#0D2545]/[0.05] dark:text-slate-200 dark:hover:bg-white/10"
-                        }`}
-                      >
-                        <span
-                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br ${p.accent} text-[10.5px] font-bold text-white`}
-                        >
-                          {p.shortCode}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <div className="truncate text-[12.5px] font-semibold">
-                            {p.label}
-                          </div>
-                          <div
-                            className={`truncate text-[10.5px] ${
-                              active ? "text-[#F0D588]/85" : "text-slate-400"
-                            }`}
-                          >
-                            {p.roleLabel}
-                          </div>
-                        </div>
-                        {active && (
-                          <Check className="h-3.5 w-3.5 shrink-0 text-[#D4AF37]" />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
+                <Bell size={17} />
+              </Badge>
+            </IconButton>
+          </Tooltip>
 
-          {/* 5. Supalai Deep Navy Pill CTA (Champagne Gold in Night Mode!) */}
-          <button
-            type="button"
-            onClick={onOpenImportModal}
-            className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-[#0D2545] px-4.5 text-[13px] font-medium text-white shadow-xs ring-1 ring-[#D4AF37]/30 transition hover:bg-[#143561] active:scale-[0.98] dark:bg-gradient-to-r dark:from-[#E6C567] dark:to-[#C89B3C] dark:text-[#08182E] dark:font-semibold dark:hover:brightness-105"
+          {/* 4. Circular Role Avatar + MUI Popover */}
+          <Tooltip
+            title={`บัญชี Demo: ${currentPersona.label} (${currentPersona.roleLabel})`}
           >
-            <Plus className="h-4 w-4 stroke-[2.2]" />
-            <span>รับพนักงาน</span>
-          </button>
-        </div>
-      </div>
-    </header>
+            <IconButton
+              onClick={(e) => setAnchorEl(e.currentTarget)}
+              sx={{ p: 0 }}
+            >
+              <Badge
+                overlap="circular"
+                anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+                variant="dot"
+                sx={{
+                  "& .MuiBadge-dot": {
+                    width: 10,
+                    height: 10,
+                    borderRadius: "50%",
+                    bgcolor: "#D4AF37",
+                    border: `2px solid ${isDark ? "#060C16" : "#F2F0EB"}`,
+                  },
+                }}
+              >
+                <Avatar
+                  sx={{
+                    width: 40,
+                    height: 40,
+                    fontSize: 12,
+                    fontWeight: 700,
+                    bgcolor: isDark ? "#152B4B" : "#0D2545",
+                    color: isDark ? "#F0D588" : "#FFFFFF",
+                    border: "1px solid rgba(212, 175, 55, 0.38)",
+                    transition: "transform 180ms ease",
+                    "&:hover": { transform: "scale(1.05)" },
+                  }}
+                >
+                  {currentPersona.shortCode}
+                </Avatar>
+              </Badge>
+            </IconButton>
+          </Tooltip>
+
+          <Popover
+            open={Boolean(anchorEl)}
+            anchorEl={anchorEl}
+            onClose={() => setAnchorEl(null)}
+            anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+            transformOrigin={{ vertical: "top", horizontal: "right" }}
+            slotProps={{
+              paper: {
+                sx: {
+                  mt: 1.25,
+                  width: 264,
+                  p: 1,
+                  borderRadius: "20px",
+                  bgcolor: isDark
+                    ? "rgba(13, 24, 42, 0.96)"
+                    : "rgba(255, 255, 255, 0.96)",
+                  backdropFilter: "blur(24px)",
+                  border: isDark
+                    ? "1px solid rgba(212, 175, 55, 0.24)"
+                    : "1px solid rgba(13, 37, 69, 0.1)",
+                  boxShadow: isDark
+                    ? "0 26px 64px -12px rgba(0, 0, 0, 0.82)"
+                    : "0 22px 54px -14px rgba(13, 37, 69, 0.22)",
+                },
+              },
+            }}
+          >
+            <Typography
+              sx={{
+                px: 1.25,
+                py: 0.75,
+                fontSize: 10,
+                fontWeight: 700,
+                letterSpacing: "0.08em",
+                textTransform: "uppercase",
+                color: isDark ? "rgba(230, 197, 103, 0.8)" : "#8C6D23",
+              }}
+            >
+              สลับบัญชี Demo (X-Demo-User)
+            </Typography>
+            <Stack spacing={0.5} sx={{ maxHeight: 300, overflowY: "auto" }}>
+              {DEMO_PERSONAS.map((p) => {
+                const active = p.email === currentPersona.email;
+                return (
+                  <ButtonBase
+                    key={p.email}
+                    onClick={() => {
+                      onSelectPersona(p);
+                      setAnchorEl(null);
+                    }}
+                    sx={{
+                      width: "100%",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 1.25,
+                      px: 1.25,
+                      py: 1,
+                      borderRadius: "14px",
+                      textAlign: "left",
+                      bgcolor: active
+                        ? isDark
+                          ? "rgba(212, 175, 55, 0.18)"
+                          : "#0D2545"
+                        : "transparent",
+                      color: active
+                        ? isDark
+                          ? "#F5DF99"
+                          : "#FFFFFF"
+                        : "text.primary",
+                      "&:hover": {
+                        bgcolor: active
+                          ? undefined
+                          : isDark
+                          ? "rgba(255,255,255,0.08)"
+                          : "rgba(13, 37, 69, 0.05)",
+                      },
+                    }}
+                  >
+                    <Avatar
+                      variant="rounded"
+                      sx={{
+                        width: 28,
+                        height: 28,
+                        borderRadius: "9px",
+                        fontSize: 10.5,
+                        fontWeight: 700,
+                        background:
+                          PERSONA_GRADIENTS[p.shortCode] ||
+                          "linear-gradient(135deg, #0D2545, #1B4278)",
+                        color: "#FFFFFF",
+                      }}
+                    >
+                      {p.shortCode}
+                    </Avatar>
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography
+                        noWrap
+                        sx={{ fontSize: 12.5, fontWeight: 600, lineHeight: 1.2 }}
+                      >
+                        {p.label}
+                      </Typography>
+                      <Typography
+                        noWrap
+                        sx={{
+                          fontSize: 10.5,
+                          color: active
+                            ? "rgba(240, 213, 136, 0.85)"
+                            : "text.secondary",
+                        }}
+                      >
+                        {p.roleLabel}
+                      </Typography>
+                    </Box>
+                    {active && <Check size={14} color="#D4AF37" />}
+                  </ButtonBase>
+                );
+              })}
+            </Stack>
+          </Popover>
+
+          {/* 5. Primary CTA "+ รับพนักงาน" */}
+          <Button
+            variant="contained"
+            color="primary"
+            startIcon={<Plus size={16} strokeWidth={2.2} />}
+            onClick={onOpenImportModal}
+            sx={{ height: 40, px: 2.25, fontSize: 13, flexShrink: 0 }}
+          >
+            รับพนักงาน
+          </Button>
+        </Stack>
+      </Box>
+    </Box>
   );
-}
+});

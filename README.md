@@ -11,7 +11,7 @@
 
 | ส่วน | เทคโนโลยี | หมายเหตุ |
 |---|---|---|
-| Frontend | Next.js 16, React 19, TypeScript, MUI 7 | ยังไม่ได้เริ่ม (ทีมจะออกแบบใหม่) |
+| Frontend | Next.js 16, React 19, TypeScript, MUI 7 | `frontend/` (Supalai Prestige UI · แดชบอร์ดหลังบ้าน + พอร์ทัลมือถือ `/portal`) |
 | Backend | .NET 10 (ASP.NET Core Minimal API) | `backend/c2c_backend_onboarding` |
 | Database | PostgreSQL 16 — **Onboarding DB แยกของตัวเอง** | `db/` · ไม่แก้ schema ของ `spl_c2c_core_business` |
 | Data access | Npgsql เรียกฟังก์ชัน PL/pgSQL | logic อยู่ใน `db/03_functions.sql` เพิ่ม EF Core สำหรับหน้า CRUD ทีหลังได้ |
@@ -47,7 +47,7 @@ tools/mock-manpower.sh            จำลอง Manpower ส่งพนัก
 tools/demo-flow.sh                เล่น flow ตัวอย่างครบเส้น (ใช้ซ้อม demo)
 tools/test-db.sh                  ทดสอบ logic ในฐานข้อมูล 63 ข้อ
 tools/samples/*.json              ข้อมูลตัวอย่าง 3 แบบ: ประจำ/ออฟฟิศ, สัญญาจ้าง/ไซต์, ฝึกงาน
-frontend/                         (รอออกแบบ)
+frontend/                         เว็บแอป Next.js 16 (ดูคู่มือการใช้งานเมนูทั้งหมดใน frontend/README.md)
 docs/                             ภาพสถาปัตยกรรม
 ```
 
@@ -60,8 +60,13 @@ cp .env.example .env          # แล้วเปลี่ยนทุกค่
 docker compose up -d --build
 curl http://localhost:8080/health
 
-./tools/demo-flow.sh          # ส่งพนักงาน 3 คน -> ยืนยัน -> IT ทำงาน -> ความพร้อมวันแรก -> แดชบอร์ด
+# เปิดหน้าเว็บ Frontend (http://localhost:3000 และพอร์ทัลมือถือ http://localhost:3000/portal)
+cd frontend && npm install && npm run dev
 ```
+
+> ดูคู่มือการใช้งานหน้าเว็บและอธิบายเมนูทั้งหมดได้ที่ [frontend/README.md](frontend/README.md)
+
+หรือทดสอบ API ผ่านสคริปต์: `./tools/demo-flow.sh` (ส่งพนักงาน 3 คน → ยืนยัน → IT ทำงาน → ความพร้อมวันแรก → แดชบอร์ด)
 
 ล้างข้อมูลแล้วเริ่มใหม่: `docker compose down -v && docker compose up -d --build`
 (สคริปต์ใน `db/` รันเฉพาะตอน volume ยังว่าง)
@@ -141,7 +146,7 @@ dotnet run
 
 ## TODO
 
-- [ ] Frontend: `c2c_frontend_onboarding_management` (HR + ฝ่ายต่างๆ) และ `c2c_frontend_onboarding` (พอร์ทัลมือถือ)
+- [x] Frontend: เว็บหลังบ้าน (Reports, พนักงานใหม่, งานทุกฝ่าย, แจ้งเตือน) และพอร์ทัลมือถือ (`/portal`) + Action Links (`/action-links/[token]`)
 - [ ] Login จริง: OIDC ของ Authentik (พนักงาน) + OTP ทางอีเมล (น้องใหม่ ใช้ตาราง `portal_accounts`, `otp_codes`)
 - [ ] ส่งแจ้งเตือนจริง: SMTP + Google Chat webhook (`Workers/Workers.cs` → `NotificationWorker.Send`)
 - [ ] อัปโหลดเอกสาร (object storage) + ตรวจด้วย Mistral OCR
