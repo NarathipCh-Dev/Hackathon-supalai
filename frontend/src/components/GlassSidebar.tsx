@@ -24,6 +24,7 @@ import {
   MonitorSmartphone,
 } from "lucide-react";
 import { DEMO_PERSONAS, type DemoPersona, type NewHireSummary } from "@/lib/types";
+import { useLiquidIndicator } from "@/lib/useLiquidIndicator";
 
 export type ActiveTab =
   | "overview"
@@ -83,6 +84,22 @@ export function GlassSidebar({
   const [rolesFolded, setRolesFolded] = useState(false);
   const [drilldownOpen, setDrilldownOpen] = useState(false);
 
+  const {
+    containerRef: menuContainerRef,
+    indicatorRef: menuIndicatorRef,
+    accentRef: menuAccentRef,
+    setItemRef: setMenuItemRef,
+  } = useLiquidIndicator<ActiveTab>(activeTab, {
+    axis: "y",
+    leadStiffness: 330,
+    leadDamping: 29,
+    trailStiffness: 115,
+    trailDamping: 18,
+    // Gentle micro-taper when wide (248px) so the row never looks squished; full droplet squash when collapsed (40px)!
+    squashFactor: expanded ? 0.035 : 0.28,
+    rebindKey: `${expanded}-${drilldownOpen}`,
+  });
+
   const navItems: Array<{
     id: ActiveTab;
     label: string;
@@ -120,14 +137,14 @@ export function GlassSidebar({
     },
   ];
 
-  // Top 3 vibrant gradient items styled identically to Wavely's Playlists block
+  // Top 3 Prestige gradient items styled identically to Wavely's Playlists block
   const featuredItems = [
     {
       id: "role-hr",
       persona: DEMO_PERSONAS[0],
       title: "ทีม HR Admin",
       subtitle: `${newHires.length} คน · อัปเดตวันนี้`,
-      gradient: "from-[#FF6B4A] via-[#FF4D6D] to-[#E11D48]",
+      gradient: "from-[#E6C567] via-[#C89B3C] to-[#9A7120]",
       pinned: true,
     },
     {
@@ -135,7 +152,7 @@ export function GlassSidebar({
       persona: DEMO_PERSONAS[1],
       title: "ทีม IT & อุปกรณ์",
       subtitle: `${openTaskCount} งานเปิดอยู่`,
-      gradient: "from-[#6366F1] via-[#4F46E5] to-[#7C3AED]",
+      gradient: "from-[#2B5FA3] via-[#1B4278] to-[#0E274A]",
       pinned: false,
     },
     {
@@ -143,7 +160,7 @@ export function GlassSidebar({
       persona: null,
       title: "Discover Hires",
       subtitle: `กำลังติดตาม · ${newHires.length} คน`,
-      gradient: "from-[#34D399] via-[#10B981] to-[#0D9488]",
+      gradient: "from-[#1F4E8C] via-[#153560] to-[#B88D31]",
       isSpotlight: true,
     },
   ];
@@ -157,15 +174,15 @@ export function GlassSidebar({
           : "w-[64px] rounded-[32px] px-2 py-3.5 items-center"
       }`}
     >
-      {/* Internal Organic Emerald Bloom inside the glass (Wavely Video 2 signature!) */}
+      {/* Internal Organic Champagne Gold + Royal Sapphire Bloom inside glass */}
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
       >
-        <div className="absolute left-1/2 top-[43%] h-52 w-52 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#1DB954]/35 dark:bg-[#1DB954]/30 blur-[44px]" />
-        <div className="absolute -left-10 bottom-20 h-36 w-36 rounded-full bg-teal-400/18 blur-[36px]" />
-        {/* Top inner specular sheen */}
-        <div className="absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-white/45 to-transparent" />
+        <div className="absolute left-1/2 top-[42%] h-52 w-52 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#D4AF37]/24 dark:bg-[#D4AF37]/20 blur-[48px]" />
+        <div className="absolute -left-10 bottom-20 h-40 w-40 rounded-full bg-[#2B64AD]/28 blur-[40px]" />
+        {/* Top inner golden specular sheen */}
+        <div className="absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-[#F0D588]/65 to-transparent" />
       </div>
 
       {/* Floating White Circular Expand/Collapse Button (Wavely Video 2 exact!) */}
@@ -189,7 +206,7 @@ export function GlassSidebar({
           )}
         </button>
         {!expanded && hoveredId === "toggle-btn" && (
-          <span className="pointer-events-none absolute left-9 top-1/2 -translate-y-1/2 whitespace-nowrap rounded-xl border border-white/15 bg-neutral-900/90 px-3 py-1.5 text-[12px] font-medium text-white shadow-2xl backdrop-blur-md">
+          <span className="animate-tooltip-in pointer-events-none absolute left-9 top-1/2 -translate-y-1/2 whitespace-nowrap rounded-xl border border-white/15 bg-neutral-900/90 px-3 py-1.5 text-[12px] font-medium text-white shadow-2xl backdrop-blur-md">
             Expand
           </span>
         )}
@@ -226,7 +243,7 @@ export function GlassSidebar({
         </div>
       )}
 
-      {/* Brand Row (Wavely vivid green circle + equalizer bars!) */}
+      {/* Brand Row (Supalai Prestige Metallic Gold circle + Deep Navy waveform bars!) */}
       <div
         className={`relative z-10 flex items-center ${
           expanded ? "justify-between px-0.5" : "justify-center"
@@ -239,23 +256,23 @@ export function GlassSidebar({
               setDrilldownOpen(false);
               onSelectTab("overview");
             }}
-            className="flex h-9.5 w-9.5 shrink-0 items-center justify-center rounded-full bg-[#1DB954] text-neutral-950 shadow-[0_6px_22px_-4px_rgba(29,185,84,0.8)] transition hover:scale-105"
+            className="flex h-9.5 w-9.5 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#F0D588] via-[#D4AF37] to-[#A97E22] text-[#08182E] shadow-[0_6px_22px_-4px_rgba(212,175,55,0.75)] transition hover:scale-105"
           >
-            {/* Custom crisp 4-bar waveform mark like Wavely */}
+            {/* Crisp 4-bar waveform mark in Deep Supalai Navy */}
             <span className="flex items-center gap-[2.5px]">
-              <span className="h-2.5 w-[2.5px] rounded-full bg-neutral-950" />
-              <span className="h-4 w-[2.5px] rounded-full bg-neutral-950" />
-              <span className="h-3 w-[2.5px] rounded-full bg-neutral-950" />
-              <span className="h-2 w-[2.5px] rounded-full bg-neutral-950" />
+              <span className="h-2.5 w-[2.5px] rounded-full bg-[#08182E]" />
+              <span className="h-4 w-[2.5px] rounded-full bg-[#08182E]" />
+              <span className="h-3 w-[2.5px] rounded-full bg-[#08182E]" />
+              <span className="h-2 w-[2.5px] rounded-full bg-[#08182E]" />
             </span>
           </button>
           {expanded && (
             <div className="min-w-0 animate-wavely-in">
               <div className="truncate text-[16px] font-bold leading-tight tracking-tight text-white">
-                C2C Flow
+                Supalai C2C
               </div>
-              <div className="truncate text-[11px] text-white/60">
-                Onboarding, effortlessly
+              <div className="truncate text-[11px] text-[#E6C567]/85">
+                Prestige Onboarding
               </div>
             </div>
           )}
@@ -293,9 +310,9 @@ export function GlassSidebar({
             </div>
           </div>
 
-          {/* Gradient Hero Banner (EXACT Wavely "Discover Weekly" card!) */}
-          <div className="relative overflow-hidden rounded-[20px] border border-white/15 bg-gradient-to-br from-[#34D399]/75 via-[#10B981]/50 to-[#1E3A8A]/75 p-4 shadow-lg">
-            <div className="text-[9.5px] font-bold tracking-[0.14em] text-white/80 uppercase">
+          {/* Supalai Prestige Navy-to-Gold Hero Banner */}
+          <div className="relative overflow-hidden rounded-[20px] border border-[#F0D588]/25 bg-gradient-to-br from-[#1C457D] via-[#0F2749] to-[#8C6921]/85 p-4 shadow-lg">
+            <div className="text-[9.5px] font-bold tracking-[0.14em] text-[#F0D588] uppercase">
               ONBOARDING BATCH
             </div>
             <div className="mt-1 text-[20px] font-extrabold leading-tight text-white">
@@ -312,7 +329,7 @@ export function GlassSidebar({
                 setDrilldownOpen(false);
                 onSelectTab("new-hires");
               }}
-              className="absolute bottom-3.5 right-3.5 flex h-10 w-10 items-center justify-center rounded-full bg-[#1DB954] text-neutral-950 shadow-lg transition hover:scale-105"
+              className="absolute bottom-3.5 right-3.5 flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-[#F0D588] to-[#C89B3C] text-[#08182E] shadow-lg transition hover:scale-105"
             >
               <Play className="h-4 w-4 fill-current ml-0.5" />
             </button>
@@ -350,7 +367,7 @@ export function GlassSidebar({
                       {h.name.slice(0, 2)}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-[12.5px] font-semibold text-white group-hover:text-emerald-300">
+                      <div className="truncate text-[12.5px] font-semibold text-white group-hover:text-[#F0D588]">
                         {h.name}
                       </div>
                       <div className="truncate text-[10.5px] text-white/55">
@@ -389,7 +406,7 @@ export function GlassSidebar({
                 </>
               )}
               {!expanded && hoveredId === "search" && (
-                <span className="pointer-events-none absolute left-[54px] whitespace-nowrap rounded-xl border border-white/15 bg-neutral-900/92 px-3 py-1.5 text-[12px] font-medium text-white shadow-2xl backdrop-blur-md">
+                <span className="animate-tooltip-in pointer-events-none absolute left-[54px] whitespace-nowrap rounded-xl border border-white/15 bg-neutral-900/92 px-3 py-1.5 text-[12px] font-medium text-white shadow-2xl backdrop-blur-md">
                   Search
                 </span>
               )}
@@ -400,38 +417,60 @@ export function GlassSidebar({
           {!expanded && <div className="relative z-10 my-2.5 h-px w-6 bg-white/15" />}
 
           {/* MENU & PLAYLISTS/ROLES */}
-          <div className="relative z-10 mt-3 flex-1 overflow-y-auto overflow-x-visible">
+          <div
+            className={`relative z-10 mt-3 flex-1 ${
+              expanded ? "overflow-y-auto overflow-x-hidden" : "overflow-visible"
+            }`}
+          >
             {expanded && (
-              <div className="mb-1.5 px-2 text-[10px] font-semibold tracking-[0.14em] text-white/45">
+              <div className="mb-1.5 px-2.5 text-[10px] font-semibold tracking-[0.14em] text-white/45">
                 MENU
               </div>
             )}
 
-            <nav className="flex flex-col gap-0.5">
+            <nav
+              ref={menuContainerRef}
+              className="relative flex flex-col gap-1"
+            >
+              {/* Liquid Vertical Frosted Glass Highlight Pill (Champagne Gold specular sheen!) */}
+              <div
+                ref={menuIndicatorRef}
+                aria-hidden
+                style={{ opacity: 0 }}
+                className={`pointer-events-none absolute top-0 z-0 rounded-xl border border-[#F0D588]/25 bg-gradient-to-r from-[#D4AF37]/24 via-white/12 to-white/5 shadow-lg will-change-transform ${
+                  expanded ? "inset-x-0" : "left-1/2 -ml-5 w-10"
+                }`}
+              />
+              {/* Liquid Vertical Glowing Champagne Gold Droplet Bar (inside bounds so NEVER clipped!) */}
+              <div
+                ref={menuAccentRef}
+                aria-hidden
+                style={{ opacity: 0 }}
+                className={`pointer-events-none absolute top-0 z-20 w-1 rounded-full bg-gradient-to-b from-[#F5DF99] to-[#C89B3C] shadow-[0_0_14px_rgba(212,175,55,0.9),0_0_6px_rgba(240,213,136,0.7)] will-change-transform ${
+                  expanded ? "left-1.5" : "left-0.5"
+                }`}
+              />
               {navItems.map((item) => {
                 const Icon = item.icon;
                 const active = activeTab === item.id;
                 return (
                   <button
                     key={item.id}
+                    ref={setMenuItemRef(item.id)}
                     type="button"
                     onClick={() => onSelectTab(item.id)}
                     onMouseEnter={() => setHoveredId(item.id)}
                     onMouseLeave={() => setHoveredId(null)}
-                    className={`group relative flex items-center rounded-xl transition-all duration-200 ${
+                    className={`group relative z-10 flex items-center rounded-xl focus:outline-none transition-colors duration-200 active:scale-[0.98] ${
                       expanded
-                        ? "h-9.5 w-full gap-3 px-2.5 text-[13.5px]"
-                        : "mx-auto h-9.5 w-10 justify-center"
+                        ? "h-10 w-full gap-3 pl-5 pr-3 text-[13.5px]"
+                        : "mx-auto h-10 w-10 justify-center"
                     } ${
                       active
-                        ? "bg-white/[0.12] text-white"
-                        : "text-white/75 hover:bg-white/[0.08] hover:text-white"
+                        ? "text-white"
+                        : "text-white/75 hover:bg-white/[0.06] hover:text-white"
                     }`}
                   >
-                    {/* Glowing emerald vertical left bar (Wavely exact!) */}
-                    {active && (
-                      <span className="absolute -left-2 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-[#1DB954] shadow-[0_0_12px_#1DB954]" />
-                    )}
                     <Icon
                       className={`h-[17px] w-[17px] shrink-0 transition-transform duration-200 group-hover:scale-105 ${
                         active ? "text-white" : "text-white/75"
@@ -447,7 +486,7 @@ export function GlassSidebar({
                           {item.label}
                         </span>
                         {item.badgeTone === "live" && (
-                          <span className="rounded-md bg-[#1DB954] px-1.5 py-0.5 text-[9.5px] font-extrabold tracking-wide text-neutral-950">
+                          <span className="rounded-md bg-gradient-to-r from-[#E6C567] to-[#C89B3C] px-1.5 py-0.5 text-[9.5px] font-extrabold tracking-wide text-[#08182E]">
                             LIVE
                           </span>
                         )}
@@ -462,20 +501,20 @@ export function GlassSidebar({
                           </span>
                         )}
                         {item.badgeTone === "dot" && (
-                          <span className="h-2 w-2 rounded-full bg-[#1DB954] shadow-[0_0_8px_#1DB954]" />
+                          <span className="h-2 w-2 rounded-full bg-[#E6C567] shadow-[0_0_8px_rgba(212,175,55,0.85)]" />
                         )}
                       </>
                     )}
 
                     {/* Collapsed Frosted Tooltip Pill (Video 2 00:08!) */}
                     {!expanded && hoveredId === item.id && (
-                      <span className="pointer-events-none absolute left-[54px] z-50 flex items-center gap-2 whitespace-nowrap rounded-xl border border-white/15 bg-neutral-900/92 px-3 py-1.5 text-[12px] font-medium text-white shadow-2xl backdrop-blur-md">
+                      <span className="animate-tooltip-in pointer-events-none absolute left-[54px] z-50 flex items-center gap-2 whitespace-nowrap rounded-xl border border-white/15 bg-neutral-900/92 px-3 py-1.5 text-[12px] font-medium text-white shadow-2xl backdrop-blur-md">
                         {item.label}
                         {item.badge && (
                           <span
                             className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${
                               item.badgeTone === "live"
-                                ? "bg-[#1DB954] text-neutral-950"
+                                ? "bg-[#D4AF37] text-[#08182E]"
                                 : "bg-white/15 text-white"
                             }`}
                           >
@@ -582,7 +621,7 @@ export function GlassSidebar({
                           <div
                             className={`truncate text-[10.5px] ${
                               isSelected || item.isSpotlight
-                                ? "text-[#4ADE80]"
+                                ? "text-[#F0D588]"
                                 : "text-white/55"
                             }`}
                           >
@@ -590,13 +629,13 @@ export function GlassSidebar({
                           </div>
                         </div>
                         {item.pinned && (
-                          <Pin className="h-3 w-3 shrink-0 rotate-45 text-white/40" />
+                          <Pin className="h-3 w-3 shrink-0 rotate-45 text-[#F0D588]/65" />
                         )}
                         {item.isSpotlight && (
                           <span className="flex h-3.5 items-end gap-[2px] pr-0.5">
-                            <span className="eq-bar-1 h-full w-[2px] origin-bottom rounded-full bg-[#1DB954]" />
-                            <span className="eq-bar-2 h-full w-[2px] origin-bottom rounded-full bg-[#1DB954]" />
-                            <span className="eq-bar-3 h-full w-[2px] origin-bottom rounded-full bg-[#1DB954]" />
+                            <span className="eq-bar-1 h-full w-[2px] origin-bottom rounded-full bg-[#E6C567]" />
+                            <span className="eq-bar-2 h-full w-[2px] origin-bottom rounded-full bg-[#E6C567]" />
+                            <span className="eq-bar-3 h-full w-[2px] origin-bottom rounded-full bg-[#E6C567]" />
                           </span>
                         )}
                       </>
@@ -604,10 +643,10 @@ export function GlassSidebar({
 
                     {/* Collapsed Tooltip with PLAYING/ACTIVE emerald badge (Video 2 00:09!) */}
                     {!expanded && hoveredId === item.id && (
-                      <span className="pointer-events-none absolute left-[54px] z-50 flex items-center gap-2 whitespace-nowrap rounded-xl border border-white/15 bg-neutral-900/94 px-3 py-1.5 text-[12px] font-medium text-white shadow-2xl backdrop-blur-md">
+                      <span className="animate-tooltip-in pointer-events-none absolute left-[54px] z-50 flex items-center gap-2 whitespace-nowrap rounded-xl border border-white/15 bg-neutral-900/94 px-3 py-1.5 text-[12px] font-medium text-white shadow-2xl backdrop-blur-md">
                         {item.title}
                         {(isSelected || item.isSpotlight) && (
-                          <span className="rounded bg-[#1DB954] px-1.5 py-0.5 text-[9px] font-extrabold text-neutral-950">
+                          <span className="rounded bg-[#D4AF37] px-1.5 py-0.5 text-[9px] font-extrabold text-[#08182E]">
                             {item.isSpotlight ? "LIVE" : "ACTIVE"}
                           </span>
                         )}
@@ -648,7 +687,9 @@ export function GlassSidebar({
           {expanded && (
             <span
               className={`relative inline-flex h-[22px] w-[42px] items-center rounded-full transition-colors duration-300 ${
-                darkMode ? "bg-[#1DB954]" : "bg-white/25"
+                darkMode
+                  ? "bg-gradient-to-r from-[#C89B3C] to-[#E6C567]"
+                  : "bg-white/25"
               }`}
             >
               <span
@@ -659,7 +700,7 @@ export function GlassSidebar({
             </span>
           )}
           {!expanded && hoveredId === "night-mode" && (
-            <span className="pointer-events-none absolute left-[54px] whitespace-nowrap rounded-xl border border-white/15 bg-neutral-900/92 px-3 py-1.5 text-[12px] font-medium text-white shadow-2xl">
+            <span className="animate-tooltip-in pointer-events-none absolute left-[54px] whitespace-nowrap rounded-xl border border-white/15 bg-neutral-900/92 px-3 py-1.5 text-[12px] font-medium text-white shadow-2xl">
               Night mode
             </span>
           )}
@@ -709,21 +750,21 @@ export function GlassSidebar({
             )}
           </div>
 
-          {/* Wavely Emerald Progress Bar Strip (Video 2 bottom exact!) */}
+          {/* Supalai Gold Progress Bar Strip */}
           {expanded ? (
             <div className="flex items-center gap-2 px-0.5">
-              <Volume2 className="h-3.5 w-3.5 shrink-0 text-white/55" />
+              <Volume2 className="h-3.5 w-3.5 shrink-0 text-[#F0D588]/70" />
               <div className="relative h-1.5 flex-1 rounded-full bg-white/20">
                 <div
                   style={{ width: `${Math.max(12, avgReadiness)}%` }}
-                  className="h-full rounded-full bg-gradient-to-r from-[#1DB954] to-[#4ADE80] transition-all duration-500"
+                  className="h-full rounded-full bg-gradient-to-r from-[#B8892B] via-[#D4AF37] to-[#F5DF99] transition-all duration-500"
                 />
                 <span
                   style={{ left: `${Math.max(12, avgReadiness)}%` }}
-                  className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow transition-all duration-500"
+                  className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow ring-1 ring-[#D4AF37]/40 transition-all duration-500"
                 />
               </div>
-              <ListMusic className="h-3.5 w-3.5 shrink-0 text-white/55" />
+              <ListMusic className="h-3.5 w-3.5 shrink-0 text-[#F0D588]/70" />
             </div>
           ) : (
             <button

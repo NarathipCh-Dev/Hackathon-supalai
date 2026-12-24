@@ -33,7 +33,7 @@ export default function RootLayout({
       className={`${jakarta.variable} ${ibmThai.variable}`}
       suppressHydrationWarning
     >
-      <body className="antialiased selection:bg-emerald-500/20 selection:text-emerald-700 dark:selection:text-emerald-300">
+      <body className="antialiased selection:bg-[#D4AF37]/25 selection:text-[#0D2545] dark:selection:text-[#F0D588]">
         {children}
       </body>
     </html>

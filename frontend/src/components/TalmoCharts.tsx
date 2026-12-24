@@ -116,13 +116,75 @@ export function MonochromeAreaChart({
   const plotW = width - padL - padR;
   const plotH = height - padT - padB;
 
+  // Target normalized ratios [0..1] for smooth liquid RAF SVG path morphing!
+  const targetValues = safePoints.map((p) => Math.min(p.value, maxVal) / maxVal);
+  const targetBaselines = safePoints.map((p) =>
+    p.baseline !== undefined ? Math.min(p.baseline, maxVal) / maxVal : null
+  );
+  const targetKey = `${targetValues.map((v) => v.toFixed(3)).join(",")}|${targetBaselines
+    .map((v) => (v === null ? "x" : v.toFixed(3)))
+    .join(",")}`;
+
+  const [animValues, setAnimValues] = useState<number[]>(targetValues);
+  const [animBaselines, setAnimBaselines] = useState<Array<number | null>>(
+    targetBaselines
+  );
+  const prevValsRef = useRef<number[]>(targetValues);
+  const prevBasesRef = useRef<Array<number | null>>(targetBaselines);
+
+  useEffect(() => {
+    const resample = (arr: number[], len: number): number[] => {
+      if (arr.length === len) return arr;
+      if (arr.length === 0) return Array(len).fill(0);
+      return Array.from({ length: len }, (_, i) => {
+        const pos = (i / Math.max(len - 1, 1)) * (arr.length - 1);
+        const lo = Math.floor(pos);
+        const hi = Math.min(arr.length - 1, Math.ceil(pos));
+        const frac = pos - lo;
+        return arr[lo] + (arr[hi] - arr[lo]) * frac;
+      });
+    };
+
+    const startV = resample(prevValsRef.current, targetValues.length);
+    const hasBase = targetBaselines.some((b) => b !== null);
+    const prevBaseNums = prevBasesRef.current.map((b, i) =>
+      b !== null ? b : prevValsRef.current[i] ?? 0
+    );
+    const startB = hasBase ? resample(prevBaseNums, targetBaselines.length) : [];
+
+    const duration = 440;
+    const t0 = performance.now();
+    let rafId = 0;
+
+    function step(now: number) {
+      const p = Math.min(1, (now - t0) / duration);
+      // easeOutQuart for velvety liquid glide
+      const e = 1 - Math.pow(1 - p, 4);
+      const nextV = targetValues.map((tv, i) => startV[i] + (tv - startV[i]) * e);
+      const nextB = targetBaselines.map((tb, i) =>
+        tb === null ? null : startB[i] + (tb - startB[i]) * e
+      );
+      setAnimValues(nextV);
+      setAnimBaselines(nextB);
+      if (p < 1) {
+        rafId = requestAnimationFrame(step);
+      } else {
+        prevValsRef.current = targetValues;
+        prevBasesRef.current = targetBaselines;
+      }
+    }
+
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [targetKey]);
+
   const coords = safePoints.map((p, i) => {
     const x = padL + (i / (safePoints.length - 1)) * plotW;
-    const y = padT + plotH - (Math.min(p.value, maxVal) / maxVal) * plotH;
-    const by =
-      p.baseline !== undefined
-        ? padT + plotH - (Math.min(p.baseline, maxVal) / maxVal) * plotH
-        : null;
+    const vRatio = animValues[i] ?? targetValues[i] ?? 0;
+    const bRatio = animBaselines[i] ?? targetBaselines[i];
+    const y = padT + plotH - vRatio * plotH;
+    const by = bRatio !== null && bRatio !== undefined ? padT + plotH - bRatio * plotH : null;
     return { x, y, by, ...p };
   });
 
@@ -166,15 +228,15 @@ export function MonochromeAreaChart({
     <div className="talmo-card p-6">
       <div className="mb-3 flex items-start justify-between gap-4">
         <div>
-          <h3 className="text-[15px] font-semibold tracking-[-0.015em] text-[#121212] dark:text-white">
+          <h3 className="text-[15px] font-semibold tracking-[-0.015em] text-[#0D2545] dark:text-white">
             {title}
           </h3>
-          <p className="mt-0.5 text-[12px] text-[#7A7A74] dark:text-neutral-400">
+          <p className="mt-0.5 text-[12px] text-[#667080] dark:text-slate-400">
             {subtitle}
           </p>
         </div>
         {activePoint && (
-          <div className="rounded-full bg-[#111111] px-3 py-1 text-[11.5px] font-semibold text-white tabular-nums shadow-xs dark:bg-white dark:text-[#111111]">
+          <div className="rounded-full bg-[#0D2545] px-3 py-1 text-[11.5px] font-semibold text-[#F0D588] tabular-nums shadow-xs dark:bg-[#D4AF37] dark:text-[#08182E]">
             {activePoint.label} · {activePoint.value}
             {unit}
             {activePoint.baseline !== undefined &&
@@ -222,34 +284,34 @@ export function MonochromeAreaChart({
             );
           })}
 
-          {/* Soft Editorial Gray Fill */}
+          {/* Soft Supalai Navy / Gold Area Fill */}
           <path
             d={areaPath}
-            className="text-[#121212] transition-all duration-500 dark:text-emerald-400"
+            className="text-[#0D2545] dark:text-[#D4AF37]"
             fill="url(#talmoEditorialFill)"
           />
 
-          {/* Dashed Comparison Curve (Talmo 00:01 signature!) */}
+          {/* Dashed Champagne Gold Comparison Curve */}
           {baselinePath && (
             <path
               d={baselinePath}
               fill="none"
-              className="stroke-[#686862] transition-all duration-500 dark:stroke-neutral-500"
-              strokeWidth="1.25"
+              className="stroke-[#B88D31]/80 dark:stroke-[#8B9BB4]/70"
+              strokeWidth="1.3"
               strokeDasharray="3.5 3.5"
             />
           )}
 
-          {/* Crisp Solid Charcoal Spline */}
+          {/* Crisp Royal Navy (Light) / Champagne Gold (Dark) Spline */}
           <path
             d={linePath}
             fill="none"
-            className="stroke-[#141414] transition-all duration-500 dark:stroke-white"
-            strokeWidth="1.75"
+            className="stroke-[#0D2545] dark:stroke-[#E6C567]"
+            strokeWidth="1.9"
             strokeLinecap="round"
           />
 
-          {/* Interactive Hover Vertical Crosshair + Dot */}
+          {/* Interactive Hover Vertical Crosshair + Gold-Ringed Dot */}
           {activePoint && (
             <g>
               <line
@@ -257,15 +319,15 @@ export function MonochromeAreaChart({
                 x2={activePoint.x}
                 y1={padT}
                 y2={padT + plotH}
-                className="stroke-black/20 dark:stroke-white/25"
+                className="stroke-[#D4AF37]/45"
                 strokeWidth="1"
                 strokeDasharray="3 3"
               />
               <circle
                 cx={activePoint.x}
                 cy={activePoint.y}
-                r="4.5"
-                className="fill-[#111111] stroke-white dark:fill-[#1DB954] dark:stroke-[#14161A]"
+                r="5"
+                className="fill-[#D4AF37] stroke-[#0D2545] dark:fill-[#F0D588] dark:stroke-[#0D1726]"
                 strokeWidth="2.2"
               />
             </g>
@@ -347,17 +409,17 @@ export function MonochromeBarChart({
     <div className="talmo-card flex flex-col justify-between p-6">
       <div className="mb-3 flex items-start justify-between gap-2">
         <div>
-          <h3 className="text-[15px] font-semibold tracking-[-0.015em] text-[#121212] dark:text-white">
+          <h3 className="text-[15px] font-semibold tracking-[-0.015em] text-[#0D2545] dark:text-white">
             {title}
           </h3>
-          <p className="mt-0.5 text-[12px] text-[#7A7A74] dark:text-neutral-400">
+          <p className="mt-0.5 text-[12px] text-[#667080] dark:text-slate-400">
             {activeItem
               ? `${activeItem.sublabel || activeItem.label}: ${activeItem.value}${unit}`
               : subtitle}
           </p>
         </div>
         {activeItem && (
-          <span className="rounded-full bg-[#111111] px-2.5 py-0.5 text-[11.5px] font-semibold text-white tabular-nums dark:bg-[#1DB954] dark:text-neutral-950">
+          <span className="rounded-full bg-[#0D2545] px-2.5 py-0.5 text-[11.5px] font-semibold text-[#F0D588] tabular-nums dark:bg-[#D4AF37] dark:text-[#08182E]">
             {activeItem.value}
             {unit}
           </span>
@@ -404,17 +466,17 @@ export function MonochromeBarChart({
               >
                 <div
                   style={{ height: `${pct}%` }}
-                  className={`w-full rounded-t-[6px] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  className={`w-full rounded-t-[6px] transition-all duration-400 ease-[cubic-bezier(0.16,1.15,0.3,1)] ${
                     isBlack
-                      ? "bg-[#111111] dark:bg-white"
-                      : "bg-[#767672] group-hover:bg-[#111111] dark:bg-white/28 dark:group-hover:bg-white"
+                      ? "bg-gradient-to-t from-[#0D2545] via-[#153A6B] to-[#C89B3C] dark:from-[#B8892B] dark:to-[#F0D588] scale-y-[1.01] origin-bottom shadow-sm"
+                      : "bg-[#8D99AB]/80 group-hover:bg-[#0D2545] dark:bg-[#23395B] dark:group-hover:bg-[#E6C567]"
                   }`}
                 />
                 <span
                   className={`absolute -bottom-6 text-[10px] tabular-nums transition-colors ${
                     isBlack
-                      ? "font-semibold text-[#111111] dark:text-white"
-                      : "text-[#8E8E88] dark:text-neutral-500"
+                      ? "font-semibold text-[#0D2545] dark:text-[#F0D588]"
+                      : "text-[#7B8696] dark:text-slate-500"
                   }`}
                 >
                   {item.label}

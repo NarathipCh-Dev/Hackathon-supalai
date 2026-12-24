@@ -2,9 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
-  devIndicators: {
-    position: "bottom-right",
-  },
+  devIndicators: false,
 };
 
 export default nextConfig;
