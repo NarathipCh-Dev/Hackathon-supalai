@@ -1,0 +1,248 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  /* Talmo exact warm neutral stone canvas */
+  --canvas: #efefec;
+  --surface: #ffffff;
+  --surface-muted: #e8e8e4;
+  --ink: #121212;
+  --ink-muted: #72726c;
+  --hairline: rgba(18, 18, 18, 0.06);
+  --card-shadow: 0 1px 2px rgba(18, 18, 18, 0.03),
+    0 6px 20px -12px rgba(18, 18, 18, 0.06);
+}
+
+.dark {
+  /* Deep obsidian dark canvas (Talmo 00:04 + Wavely 00:07) */
+  --canvas: #090a0c;
+  --surface: #14161a;
+  --surface-muted: #1c1f25;
+  --ink: #f4f4f1;
+  --ink-muted: #8b909a;
+  --hairline: rgba(255, 255, 255, 0.08);
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.4),
+    0 12px 32px -12px rgba(0, 0, 0, 0.6);
+}
+
+html,
+body {
+  font-family: var(--font-jakarta), var(--font-thai), -apple-system,
+    BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background-color: var(--canvas);
+  color: var(--ink);
+  overflow-x: hidden;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* =====================================================================
+   Talmo 00:04 Circular Radial Reveal View Transition (Dark/Light Wipe!)
+   ===================================================================== */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+/* =====================================================================
+   Workspace Layout Shell (Zero overlap in collapsed & expanded sidebar)
+   ===================================================================== */
+.workspace-shell {
+  padding-left: 0;
+  transition: padding-left 450ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (min-width: 1024px) {
+  .workspace-shell.is-collapsed {
+    padding-left: 92px;
+  }
+  .workspace-shell.is-expanded {
+    padding-left: 308px;
+  }
+}
+
+/* =====================================================================
+   Talmo Hero Pitch-Black KPI Card (Rock-solid contrast in Light & Dark)
+   ===================================================================== */
+.talmo-hero-card {
+  background-color: #0e0e0e;
+  color: #ffffff;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow: 0 14px 34px -14px rgba(0, 0, 0, 0.42);
+}
+
+.dark .talmo-hero-card {
+  background-color: #181b21;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: 0 18px 40px -14px rgba(0, 0, 0, 0.72);
+}
+
+/* =====================================================================
+   Wavely Exact Frosted Glass Sidebar (Video 2 00:01–00:09)
+   - Light mode: Smoked Platinum Frosted Glass (00:02)
+   - Night mode: Deep Pitch Obsidian Frosted Glass (00:07)
+   ===================================================================== */
+.wavely-glass {
+  background: linear-gradient(
+    165deg,
+    rgba(50, 54, 60, 0.82) 0%,
+    rgba(36, 40, 46, 0.86) 52%,
+    rgba(28, 31, 37, 0.9) 100%
+  );
+  backdrop-filter: blur(34px) saturate(185%);
+  -webkit-backdrop-filter: blur(34px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 30px 70px -14px rgba(0, 0, 0, 0.34),
+    0 6px 20px -6px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.dark .wavely-glass {
+  background: linear-gradient(
+    165deg,
+    rgba(22, 24, 28, 0.82) 0%,
+    rgba(13, 15, 18, 0.88) 54%,
+    rgba(10, 12, 15, 0.92) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow: 0 34px 80px -12px rgba(0, 0, 0, 0.82),
+    0 0 0 1px rgba(255, 255, 255, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+}
+
+/* Wavely Popover (for Role Switcher) */
+.glass-popover {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  border: 1px solid rgba(18, 18, 18, 0.08);
+  box-shadow: 0 22px 54px -14px rgba(0, 0, 0, 0.18);
+}
+
+.dark .glass-popover {
+  background: rgba(20, 22, 27, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 26px 64px -12px rgba(0, 0, 0, 0.78);
+}
+
+/* =====================================================================
+   Talmo Exact Editorial Card (Video 1 00:01–00:03)
+   ===================================================================== */
+.talmo-card {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: 20px;
+  box-shadow: var(--card-shadow);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease, box-shadow 220ms ease, background-color 260ms ease;
+}
+
+.talmo-card:hover {
+  border-color: rgba(18, 18, 18, 0.11);
+}
+
+.dark .talmo-card:hover {
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+/* Subtle organic ambient emerald haze in dark mode */
+.ambient-aura {
+  background: radial-gradient(
+    ellipse 42% 38% at 6% 48%,
+    rgba(29, 185, 84, 0.07),
+    transparent 68%
+  );
+}
+
+.dark .ambient-aura {
+  background: radial-gradient(
+    ellipse 48% 44% at 10% 48%,
+    rgba(29, 185, 84, 0.22),
+    rgba(16, 185, 129, 0.07) 44%,
+    transparent 70%
+  );
+}
+
+/* Custom slim scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(128, 128, 128, 0.25);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(128, 128, 128, 0.45);
+}
+
+@keyframes floatToastIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 16px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+.animate-toast-in {
+  animation: floatToastIn 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes wavelyBlurIn {
+  from {
+    opacity: 0;
+    filter: blur(8px);
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0);
+  }
+}
+
+.animate-wavely-in {
+  animation: wavelyBlurIn 320ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes barEqualizer {
+  0%,
+  100% {
+    transform: scaleY(0.4);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.eq-bar-1 {
+  animation: barEqualizer 0.9s ease-in-out infinite;
+}
+.eq-bar-2 {
+  animation: barEqualizer 0.65s ease-in-out 0.15s infinite;
+}
+.eq-bar-3 {
+  animation: barEqualizer 0.8s ease-in-out 0.3s infinite;
+}

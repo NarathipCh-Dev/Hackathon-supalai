@@ -1,0 +1,302 @@
+export interface StaffProfile {
+  id: string;
+  email: string;
+  name: string;
+  roles: string[];
+  teams: string[];
+}
+
+export interface DashboardData {
+  byStatus: Record<string, number> | null;
+  startingIn14Days: Array<{
+    id: string;
+    name: string;
+    startDate: string;
+    readinessPct: number;
+  }>;
+  notReadyForDay1: number;
+  overdueByTeam: Record<string, number>;
+  moodAlerts: number;
+  probationDueIn14Days: number;
+  integrationFailures: number;
+}
+
+export interface NewHireSummary {
+  id: string;
+  name: string;
+  employmentType: "permanent" | "contract" | "daily" | "intern" | string;
+  workMode: "office" | "site" | "hybrid" | string;
+  status: string;
+  startDate: string;
+  dayNo: number | null;
+  position: string | null;
+  orgUnit: string | null;
+  manager: string | null;
+  readinessPct: number | null;
+  docsOk: number;
+  docsTotal: number;
+  overdueTasks: number;
+  lastMood: number | null;
+  moodDropFlag: boolean;
+  isUrgent: boolean;
+}
+
+export interface OnboardingTask {
+  id: string;
+  code: string;
+  title: string;
+  status: "pending" | "in_progress" | "blocked" | "done" | "skipped" | string;
+  ownerType: string;
+  team: string | null;
+  assignee: string | null;
+  dueDate: string;
+  daysOverdue: number;
+  blocksDay1: boolean;
+  evidenceType: string;
+  evidence: Record<string, unknown> | null;
+  escalationLevel: number;
+  completedAt: string | null;
+  waitingFor: string[] | null;
+  openIssue: string | null;
+  newHireId?: string;
+  newHire?: string;
+  startDate?: string;
+}
+
+export interface NewHireDetail {
+  id: string;
+  employeeId: string;
+  manpowerRequestNo: string | null;
+  name: string;
+  firstNameTh: string;
+  lastNameTh: string;
+  nickname: string | null;
+  nationalIdMasked: string | null;
+  personalEmail: string | null;
+  companyEmail: string | null;
+  phone: string | null;
+  employmentType: string;
+  workMode: string;
+  status: string;
+  position: string | null;
+  orgUnit: string | null;
+  location: string | null;
+  manager: string | null;
+  buddy: string | null;
+  startDate: string;
+  probationEndDate: string | null;
+  isUrgent: boolean;
+  readiness: {
+    pct: number;
+    done: number;
+    total: number;
+  } | null;
+  milestones: Array<{
+    code: string;
+    name: string;
+    dueDate: string;
+    reachedAt: string | null;
+  }> | null;
+  tasks: OnboardingTask[] | null;
+  documents: Array<{
+    code: string;
+    name: string;
+    status: string;
+    dueDate: string | null;
+    rejectReason: string | null;
+  }> | null;
+  benefits: Array<{
+    code: string;
+    name: string;
+    status: string;
+    eligibleDate: string | null;
+  }> | null;
+  statusHistory: Array<{
+    from: string | null;
+    to: string;
+    reason: string | null;
+    source: string;
+    at: string;
+  }> | null;
+}
+
+export interface PortalHomeData {
+  name: string;
+  startDate: string;
+  daysToStart: number;
+  status: string;
+  manager: string | null;
+  buddy: string | null;
+  day1: {
+    arrivalTime: string | null;
+    meetingPoint: string | null;
+    dressCode: string | null;
+    parking: string | null;
+    bring: string[] | string | null;
+  } | null;
+  myTasks: Array<{
+    id: string;
+    title: string;
+    status: string;
+    dueDate: string;
+  }> | null;
+  timeline: Array<{
+    code: string;
+    name: string;
+    dueDate: string;
+    done: boolean;
+  }> | null;
+  preparedForYou: Array<{
+    title: string;
+    done: boolean;
+  }> | null;
+  documents: Array<{
+    name: string;
+    status: string;
+    dueDate: string | null;
+    rejectReason: string | null;
+  }> | null;
+  benefits: Array<{
+    name: string;
+    status: string;
+    eligibleDate: string | null;
+    note: string | null;
+  }> | null;
+}
+
+export interface NotificationItem {
+  id: string;
+  template: string;
+  channel: string;
+  status: string;
+  to: string | null;
+  payload: Record<string, unknown> | null;
+  createdAt: string;
+  sentAt: string | null;
+}
+
+export interface DemoPersona {
+  email: string;
+  label: string;
+  roleLabel: string;
+  shortCode: string;
+  accent: string;
+  defaultTeam?: string;
+  isHr?: boolean;
+}
+
+export const DEMO_PERSONAS: DemoPersona[] = [
+  {
+    email: "hr@demo.local",
+    label: "พี่นภา",
+    roleLabel: "HR Admin",
+    shortCode: "HR",
+    accent: "from-emerald-400 to-teal-500",
+    defaultTeam: "HR",
+    isHr: true,
+  },
+  {
+    email: "it@demo.local",
+    label: "พี่เอ็ม",
+    roleLabel: "ทีม IT",
+    shortCode: "IT",
+    accent: "from-sky-400 to-indigo-500",
+    defaultTeam: "IT",
+  },
+  {
+    email: "it.lead@demo.local",
+    label: "พี่ก้อง",
+    roleLabel: "หัวหน้า IT",
+    shortCode: "IL",
+    accent: "from-cyan-400 to-blue-600",
+    defaultTeam: "IT",
+  },
+  {
+    email: "ga@demo.local",
+    label: "พี่จอย",
+    roleLabel: "ธุรการ (GA)",
+    shortCode: "GA",
+    accent: "from-orange-400 to-rose-500",
+    defaultTeam: "GA",
+  },
+  {
+    email: "manager.it@demo.local",
+    label: "พี่ธนา",
+    roleLabel: "หัวหน้าพัฒนาระบบ",
+    shortCode: "MG",
+    accent: "from-violet-400 to-purple-600",
+  },
+  {
+    email: "buddy@demo.local",
+    label: "พี่ต้น",
+    roleLabel: "Buddy",
+    shortCode: "BD",
+    accent: "from-amber-400 to-orange-500",
+  },
+  {
+    email: "payroll@demo.local",
+    label: "พี่แพร",
+    roleLabel: "Payroll",
+    shortCode: "PR",
+    accent: "from-pink-400 to-fuchsia-600",
+    defaultTeam: "PAYROLL",
+  },
+  {
+    email: "safety@demo.local",
+    label: "พี่บอย",
+    roleLabel: "จป. (Safety)",
+    shortCode: "SF",
+    accent: "from-lime-400 to-emerald-600",
+    defaultTeam: "SAFETY",
+  },
+];
+
+export const TEAM_CODES = [
+  { code: "IT", label: "IT", desc: "บัญชี · อุปกรณ์" },
+  { code: "GA", label: "ธุรการ", desc: "บัตร · ที่นั่ง · PPE" },
+  { code: "HR", label: "HR", desc: "สัญญา · ปฐมนิเทศ" },
+  { code: "PAYROLL", label: "Payroll", desc: "เงินเดือน · ประกันสังคม" },
+  { code: "TRAINING", label: "ฝึกอบรม", desc: "คอร์สบังคับ" },
+  { code: "SAFETY", label: "จป.", desc: "ความปลอดภัยหน้างาน" },
+] as const;
+
+export const STATUS_LABELS: Record<string, string> = {
+  pending_confirmation: "รอยืนยัน",
+  preboarding: "เตรียมเริ่มงาน",
+  onboarding: "กำลังทดลองงาน",
+  probation_extended: "ขยายเวลาโปร",
+  passed: "ผ่านทดลองงาน",
+  not_passed: "ไม่ผ่านโปร",
+  withdrawn: "ถอนตัว",
+  rejected: "ปฏิเสธ",
+  cancelled: "ยกเลิก",
+};
+
+export const EMPLOYMENT_LABELS: Record<string, string> = {
+  permanent: "ประจำ",
+  contract: "สัญญาจ้าง",
+  daily: "รายวัน",
+  intern: "ฝึกงาน",
+};
+
+export const WORKMODE_LABELS: Record<string, string> = {
+  office: "ออฟฟิศ",
+  site: "ไซต์งาน",
+  hybrid: "ไฮบริด",
+};
+
+export const DOC_STATUS_LABELS: Record<string, string> = {
+  not_submitted: "ยังไม่ส่ง",
+  submitted: "รอตรวจสอบ",
+  verified: "ตรวจผ่านแล้ว",
+  approved: "ตรวจผ่านแล้ว",
+  rejected: "ต้องส่งใหม่",
+  waived: "ยกเว้น",
+};
+
+export const BENEFIT_STATUS_LABELS: Record<string, string> = {
+  pending: "รอถึงกำหนด",
+  eligible: "ใช้สิทธิ์ได้แล้ว",
+  enrolled: "ลงทะเบียนแล้ว",
+  not_eligible: "ไม่เข้าเงื่อนไข",
+};
