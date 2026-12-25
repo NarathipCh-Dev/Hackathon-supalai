@@ -21,19 +21,22 @@ import { X, Sparkles, UserPlus, CheckCircle2 } from "lucide-react";
 import { addDaysIso } from "@/lib/api";
 import { LiquidSegmentedControl } from "@/components/LiquidSegmentedControl";
 
+const newEmployeeId = () => `EMP-2026-${Math.floor(1000 + Math.random() * 9000)}`;
+
 interface Props {
   open: boolean;
+  demoUser: string;
   onClose: () => void;
   onImported: (message: string) => void;
 }
 
-export function ImportHireModal({ open, onClose, onImported }: Props) {
+export function ImportHireModal({ open, demoUser, onClose, onImported }: Props) {
   const [mode, setMode] = useState<"samples" | "custom">("samples");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [form, setForm] = useState({
-    employeeId: `EMP-2026-${Math.floor(1000 + Math.random() * 9000)}`,
+    employeeId: newEmployeeId(),
     firstNameTh: "ณัฐพล",
     lastNameTh: "ใจดี",
     nickname: "นัท",
@@ -53,7 +56,7 @@ export function ImportHireModal({ open, onClose, onImported }: Props) {
     try {
       const res = await fetch("/api/manpower", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Demo-User": demoUser },
         body: JSON.stringify({ mode: "samples" }),
       });
       const data = await res.json();
@@ -83,12 +86,14 @@ export function ImportHireModal({ open, onClose, onImported }: Props) {
       };
       const res = await fetch("/api/manpower", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Demo-User": demoUser },
         body: JSON.stringify({ mode: "custom", payload }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "สร้างพนักงานใหม่ไม่สำเร็จ");
       onImported(`รับพนักงานใหม่ "${form.firstNameTh}" จาก Manpower เรียบร้อย`);
+      // คนถัดไปต้องได้รหัสใหม่ ไม่งั้นจะกลายเป็นแก้ข้อมูลคนเดิม
+      setForm((prev) => ({ ...prev, employeeId: newEmployeeId() }));
       onClose();
     } catch (err) {
       setError((err as Error).message);

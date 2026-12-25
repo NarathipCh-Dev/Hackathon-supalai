@@ -50,6 +50,19 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // รับพนักงานได้เฉพาะ HR (ระบบจริง Manpower ส่งเข้ามาเองด้วย API key)
+  const me = await fetch(`${apiBase}/me`, {
+    headers: { "X-Demo-User": req.headers.get("x-demo-user") ?? "" },
+    cache: "no-store",
+  }).catch(() => null);
+  if (!me) {
+    return NextResponse.json({ error: "เชื่อมต่อ Backend ไม่สำเร็จ" }, { status: 502 });
+  }
+  const profile = me.ok ? await me.json() : null;
+  if (!profile?.roles?.some((r: string) => r === "HR" || r === "HR_ADMIN")) {
+    return NextResponse.json({ error: "รับพนักงานได้เฉพาะ HR" }, { status: 403 });
+  }
+
   const body = await req.json();
 
   if (body?.mode === "samples") {

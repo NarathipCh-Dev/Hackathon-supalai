@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
   Box,
@@ -26,7 +26,6 @@ import {
   CalendarClock,
   CheckCircle2,
   Clock,
-  FileText,
   Gift,
   Sparkles,
   Link2,
@@ -34,21 +33,51 @@ import {
   UserCheck,
 } from "lucide-react";
 import { api, formatThaiDate } from "@/lib/api";
+import { DocumentReviewList } from "@/components/DocumentReviewList";
+import { TaskIssueNote } from "@/components/TaskIssueNote";
 import { LiquidSegmentedControl } from "@/components/LiquidSegmentedControl";
 import {
   BENEFIT_STATUS_LABELS,
-  DOC_STATUS_LABELS,
   EMPLOYMENT_LABELS,
   STATUS_LABELS,
   WORKMODE_LABELS,
+  type DemoPersona,
   type NewHireDetail,
   type OnboardingTask,
 } from "@/lib/types";
+import {
+  canCompleteTask,
+  canCreateLink,
+  countTasks,
+  isOpenTask,
+  isReviewTask,
+  taskOwnerLabel,
+} from "@/lib/taskAccess";
+import { pollWhileVisible } from "@/lib/viewState";
+
+const OUTCOME_LABELS = {
+  pass: "ผ่านทดลองงาน",
+  extend: "ขยายเวลาทดลองงาน",
+  fail: "ไม่ผ่านทดลองงาน",
+} as const;
+
+const SCORE_LABELS = {
+  GOALS: "ผลงานตามเป้า",
+  LEARNING: "เรียนรู้ระบบงาน",
+  TEAMWORK: "ทำงานกับทีม",
+  DISCIPLINE: "วินัย/การมาทำงาน",
+} as const;
 
 interface Props {
   hireId: string | null;
-  demoUser: string;
-  isHr: boolean;
+  persona: DemoPersona;
+  taskPatch: {
+    taskId: string;
+    status: "done" | "blocked";
+    openIssue: string | null;
+  } | null;
+  /** สั่งเปิดแท็บ (เปลี่ยน object ทุกครั้งที่สั่ง) */
+  focusTab: { tab: "tasks" | "documents" } | null;
   onClose: () => void;
   onChanged: (toastMessage: string) => void;
   onOpenTaskComplete: (task: OnboardingTask) => void;
@@ -57,13 +86,16 @@ interface Props {
 
 export function NewHireDetailModal({
   hireId,
-  demoUser,
-  isHr,
+  persona,
+  taskPatch,
+  focusTab,
   onClose,
   onChanged,
   onOpenTaskComplete,
   onGenerateActionLink,
 }: Props) {
+  const demoUser = persona.email;
+  const isHr = Boolean(persona.isHr);
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
 
@@ -92,13 +124,24 @@ export function NewHireDetailModal({
   const [probationComment, setProbationComment] = useState(
     "ปรับตัวได้ดี ทำงานร่วมกับทีมได้ราบรื่น ผ่านเกณฑ์ทดลองงาน"
   );
+  const [extendUntil, setExtendUntil] = useState("");
+  const [extensionGoals, setExtensionGoals] = useState("");
+  const [failReason, setFailReason] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const loadSeq = useRef(0);
+
+  useEffect(() => {
+    if (focusTab) setSubTab(focusTab.tab);
+  }, [focusTab]);
 
   useEffect(() => {
     if (!hireId) return;
     let cancelled = false;
+    const seq = ++loadSeq.current;
     setLoading(true);
     setError(null);
+    setDetail((prev) => (prev?.id === hireId ? prev : null));
     setRevealedId(null);
     setRescheduleOpen(false);
     setProbationOpen(false);
@@ -106,7 +149,7 @@ export function NewHireDetailModal({
       .getNewHireDetail(demoUser, hireId)
       .then((d) => {
         if (!cancelled) {
-          setDetail(d);
+          if (seq === loadSeq.current) setDetail(d);
           setNewStartDate(d.startDate);
         }
       })
@@ -121,12 +164,47 @@ export function NewHireDetailModal({
     };
   }, [hireId, demoUser]);
 
-  async function refresh() {
-    if (!hireId) return;
+  // โหลดใหม่เบื้องหลัง ไม่แตะฟอร์มที่กำลังกรอก และทิ้งผลที่มาช้ากว่ารอบใหม่
+  const refreshDetail = useCallback(async () => {
+    if (!hireId) return null;
+    const seq = ++loadSeq.current;
     const d = await api.getNewHireDetail(demoUser, hireId);
-    setDetail(d);
-    setNewStartDate(d.startDate);
+    if (seq === loadSeq.current) setDetail(d);
+    return d;
+  }, [hireId, demoUser]);
+
+  async function refresh() {
+    const d = await refreshDetail();
+    if (d) setNewStartDate(d.startDate);
   }
+
+  // ฝ่ายอื่นปิดงานจากเครื่องอื่น ก็เห็นโดยไม่ต้องกดรีเฟรช
+  useEffect(() => {
+    if (!hireId) return;
+    return pollWhileVisible(() => {
+      refreshDetail().catch(() => {});
+    });
+  }, [hireId, refreshDetail]);
+
+  // ปิดงานแล้วปุ่มหายทันที จากนั้นค่อยโหลด % ความพร้อมและงานที่ปลดล็อก
+  useEffect(() => {
+    if (!taskPatch) return;
+    setDetail(
+      (prev) =>
+        prev && {
+          ...prev,
+          tasks:
+            prev.tasks?.map((t) =>
+              t.id === taskPatch.taskId
+                ? { ...t, status: taskPatch.status, openIssue: taskPatch.openIssue }
+                : t
+            ) ?? null,
+        }
+    );
+    refreshDetail().catch(() => {});
+    // ทำเฉพาะตอนมีงานเพิ่งปิด
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [taskPatch]);
 
   async function handleConfirm() {
     if (!detail) return;
@@ -197,23 +275,14 @@ export function NewHireDetailModal({
     if (!detail) return;
     setBusy(true);
     try {
-      const res = await api.submitProbationReview(demoUser, detail.id, {
+      await api.submitProbationReview(demoUser, detail.id, {
         outcome,
         scores,
         comment: probationComment,
+        ...(outcome === "extend" ? { extendUntil, extensionGoals } : {}),
+        ...(outcome === "fail" ? { failReason } : {}),
       });
-      if (isHr) {
-        const confirmed = await api.confirmProbationReview(
-          demoUser,
-          res.reviewId,
-          "HR ยืนยันผลและส่งกลับระบบ Manpower"
-        );
-        onChanged(
-          `ยืนยันผลทดลองงาน (${confirmed.outcome}) และส่ง Outbox (${confirmed.outboxEvent}) เรียบร้อย`
-        );
-      } else {
-        onChanged("ส่งผลประเมินทดลองงานให้ HR ยืนยันเรียบร้อย");
-      }
+      onChanged("ส่งผลประเมินให้ HR ยืนยันแล้ว");
       setProbationOpen(false);
       await refresh();
     } catch (err) {
@@ -222,6 +291,41 @@ export function NewHireDetailModal({
       setBusy(false);
     }
   }
+
+  async function handleConfirmReview() {
+    if (!detail?.pendingReview) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.confirmProbationReview(demoUser, detail.pendingReview.id, "HR ยืนยันผล");
+      await refresh();
+      onChanged(
+        `ยืนยันผล "${OUTCOME_LABELS[detail.pendingReview.outcome]}" ของ ${detail.name} แล้ว · เข้าคิวส่งกลับ Manpower`
+      );
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const taskCount = countTasks(detail?.tasks ?? null);
+  const day1Tasks = (detail?.tasks ?? []).filter(
+    (t) => t.blocksDay1 && !["cancelled", "skipped"].includes(t.status)
+  );
+  const waitingDocs = (detail?.documents ?? []).filter((d) =>
+    ["submitted", "under_review"].includes(d.status)
+  ).length;
+  const inProbation =
+    detail !== null && ["onboarding", "probation_extended"].includes(detail.status);
+  const canReview =
+    inProbation &&
+    !detail?.pendingReview &&
+    Boolean(
+      detail?.tasks?.some(
+        (t) => isReviewTask(t) && isOpenTask(t) && canCompleteTask(t, persona)
+      )
+    );
 
   return (
     <Drawer
@@ -331,13 +435,18 @@ export function NewHireDetailModal({
                       className="tabular-nums"
                       sx={{ mt: 0.5, fontSize: 30, fontWeight: 700, lineHeight: 1.1 }}
                     >
-                      {detail.readiness ? `${detail.readiness.pct}%` : "0%"}
+                      {detail.status === "pending_confirmation" ? "—" : `${detail.readiness?.pct ?? 0}%`}
                     </Typography>
                     <Typography sx={{ mt: 0.75, fontSize: 11.5, color: "#F0D588" }}>
-                      {detail.readiness
-                        ? `เสร็จแล้ว ${detail.readiness.done}/${detail.readiness.total} รายการสำคัญ`
+                      {detail.readiness && detail.status !== "pending_confirmation"
+                        ? `เสร็จแล้ว ${detail.readiness.done}/${detail.readiness.total} งานสำคัญวันแรก`
                         : "รอ HR ยืนยันสร้างแผน"}
                     </Typography>
+                    {taskCount.tasksTotal > 0 && (
+                      <Typography sx={{ mt: 0.25, fontSize: 11.5, color: "#B8C7DC" }}>
+                        งานทั้งแผน {taskCount.tasksDone}/{taskCount.tasksTotal}
+                      </Typography>
+                    )}
                   </Box>
                 </Grid>
 
@@ -372,6 +481,42 @@ export function NewHireDetailModal({
                   </Paper>
                 </Grid>
               </Grid>
+
+              {/* งานที่ต้องเสร็จก่อนวันแรก: ที่มาของ % ความพร้อม */}
+              {day1Tasks.length > 0 && (
+                <Paper variant="outlined" sx={{ p: 2, borderRadius: "18px" }}>
+                  <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>
+                    ต้องเสร็จก่อนวันแรก ({day1Tasks.filter((t) => t.status === "done").length}/
+                    {day1Tasks.length})
+                  </Typography>
+                  <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>
+                    หลอดความพร้อมนับเฉพาะงานเหล่านี้ เอกสารของน้องนับอยู่ในงานทั้งแผน
+                  </Typography>
+                  <Stack spacing={0.75} sx={{ mt: 1.25 }}>
+                    {day1Tasks.map((t) => (
+                      <Stack key={t.id} direction="row" alignItems="center" spacing={1}>
+                        {t.status === "done" ? (
+                          <CheckCircle2 size={15} color="#C89B3C" style={{ flexShrink: 0 }} />
+                        ) : (
+                          <Clock size={15} color="#94A3B8" style={{ flexShrink: 0 }} />
+                        )}
+                        <Typography
+                          sx={{
+                            flex: 1,
+                            fontSize: 12.5,
+                            color: t.status === "done" ? "text.secondary" : "text.primary",
+                          }}
+                        >
+                          {t.title}
+                        </Typography>
+                        <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>
+                          {taskOwnerLabel(t)}
+                        </Typography>
+                      </Stack>
+                    ))}
+                  </Stack>
+                </Paper>
+              )}
 
               {/* PDPA Card */}
               <Paper
@@ -459,18 +604,59 @@ export function NewHireDetailModal({
                     </Button>
                   )}
 
-                {["onboarding", "probation_extended"].includes(detail.status) &&
-                  detail.probationEndDate && (
+                {canReview && (
+                  <Button
+                    variant="contained"
+                    color="secondary"
+                    startIcon={<Award size={16} />}
+                    onClick={() => setProbationOpen((v) => !v)}
+                  >
+                    ประเมินทดลองงาน
+                  </Button>
+                )}
+              </Stack>
+
+              {/* ผลที่หัวหน้าส่งแล้ว รอ HR ยืนยัน */}
+              {detail.pendingReview && (
+                <Paper variant="outlined" sx={{ p: 2, borderRadius: "18px", borderColor: "secondary.main" }}>
+                  <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>
+                    ผลประเมิน: {OUTCOME_LABELS[detail.pendingReview.outcome]} · รอ HR ยืนยัน
+                  </Typography>
+                  <Typography sx={{ mt: 0.25, fontSize: 12, color: "text.secondary" }}>
+                    ประเมินโดย {detail.pendingReview.reviewer ?? "—"}
+                    {detail.pendingReview.extendUntil &&
+                      ` · ขยายถึง ${formatThaiDate(detail.pendingReview.extendUntil)}`}
+                  </Typography>
+                  <Stack direction="row" flexWrap="wrap" gap={0.75} sx={{ mt: 1.25 }}>
+                    {detail.pendingReview.scores?.map((s) => (
+                      <Chip key={s.name} size="small" label={`${s.name} ${s.score}/5`} sx={{ fontSize: 11 }} />
+                    ))}
+                  </Stack>
+                  {[
+                    detail.pendingReview.comment,
+                    detail.pendingReview.extensionGoals,
+                    detail.pendingReview.failReason,
+                  ]
+                    .filter(Boolean)
+                    .map((text, i) => (
+                      <Typography key={i} sx={{ mt: 1, fontSize: 12.5 }}>
+                        {text}
+                      </Typography>
+                    ))}
+                  {isHr && (
                     <Button
                       variant="contained"
-                      color="secondary"
-                      startIcon={<Award size={16} />}
-                      onClick={() => setProbationOpen((v) => !v)}
+                      size="small"
+                      sx={{ mt: 1.5 }}
+                      disabled={busy}
+                      startIcon={<UserCheck size={14} />}
+                      onClick={handleConfirmReview}
                     >
-                      ประเมินทดลองงาน
+                      {busy ? "กำลังยืนยัน..." : "ยืนยันผลและส่งกลับ Manpower"}
                     </Button>
                   )}
-              </Stack>
+                </Paper>
+              )}
 
               {/* Reschedule Form */}
               <Collapse in={rescheduleOpen}>
@@ -516,7 +702,7 @@ export function NewHireDetailModal({
               </Collapse>
 
               {/* Probation Review Form */}
-              <Collapse in={probationOpen}>
+              <Collapse in={probationOpen && canReview}>
                 <Paper
                   component="form"
                   onSubmit={handleSubmitProbation}
@@ -524,7 +710,7 @@ export function NewHireDetailModal({
                   sx={{ p: 2, borderRadius: "18px" }}
                 >
                   <Typography sx={{ fontSize: 13.5, fontWeight: 600, mb: 1.5 }}>
-                    ส่งผลประเมินทดลองงาน (ผ่านโปร = ส่งกลับ Manpower ผ่าน Outbox)
+                    ประเมินทดลองงาน (คะแนน 1-5) · HR จะยืนยันผลอีกครั้ง
                   </Typography>
                   <Stack direction="row" spacing={1} sx={{ mb: 1.5 }}>
                     {(["pass", "extend", "fail"] as const).map((o) => (
@@ -543,7 +729,7 @@ export function NewHireDetailModal({
                       <Grid size={{ xs: 6, sm: 3 }} key={k}>
                         <TextField
                           type="number"
-                          label={k}
+                          label={SCORE_LABELS[k]}
                           size="small"
                           fullWidth
                           slotProps={{ htmlInput: { min: 1, max: 5 } }}
@@ -555,11 +741,44 @@ export function NewHireDetailModal({
                       </Grid>
                     ))}
                   </Grid>
+                  {outcome === "extend" && (
+                    <Stack direction={{ xs: "column", sm: "row" }} spacing={1.25} sx={{ mb: 1.5 }}>
+                      <TextField
+                        type="date"
+                        required
+                        size="small"
+                        label="ขยายถึงวันที่"
+                        slotProps={{ inputLabel: { shrink: true } }}
+                        value={extendUntil}
+                        onChange={(e) => setExtendUntil(e.target.value)}
+                      />
+                      <TextField
+                        required
+                        fullWidth
+                        size="small"
+                        label="เป้าหมายช่วงที่ขยาย"
+                        value={extensionGoals}
+                        onChange={(e) => setExtensionGoals(e.target.value)}
+                      />
+                    </Stack>
+                  )}
+                  {outcome === "fail" && (
+                    <TextField
+                      required
+                      fullWidth
+                      size="small"
+                      label="เหตุผลที่ไม่ผ่าน"
+                      sx={{ mb: 1.5 }}
+                      value={failReason}
+                      onChange={(e) => setFailReason(e.target.value)}
+                    />
+                  )}
                   <TextField
                     multiline
                     rows={2}
                     fullWidth
                     size="small"
+                    label="ความเห็นของหัวหน้า"
                     value={probationComment}
                     onChange={(e) => setProbationComment(e.target.value)}
                   />
@@ -568,7 +787,7 @@ export function NewHireDetailModal({
                       ยกเลิก
                     </Button>
                     <Button type="submit" size="small" variant="contained" disabled={busy}>
-                      {isHr ? "ส่งและยืนยันผลทันที" : "ส่งผลประเมิน"}
+                      ส่งผลให้ HR ยืนยัน
                     </Button>
                   </Stack>
                 </Paper>
@@ -581,9 +800,9 @@ export function NewHireDetailModal({
                   onChange={setSubTab}
                   rebindKey={`${detail.id}-${Boolean(hireId)}`}
                   options={[
-                    { id: "tasks", label: `งาน (${detail.tasks?.length ?? 0})` },
+                    { id: "tasks", label: `งาน (${taskCount.tasksDone}/${taskCount.tasksTotal})` },
                     { id: "milestones", label: `ไทม์ไลน์ (${detail.milestones?.length ?? 0})` },
-                    { id: "documents", label: `เอกสาร (${detail.documents?.length ?? 0})` },
+                    { id: "documents", label: waitingDocs ? `เอกสาร (รอตรวจ ${waitingDocs})` : `เอกสาร (${detail.documents?.length ?? 0})` },
                     { id: "benefits", label: `สวัสดิการ (${detail.benefits?.length ?? 0})` },
                     { id: "history", label: "ประวัติ" },
                   ]}
@@ -625,9 +844,7 @@ export function NewHireDetailModal({
                             >
                               {t.title}
                             </Typography>
-                            {t.team && (
-                              <Chip size="small" label={t.team} sx={{ height: 20, fontSize: 10.5 }} />
-                            )}
+                            <Chip size="small" label={taskOwnerLabel(t)} sx={{ height: 20, fontSize: 10.5 }} />
                             {t.blocksDay1 && (
                               <Chip
                                 size="small"
@@ -647,27 +864,33 @@ export function NewHireDetailModal({
                             กำหนดส่ง {formatThaiDate(t.dueDate)}
                             {t.daysOverdue > 0 && ` · เกิน ${t.daysOverdue} วัน`}
                             {t.waitingFor && t.waitingFor.length > 0 && ` · รอ: ${t.waitingFor.join(", ")}`}
+                            {t.lockReason && ` · ${t.lockReason}`}
                           </Typography>
+                          <TaskIssueNote task={t} />
                         </Box>
 
-                        {t.status !== "done" && t.status !== "skipped" && (
+                        {isOpenTask(t) && (
                           <Stack direction="row" spacing={0.75} alignItems="center">
-                            <Tooltip title="สร้างลิงก์กดทำเสร็จ (ไม่ต้อง login)">
-                              <IconButton
+                            {canCreateLink(t, persona) && (
+                              <Tooltip title="สร้างลิงก์กดทำเสร็จส่งให้ผู้รับผิดชอบ (ไม่ต้อง login)">
+                                <IconButton
+                                  size="small"
+                                  onClick={() => onGenerateActionLink(t)}
+                                  sx={{ border: "1px solid", borderColor: "divider" }}
+                                >
+                                  <Link2 size={14} />
+                                </IconButton>
+                              </Tooltip>
+                            )}
+                            {canCompleteTask(t, persona) && !t.lockReason && (
+                              <Button
                                 size="small"
-                                onClick={() => onGenerateActionLink(t)}
-                                sx={{ border: "1px solid", borderColor: "divider" }}
+                                variant="contained"
+                                onClick={() => onOpenTaskComplete(t)}
                               >
-                                <Link2 size={14} />
-                              </IconButton>
-                            </Tooltip>
-                            <Button
-                              size="small"
-                              variant="contained"
-                              onClick={() => onOpenTaskComplete(t)}
-                            >
-                              ทำเสร็จ
-                            </Button>
+                                ทำเสร็จ
+                              </Button>
+                            )}
                           </Stack>
                         )}
                       </Paper>
@@ -708,30 +931,16 @@ export function NewHireDetailModal({
               )}
 
               {subTab === "documents" && (
-                <Paper variant="outlined" sx={{ borderRadius: "18px", overflow: "hidden" }} className="animate-view-enter">
-                  {detail.documents?.length ? (
-                    detail.documents.map((d, idx) => (
-                      <React.Fragment key={d.code}>
-                        {idx > 0 && <Divider />}
-                        <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ px: 2.25, py: 1.75 }}>
-                          <Stack direction="row" alignItems="center" spacing={1.25}>
-                            <FileText size={16} color="#94A3B8" />
-                            <Typography sx={{ fontSize: 13.5, fontWeight: 500 }}>{d.name}</Typography>
-                          </Stack>
-                          <Chip
-                            size="small"
-                            label={DOC_STATUS_LABELS[d.status] ?? d.status}
-                            sx={{ fontSize: 11 }}
-                          />
-                        </Stack>
-                      </React.Fragment>
-                    ))
-                  ) : (
-                    <Typography sx={{ p: 3, textAlign: "center", fontSize: 13, color: "text.secondary" }}>
-                      ยังไม่มีรายการเอกสาร
-                    </Typography>
-                  )}
-                </Paper>
+                <DocumentReviewList
+                  key={detail.id}
+                  detail={detail}
+                  demoUser={demoUser}
+                  isHr={isHr}
+                  onReviewed={(msg) => {
+                    refreshDetail().catch(() => {});
+                    onChanged(msg);
+                  }}
+                />
               )}
 
               {subTab === "benefits" && (

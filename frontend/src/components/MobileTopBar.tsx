@@ -15,11 +15,7 @@ import {
   useTheme,
 } from "@mui/material";
 import {
-  BarChart3,
-  Users,
-  CheckSquare,
   Bell,
-  Smartphone,
   Search,
   Plus,
   Moon,
@@ -28,7 +24,6 @@ import {
 } from "lucide-react";
 import type { ActiveTab } from "./GlassSidebar";
 import { DEMO_PERSONAS, type DemoPersona } from "@/lib/types";
-import { useLiquidIndicator } from "@/lib/useLiquidIndicator";
 
 const PERSONA_GRADIENTS: Record<string, string> = {
   HR: "linear-gradient(135deg, #E6C567, #B8892B)",
@@ -36,15 +31,16 @@ const PERSONA_GRADIENTS: Record<string, string> = {
   IL: "linear-gradient(135deg, #22D3EE, #2563EB)",
   GA: "linear-gradient(135deg, #FB923C, #E11D48)",
   MG: "linear-gradient(135deg, #A78BFA, #7C3AED)",
+  MS: "linear-gradient(135deg, #A78BFA, #7C3AED)",
+  MK: "linear-gradient(135deg, #A78BFA, #7C3AED)",
   BD: "linear-gradient(135deg, #FBBF24, #F97316)",
+  TR: "linear-gradient(135deg, #2DD4BF, #0891B2)",
   PR: "linear-gradient(135deg, #F472B6, #C026D3)",
   SF: "linear-gradient(135deg, #A3E635, #059669)",
 };
 
-interface TopPillBarProps {
-  activeTab: ActiveTab;
+interface MobileTopBarProps {
   onSelectTab: (tab: ActiveTab) => void;
-  openTaskCount: number;
   notifCount: number;
   currentPersona: DemoPersona;
   onSelectPersona: (persona: DemoPersona) => void;
@@ -52,17 +48,14 @@ interface TopPillBarProps {
   onOpenImportModal: () => void;
   darkMode: boolean;
   onToggleDarkMode: (e: React.MouseEvent<HTMLElement>) => void;
-  sidebarExpanded?: boolean;
 }
 
 /**
- * Pure MUI 7 Talmo Floating Top Pill Bar in Supalai Prestige (Navy & Gold)
- * featuring 2-spring Liquid Water-Flow Pill + MUI Popover Role Switcher!
+ * แถบบนสำหรับมือถือเท่านั้น (จอ < 900px ที่ไม่มีแถบด้านข้าง)
+ * รวมค้นหา, โหมดมืด, แจ้งเตือน, สลับบัญชี และรับพนักงาน ส่วนเมนูหลักอยู่แถบล่างของจอ
  */
-export const TopPillBar = React.memo(function TopPillBar({
-  activeTab,
+export const MobileTopBar = React.memo(function MobileTopBar({
   onSelectTab,
-  openTaskCount,
   notifCount,
   currentPersona,
   onSelectPersona,
@@ -70,37 +63,10 @@ export const TopPillBar = React.memo(function TopPillBar({
   onOpenImportModal,
   darkMode,
   onToggleDarkMode,
-  sidebarExpanded = false,
-}: TopPillBarProps) {
+}: MobileTopBarProps) {
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
-
-  const {
-    containerRef: navContainerRef,
-    indicatorRef: navIndicatorRef,
-    setItemRef: setNavItemRef,
-  } = useLiquidIndicator<ActiveTab>(activeTab, {
-    axis: "x",
-    leadStiffness: 320,
-    leadDamping: 30,
-    trailStiffness: 110,
-    trailDamping: 18,
-    squashFactor: 0.32,
-  });
-
-  const tabs: Array<{
-    id: ActiveTab;
-    label: string;
-    icon: React.ComponentType<{ size?: number; strokeWidth?: number }>;
-    count?: number;
-  }> = [
-    { id: "new-hires", label: "พนักงานใหม่", icon: Users },
-    { id: "tasks", label: "งานทุกฝ่าย", icon: CheckSquare, count: openTaskCount },
-    { id: "notifications", label: "แจ้งเตือน", icon: Bell },
-    { id: "portal", label: "พอร์ทัล", icon: Smartphone },
-    { id: "overview", label: "Reports", icon: BarChart3 },
-  ];
 
   const surfacePill = {
     bgcolor: isDark ? "rgba(14, 26, 43, 0.96)" : "#FFFFFF",
@@ -116,6 +82,7 @@ export const TopPillBar = React.memo(function TopPillBar({
     <Box
       component="header"
       sx={{
+        display: { xs: "block", md: "none" }, // จอใหญ่ใช้แถบด้านข้างอย่างเดียว
         position: "sticky",
         top: 0,
         zIndex: 30,
@@ -171,153 +138,28 @@ export const TopPillBar = React.memo(function TopPillBar({
           >
             SP
           </Avatar>
-          {!sidebarExpanded && (
-            <Box sx={{ lineHeight: 1.15 }}>
-              <Typography
-                sx={{
-                  fontSize: 15,
-                  fontWeight: 700,
-                  letterSpacing: "-0.02em",
-                  color: isDark ? "#FFFFFF" : "#0D2545",
-                }}
-              >
-                Supalai
-              </Typography>
-              <Typography
-                sx={{
-                  fontSize: 11,
-                  fontWeight: 500,
-                  color: isDark ? "rgba(230, 197, 103, 0.8)" : "#8C6D23",
-                }}
-              >
-                C2C Onboarding
-              </Typography>
-            </Box>
-          )}
-        </ButtonBase>
-
-        {/* Center: Floating White Pill Navigation with Liquid Water-Flow Pill */}
-        <Box
-          component="nav"
-          aria-label="Primary Navigation"
-          sx={{
-            display: { xs: "none", md: "flex" },
-            alignItems: "center",
-            overflowX: "auto",
-            borderRadius: 9999,
-            p: "6px",
-            order: { md: 3, lg: 2 },
-            ...surfacePill,
-          }}
-        >
-          <Box
-            ref={navContainerRef}
-            sx={{ position: "relative", display: "flex", alignItems: "center", gap: 0.5 }}
-          >
-            {/* Liquid Royal Navy / Champagne Gold Flowing Capsule */}
-            <Box
-              ref={navIndicatorRef}
-              aria-hidden
+          <Box sx={{ lineHeight: 1.15 }}>
+            <Typography
               sx={{
-                opacity: 0,
-                pointerEvents: "none",
-                position: "absolute",
-                left: 0,
-                top: 0,
-                bottom: 0,
-                zIndex: 0,
-                borderRadius: 9999,
-                willChange: "transform, width",
-                background: isDark
-                  ? "linear-gradient(90deg, #E6C567 0%, #C89B3C 100%)"
-                  : "#0D2545",
-                boxShadow: isDark
-                  ? "0 4px 18px -3px rgba(212, 175, 55, 0.45)"
-                  : "0 4px 14px -3px rgba(13, 37, 69, 0.38), inset 0 1px 0 rgba(240, 213, 136, 0.28)",
+                fontSize: 15,
+                fontWeight: 700,
+                letterSpacing: "-0.02em",
+                color: isDark ? "#FFFFFF" : "#0D2545",
               }}
-            />
-            {tabs.map((tab) => {
-              const Icon = tab.icon;
-              const active = activeTab === tab.id;
-              return (
-                <ButtonBase
-                  key={tab.id}
-                  ref={setNavItemRef(tab.id)}
-                  onClick={() => onSelectTab(tab.id)}
-                  disableRipple
-                  sx={{
-                    position: "relative",
-                    zIndex: 1,
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 1,
-                    flexShrink: 0,
-                    borderRadius: 9999,
-                    px: 1.75,
-                    py: 1,
-                    fontSize: 13,
-                    fontWeight: 500,
-                    fontFamily: "inherit",
-                    color: active
-                      ? isDark
-                        ? "#08182E"
-                        : "#FFFFFF"
-                      : isDark
-                      ? "#CBD5E1"
-                      : "#526075",
-                    transition: "color 220ms ease, transform 150ms ease",
-                    "&:hover": {
-                      color: active
-                        ? isDark
-                          ? "#08182E"
-                          : "#FFFFFF"
-                        : isDark
-                        ? "#FFFFFF"
-                        : "#0D2545",
-                    },
-                    "&:active": { transform: "scale(0.97)" },
-                  }}
-                >
-                  <Icon size={15} strokeWidth={1.8} />
-                  <span>{tab.label}</span>
-                  {tab.count !== undefined && tab.count > 0 && (
-                    <Box
-                      component="span"
-                      className="tabular-nums"
-                      sx={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        height: 20,
-                        minWidth: 20,
-                        px: 0.75,
-                        borderRadius: 9999,
-                        fontSize: 10.5,
-                        fontWeight: 600,
-                        bgcolor: active
-                          ? isDark
-                            ? "rgba(8, 24, 46, 0.18)"
-                            : "rgba(212, 175, 55, 0.25)"
-                          : isDark
-                          ? "rgba(255,255,255,0.1)"
-                          : "rgba(13, 37, 69, 0.07)",
-                        color: active
-                          ? isDark
-                            ? "#08182E"
-                            : "#F5DF99"
-                          : isDark
-                          ? "#CBD5E1"
-                          : "#46566E",
-                      }}
-                    >
-                      {tab.count}
-                    </Box>
-                  )}
-                </ButtonBase>
-              );
-            })}
+            >
+              Supalai
+            </Typography>
+            <Typography
+              sx={{
+                fontSize: 11,
+                fontWeight: 500,
+                color: isDark ? "rgba(230, 197, 103, 0.8)" : "#8C6D23",
+              }}
+            >
+              C2C Onboarding
+            </Typography>
           </Box>
-        </Box>
+        </ButtonBase>
 
         {/* Right: 5-Control Utility Cluster (Search, Moon Wipe, Bell, Role Popover, + New) */}
         <Stack
@@ -348,11 +190,6 @@ export const TopPillBar = React.memo(function TopPillBar({
             }}
           >
             <Search size={15} />
-            {!sidebarExpanded && (
-              <Box component="span" sx={{ display: { xs: "none", xl: "inline" }, pr: 0.5 }}>
-                Search...
-              </Box>
-            )}
             <Box
               component="kbd"
               sx={{
@@ -592,15 +429,17 @@ export const TopPillBar = React.memo(function TopPillBar({
           </Popover>
 
           {/* 5. Primary CTA "+ รับพนักงาน" */}
-          <Button
-            variant="contained"
-            color="primary"
-            startIcon={<Plus size={16} strokeWidth={2.2} />}
-            onClick={onOpenImportModal}
-            sx={{ height: 40, px: 2.25, fontSize: 13, flexShrink: 0 }}
-          >
-            รับพนักงาน
-          </Button>
+          {currentPersona.isHr && (
+            <Button
+              variant="contained"
+              color="primary"
+              startIcon={<Plus size={16} strokeWidth={2.2} />}
+              onClick={onOpenImportModal}
+              sx={{ height: 40, px: 2.25, fontSize: 13, flexShrink: 0 }}
+            >
+              รับพนักงาน
+            </Button>
+          )}
         </Stack>
       </Box>
     </Box>

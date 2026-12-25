@@ -44,6 +44,7 @@ api.MapIntegrationEndpoints();
 api.MapNewHireEndpoints();
 api.MapTaskEndpoints();
 api.MapPortalEndpoints();
+api.MapDocumentEndpoints();
 api.MapAdminEndpoints();
 
 app.Run();

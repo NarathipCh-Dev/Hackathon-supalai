@@ -351,7 +351,7 @@ export function PortalAiBuddy({
                 />
               </Stack>
               <Typography sx={{ fontSize: 10.5, color: "#E6C567" }}>
-                ผู้ช่วย Onboarding อัจฉริยะ · เชื่อมข้อมูลจริงของคุณ
+                ตัวสาธิต · ตอบคำถามที่เตรียมไว้จากข้อมูลของคุณ
               </Typography>
             </Box>
           </Stack>
