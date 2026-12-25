@@ -23,13 +23,19 @@ import { LiquidSegmentedControl } from "@/components/LiquidSegmentedControl";
 interface CompleteModalProps {
   task: OnboardingTask | null;
   demoUser: string;
+  /** HR ดูงานของฝ่ายอื่น: แจ้งปัญหาได้ แต่ปิดงานแทนไม่ได้ */
+  issueOnly?: boolean;
   onClose: () => void;
-  onDone: (message: string) => void;
+  onDone: (
+    message: string,
+    patch: { taskId: string; status: "done" | "blocked" }
+  ) => void;
 }
 
 export function CompleteTaskModal({
   task,
   demoUser,
+  issueOnly = false,
   onClose,
   onDone,
 }: CompleteModalProps) {
@@ -44,15 +50,18 @@ export function CompleteTaskModal({
     if (task) {
       setCachedTask(task);
       setError(null);
-      setMode("complete");
+      setFieldValue("");
+      setIssueText("");
+      setMode(issueOnly ? "issue" : "complete");
     }
-  }, [task]);
+  }, [task, issueOnly]);
 
   const activeTask = task ?? cachedTask;
   const isAccount = activeTask?.code.includes("ACCOUNT") ?? false;
   const isLaptop =
     (activeTask?.code.includes("LAPTOP") || activeTask?.code.includes("EQUIP")) ??
     false;
+  const isScore = activeTask?.evidenceType === "score";
   const needsEvidence = Boolean(
     activeTask?.evidenceType && activeTask.evidenceType !== "none"
   );
@@ -72,19 +81,27 @@ export function CompleteTaskModal({
             };
           } else if (isLaptop) {
             evidence = { serial: fieldValue.trim() || "PF3X-0001" };
+          } else if (isScore) {
+            evidence = { score: Number(fieldValue) };
           } else {
             evidence = { note: fieldValue.trim() || "ดำเนินการเรียบร้อย" };
           }
         }
         await api.completeTask(demoUser, activeTask.id, evidence);
-        onDone(`ปิดงาน "${activeTask.title}" เรียบร้อยแล้ว`);
+        onDone(`ปิดงาน "${activeTask.title}" เรียบร้อยแล้ว`, {
+          taskId: activeTask.id,
+          status: "done",
+        });
       } else {
         await api.reportTaskIssue(
           demoUser,
           activeTask.id,
           issueText.trim() || "ติดปัญหาในการดำเนินการ"
         );
-        onDone(`แจ้งปัญหาในงาน "${activeTask.title}" แล้ว`);
+        onDone(`แจ้งปัญหาในงาน "${activeTask.title}" แล้ว`, {
+          taskId: activeTask.id,
+          status: "blocked",
+        });
       }
       setFieldValue("");
       setIssueText("");
@@ -129,10 +146,14 @@ export function CompleteTaskModal({
             value={mode}
             onChange={setMode}
             rebindKey={Boolean(task)}
-            options={[
-              { id: "complete", label: "ทำเสร็จแล้ว" },
-              { id: "issue", label: "แจ้งปัญหา" },
-            ]}
+            options={
+              issueOnly
+                ? [{ id: "issue", label: "แจ้งปัญหา" }]
+                : [
+                    { id: "complete", label: "ทำเสร็จแล้ว" },
+                    { id: "issue", label: "แจ้งปัญหา" },
+                  ]
+            }
           />
         </Box>
 
@@ -147,11 +168,15 @@ export function CompleteTaskModal({
             <TextField
               fullWidth
               required={needsEvidence}
+              type={isScore ? "number" : "text"}
+              slotProps={isScore ? { htmlInput: { min: 0, max: 100 } } : undefined}
               label={
                 isAccount
                   ? "อีเมลบริษัทที่สร้างให้ (หลักฐาน)"
                   : isLaptop
                   ? "Serial Number อุปกรณ์ (หลักฐาน)"
+                  : isScore
+                  ? "คะแนนสอบ 0-100 (หลักฐาน)"
                   : needsEvidence
                   ? `หลักฐาน (${activeTask?.evidenceType})`
                   : "บันทึกเพิ่มเติม (ไม่บังคับ)"
@@ -161,6 +186,8 @@ export function CompleteTaskModal({
                   ? "เช่น palm.s@company.example"
                   : isLaptop
                   ? "เช่น PF3X-0001"
+                  : isScore
+                  ? "เช่น 85"
                   : "ระบุรายละเอียดหลักฐาน..."
               }
               value={fieldValue}

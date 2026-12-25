@@ -25,6 +25,7 @@ export default function ActionLinkPublicPage() {
     title: string;
     newHire: string;
     dueDate: string;
+    evidenceType?: string;
   } | null>(null);
   const [evidenceText, setEvidenceText] = useState("");
   const [issueText, setIssueText] = useState("");
@@ -46,7 +47,9 @@ export default function ActionLinkPublicPage() {
     setError(null);
     try {
       const evidence = evidenceText.trim()
-        ? { note: evidenceText.trim(), serial: evidenceText.trim() }
+        ? info?.evidenceType === "score"
+          ? { score: Number(evidenceText) }
+          : { note: evidenceText.trim(), serial: evidenceText.trim() }
         : undefined;
       await api.completeActionLink(token, evidence);
       setDoneMsg("บันทึกงานเสร็จเรียบร้อยแล้ว ขอบคุณครับ!");

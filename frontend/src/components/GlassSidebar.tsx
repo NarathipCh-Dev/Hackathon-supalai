@@ -46,7 +46,10 @@ const PERSONA_GRADIENTS: Record<string, string> = {
   IL: "linear-gradient(135deg, #22D3EE, #2563EB)",
   GA: "linear-gradient(135deg, #FB923C, #E11D48)",
   MG: "linear-gradient(135deg, #A78BFA, #7C3AED)",
+  MS: "linear-gradient(135deg, #A78BFA, #7C3AED)",
+  MK: "linear-gradient(135deg, #A78BFA, #7C3AED)",
   BD: "linear-gradient(135deg, #FBBF24, #F97316)",
+  TR: "linear-gradient(135deg, #2DD4BF, #0891B2)",
   PR: "linear-gradient(135deg, #F472B6, #C026D3)",
   SF: "linear-gradient(135deg, #A3E635, #059669)",
 };

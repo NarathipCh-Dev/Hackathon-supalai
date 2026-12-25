@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
   Box,
@@ -41,14 +41,22 @@ import {
   EMPLOYMENT_LABELS,
   STATUS_LABELS,
   WORKMODE_LABELS,
+  type DemoPersona,
   type NewHireDetail,
   type OnboardingTask,
 } from "@/lib/types";
+import {
+  canCompleteTask,
+  canCreateLink,
+  isOpenTask,
+  taskOwnerLabel,
+} from "@/lib/taskAccess";
+import { pollWhileVisible } from "@/lib/viewState";
 
 interface Props {
   hireId: string | null;
-  demoUser: string;
-  isHr: boolean;
+  persona: DemoPersona;
+  taskPatch: { taskId: string; status: "done" | "blocked" } | null;
   onClose: () => void;
   onChanged: (toastMessage: string) => void;
   onOpenTaskComplete: (task: OnboardingTask) => void;
@@ -57,13 +65,15 @@ interface Props {
 
 export function NewHireDetailModal({
   hireId,
-  demoUser,
-  isHr,
+  persona,
+  taskPatch,
   onClose,
   onChanged,
   onOpenTaskComplete,
   onGenerateActionLink,
 }: Props) {
+  const demoUser = persona.email;
+  const isHr = Boolean(persona.isHr);
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
 
@@ -94,11 +104,15 @@ export function NewHireDetailModal({
   );
   const [busy, setBusy] = useState(false);
 
+  const loadSeq = useRef(0);
+
   useEffect(() => {
     if (!hireId) return;
     let cancelled = false;
+    const seq = ++loadSeq.current;
     setLoading(true);
     setError(null);
+    setDetail((prev) => (prev?.id === hireId ? prev : null));
     setRevealedId(null);
     setRescheduleOpen(false);
     setProbationOpen(false);
@@ -106,7 +120,7 @@ export function NewHireDetailModal({
       .getNewHireDetail(demoUser, hireId)
       .then((d) => {
         if (!cancelled) {
-          setDetail(d);
+          if (seq === loadSeq.current) setDetail(d);
           setNewStartDate(d.startDate);
         }
       })
@@ -121,12 +135,45 @@ export function NewHireDetailModal({
     };
   }, [hireId, demoUser]);
 
-  async function refresh() {
-    if (!hireId) return;
+  // โหลดใหม่เบื้องหลัง ไม่แตะฟอร์มที่กำลังกรอก และทิ้งผลที่มาช้ากว่ารอบใหม่
+  const refreshDetail = useCallback(async () => {
+    if (!hireId) return null;
+    const seq = ++loadSeq.current;
     const d = await api.getNewHireDetail(demoUser, hireId);
-    setDetail(d);
-    setNewStartDate(d.startDate);
+    if (seq === loadSeq.current) setDetail(d);
+    return d;
+  }, [hireId, demoUser]);
+
+  async function refresh() {
+    const d = await refreshDetail();
+    if (d) setNewStartDate(d.startDate);
   }
+
+  // ฝ่ายอื่นปิดงานจากเครื่องอื่น ก็เห็นโดยไม่ต้องกดรีเฟรช
+  useEffect(() => {
+    if (!hireId) return;
+    return pollWhileVisible(() => {
+      refreshDetail().catch(() => {});
+    });
+  }, [hireId, refreshDetail]);
+
+  // ปิดงานแล้วปุ่มหายทันที จากนั้นค่อยโหลด % ความพร้อมและงานที่ปลดล็อก
+  useEffect(() => {
+    if (!taskPatch) return;
+    setDetail(
+      (prev) =>
+        prev && {
+          ...prev,
+          tasks:
+            prev.tasks?.map((t) =>
+              t.id === taskPatch.taskId ? { ...t, status: taskPatch.status } : t
+            ) ?? null,
+        }
+    );
+    refreshDetail().catch(() => {});
+    // ทำเฉพาะตอนมีงานเพิ่งปิด
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [taskPatch]);
 
   async function handleConfirm() {
     if (!detail) return;
@@ -625,9 +672,7 @@ export function NewHireDetailModal({
                             >
                               {t.title}
                             </Typography>
-                            {t.team && (
-                              <Chip size="small" label={t.team} sx={{ height: 20, fontSize: 10.5 }} />
-                            )}
+                            <Chip size="small" label={taskOwnerLabel(t)} sx={{ height: 20, fontSize: 10.5 }} />
                             {t.blocksDay1 && (
                               <Chip
                                 size="small"
@@ -650,24 +695,28 @@ export function NewHireDetailModal({
                           </Typography>
                         </Box>
 
-                        {t.status !== "done" && t.status !== "skipped" && (
+                        {isOpenTask(t) && (
                           <Stack direction="row" spacing={0.75} alignItems="center">
-                            <Tooltip title="สร้างลิงก์กดทำเสร็จ (ไม่ต้อง login)">
-                              <IconButton
+                            {canCreateLink(t, persona) && (
+                              <Tooltip title="สร้างลิงก์กดทำเสร็จส่งให้ผู้รับผิดชอบ (ไม่ต้อง login)">
+                                <IconButton
+                                  size="small"
+                                  onClick={() => onGenerateActionLink(t)}
+                                  sx={{ border: "1px solid", borderColor: "divider" }}
+                                >
+                                  <Link2 size={14} />
+                                </IconButton>
+                              </Tooltip>
+                            )}
+                            {canCompleteTask(t, persona) && (
+                              <Button
                                 size="small"
-                                onClick={() => onGenerateActionLink(t)}
-                                sx={{ border: "1px solid", borderColor: "divider" }}
+                                variant="contained"
+                                onClick={() => onOpenTaskComplete(t)}
                               >
-                                <Link2 size={14} />
-                              </IconButton>
-                            </Tooltip>
-                            <Button
-                              size="small"
-                              variant="contained"
-                              onClick={() => onOpenTaskComplete(t)}
-                            >
-                              ทำเสร็จ
-                            </Button>
+                                ทำเสร็จ
+                              </Button>
+                            )}
                           </Stack>
                         )}
                       </Paper>

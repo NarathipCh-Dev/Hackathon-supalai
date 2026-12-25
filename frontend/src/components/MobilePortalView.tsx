@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Avatar,
@@ -51,6 +51,7 @@ import {
   type PortalHomeData,
 } from "@/lib/types";
 import { useLiquidIndicator } from "@/lib/useLiquidIndicator";
+import { pollWhileVisible, readView, saveView } from "@/lib/viewState";
 import { PortalAiBuddy, type PortalTabId } from "./PortalAiBuddy";
 import {
   PortalDocOcrModal,
@@ -66,6 +67,8 @@ const DEMO_HIRES = [
 
 type PortalTab = PortalTabId;
 
+const PORTAL_VIEW_KEY = "c2c-onboarding:portal";
+
 interface MobilePortalViewProps {
   standalone?: boolean;
 }
@@ -80,6 +83,8 @@ export function MobilePortalView({ standalone = false }: MobilePortalViewProps) 
   const [data, setData] = useState<PortalHomeData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [restored, setRestored] = useState(false);
+  const loadSeq = useRef(0);
 
   // Feature 1 states: AI Buddy + OCR Document Scanner + Blank Form Download toast
   const [aiOpen, setAiOpen] = useState(false);
@@ -94,10 +99,19 @@ export function MobilePortalView({ standalone = false }: MobilePortalViewProps) 
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     const emp = params.get("emp");
+    const v = readView<{ employeeId: string; tab: PortalTab }>(PORTAL_VIEW_KEY);
+    if (v.tab) setTab(v.tab);
     if (emp && emp.trim()) {
       setEmployeeId(emp.trim());
+    } else if (v.employeeId) {
+      setEmployeeId(v.employeeId);
     }
+    setRestored(true);
   }, []);
+
+  useEffect(() => {
+    if (restored) saveView(PORTAL_VIEW_KEY, { employeeId, tab });
+  }, [restored, employeeId, tab]);
 
   const {
     containerRef: tabBarRef,
@@ -113,9 +127,13 @@ export function MobilePortalView({ standalone = false }: MobilePortalViewProps) 
     rebindKey: `${standalone}-${Boolean(data)}`,
   });
 
-  async function loadPortal(empId: string) {
-    setLoading(true);
-    setError(null);
+  async function loadPortal(empId: string, silent = false) {
+    const seq = ++loadSeq.current;
+    const stale = () => seq !== loadSeq.current;
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       // Use same-origin proxy first so mobile phones on Wi-Fi LAN work with zero CORS issues
       const proxyRes = await fetch(
@@ -124,7 +142,9 @@ export function MobilePortalView({ standalone = false }: MobilePortalViewProps) 
       );
       if (proxyRes.ok) {
         const json = (await proxyRes.json()) as PortalHomeData;
+        if (stale()) return;
         setData(json);
+        setError(null);
       } else {
         const errBody = await proxyRes.json().catch(() => ({}));
         throw new Error(
@@ -135,19 +155,24 @@ export function MobilePortalView({ standalone = false }: MobilePortalViewProps) 
     } catch {
       try {
         const res = await api.getPortalHome(empId);
+        if (stale()) return;
         setData(res);
+        setError(null);
       } catch (err) {
+        if (stale() || silent) return;
         setData(null);
         setError((err as Error).message);
       }
     } finally {
-      setLoading(false);
+      if (!stale()) setLoading(false);
     }
   }
 
   useEffect(() => {
+    if (!restored) return;
     loadPortal(employeeId);
-  }, [employeeId]);
+    return pollWhileVisible(() => loadPortal(employeeId, true));
+  }, [restored, employeeId]);
 
   const preparedDone = data?.preparedForYou?.filter((p) => p.done).length ?? 0;
   const preparedTotal = data?.preparedForYou?.length ?? 0;

@@ -49,6 +49,24 @@ expect_err "ยืนยันซ้ำไม่ได้" "select onboarding.co
 
 echo "3) ทำงาน"
 LAPTOP=$(task $PALM IT_LAPTOP); ACC=$(task $PALM IT_CREATE_ACCOUNT)
+GA=$(Q "select id from onboarding.staff_users where email='ga@demo.local'")
+ITLEAD=$(Q "select id from onboarding.staff_users where email='it.lead@demo.local'")
+MSITE=$(Q "select id from onboarding.staff_users where email='manager.site@demo.local'")
+can(){ Q "select onboarding.can_complete_task(t, '$2') from onboarding.tasks t where t.id='$1'"; }
+DENY="ไม่ใช่งานในหน้าที่"
+expect_err "HR ปิดงาน IT ไม่ได้" "select onboarding.complete_task('$ACC','$HR','web','{\"companyEmail\":\"x@y.z\"}')" "$DENY"
+expect_err "ธุรการปิดงาน IT ไม่ได้" "select onboarding.complete_task('$ACC','$GA','web','{\"companyEmail\":\"x@y.z\"}')" "$DENY"
+expect_err "IT ปิดงานหัวหน้าไม่ได้" "select onboarding.complete_task('$(task $PALM MGR_PICK_BUDDY)','$IT','web',null)" "$DENY"
+expect_err "หัวหน้าทีมอื่นปิดงานหัวหน้าไม่ได้" "select onboarding.complete_task('$(task $BEAM MGR_PICK_BUDDY)','$MGR','web',null)" "$DENY"
+expect "หัวหน้าของน้องปิดงานหัวหน้าได้" "$(can $(task $BEAM MGR_PICK_BUDDY) $MSITE)" t
+expect "Buddy ปิดงาน Buddy ได้" "$(can $(task $PALM BUDDY_HELLO) $BUD)" t
+expect "ยังไม่มี Buddy หัวหน้าทำแทน" "$(can $(task $BEAM BUDDY_HELLO) $MSITE)" t
+expect "งานน้องใหม่ HR ตรวจรับแทน" "$(can $(task $PALM NH_UPLOAD_DOCS) $HR)" t
+expect "งานน้องใหม่ IT ปิดไม่ได้" "$(can $(task $PALM NH_UPLOAD_DOCS) $IT)" f
+expect_err "ธุรการสร้างลิงก์งาน IT ไม่ได้" "select onboarding.create_action_link('$LAPTOP','$GA','complete')" "เฉพาะงานในหน้าที่"
+expect_err "ธุรการแจ้งปัญหางาน IT ไม่ได้" "select onboarding.report_task_issue('$ACC','$GA','x')" "ผู้รับผิดชอบงานหรือ HR"
+Q "select onboarding.create_action_link('$ACC','$HR','complete')" >/dev/null
+expect "ลิงก์ที่ HR สร้างผูกกับหัวหน้า IT" "$(Q "select user_id from onboarding.action_links where task_id='$ACC'")" "$ITLEAD"
 expect_err "ทำงานที่ต้องรอก่อนไม่ได้" "select onboarding.complete_task('$LAPTOP','$IT','web','{\"serial\":\"X\"}')" "ต้องทำงานนี้ให้เสร็จก่อน"
 expect_err "งานต้องแนบหลักฐาน" "select onboarding.complete_task('$ACC','$IT','web',null)" "ต้องแนบหลักฐาน"
 expect "IT สร้างบัญชีเสร็จ" "$(Q "select onboarding.complete_task('$ACC','$IT','web','{\"companyEmail\":\"palm.s@company.example\"}')->>'status'")" done
