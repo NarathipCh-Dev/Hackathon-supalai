@@ -128,7 +128,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
       id: "new-hires",
       label: "พนักงานใหม่",
       icon: Users,
-      badge: pendingCount > 0 ? `${pendingCount} ใหม่` : undefined,
+      badge: pendingCount > 0 ? `รอยืนยัน ${pendingCount}` : undefined,
       badgeTone: "gold",
     },
     {

@@ -448,6 +448,11 @@ export default function OnboardingApp() {
     () => newHires.filter((h) => h.status === "pending_confirmation").length,
     [newHires]
   );
+  // หน้าพนักงานใหม่: คนที่รอ HR ยืนยันขึ้นก่อน
+  const hiresPendingFirst = useMemo(() => {
+    const waiting = (h: NewHireSummary) => (h.status === "pending_confirmation" ? 0 : 1);
+    return [...newHires].sort((a, b) => waiting(a) - waiting(b));
+  }, [newHires]);
   const confirmedCount = useMemo(
     () => newHires.filter((h) => h.status !== "pending_confirmation").length,
     [newHires]
@@ -1211,7 +1216,7 @@ export default function OnboardingApp() {
               </Stack>
 
               <Grid container spacing={2}>
-                {newHires.map((h) => (
+                {hiresPendingFirst.map((h) => (
                   <Grid size={{ xs: 12, md: 6, xl: 4 }} key={h.id}>
                     <Paper
                       variant="outlined"
