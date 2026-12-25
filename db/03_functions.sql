@@ -1150,7 +1150,7 @@ $$;
 CREATE OR REPLACE FUNCTION onboarding.api_new_hires(p_status text) RETURNS jsonb
 LANGUAGE sql STABLE AS $$
   SELECT coalesce(jsonb_agg(jsonb_build_object(
-           'id', o.id, 'name', onboarding.hire_display_name(o.id), 'employmentType', o.employment_type,
+           'id', o.id, 'employeeId', h.manpower_employee_id, 'name', onboarding.hire_display_name(o.id), 'employmentType', o.employment_type,
            'workMode', o.work_mode, 'status', o.status, 'startDate', o.start_date, 'dayNo', o.day_no,
            'position', p.name_th, 'orgUnit', ou.name_th, 'manager', m.display_name,
            'readinessPct', o.readiness_pct,

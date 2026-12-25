@@ -1462,7 +1462,7 @@ export default function OnboardingApp() {
           {/* ==================== MOBILE PORTAL TAB ==================== */}
           {activeTab === "portal" && (
             <Box key="tab-portal" className="animate-view-enter">
-              <MobilePortalView />
+              <MobilePortalView hires={newHires} />
             </Box>
           )}
         </Box>
