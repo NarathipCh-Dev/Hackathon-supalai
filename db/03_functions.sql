@@ -1342,6 +1342,124 @@ LANGUAGE sql STABLE AS $$
                    ORDER BY c.created_at DESC LIMIT 1));
 $$;
 
+-- ---------------------------------------------------------------------
+-- Pulse Check ความรู้สึกน้องใหม่ + ธงเตือน HR / หัวหน้า
+-- ---------------------------------------------------------------------
+INSERT INTO onboarding.notification_templates (code, channel, subject_th, body_th) VALUES
+ ('PULSE_ALERT', 'portal', 'เตือนความรู้สึกน้องใหม่: {{newHire}}', '{{newHire}} ส่งสัญญาณต้องการความช่วยเหลือ ({{checkpoint}})')
+ON CONFLICT (code) DO NOTHING;
+
+CREATE OR REPLACE FUNCTION onboarding.current_pulse_checkpoint(p_hire uuid) RETURNS text
+LANGUAGE sql STABLE AS $$
+  WITH h AS (
+    SELECT onboarding.app_today() - start_date AS day_offset
+    FROM onboarding.new_hires
+    WHERE id = p_hire AND deleted_at IS NULL
+  )
+  SELECT coalesce(
+    (SELECT pc.code
+       FROM onboarding.pulse_checkpoints pc, h
+      WHERE pc.offset_days <= h.day_offset
+      ORDER BY pc.offset_days DESC
+      LIMIT 1),
+    (SELECT pc.code FROM onboarding.pulse_checkpoints pc ORDER BY pc.offset_days ASC LIMIT 1),
+    'D-7'
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION onboarding.submit_pulse_check(p_hire uuid, p_checkpoint text, p_mood smallint, p_comment text) RETURNS jsonb
+LANGUAGE plpgsql AS $$
+DECLARE
+  h          onboarding.new_hires%ROWTYPE;
+  v_cp       text;
+  v_cp_name  text;
+  v_id       uuid;
+  v_follow   text;
+  v_clean    text := nullif(trim(coalesce(p_comment, '')), '');
+  v_payload  jsonb;
+BEGIN
+  IF p_mood IS NULL OR p_mood NOT BETWEEN 1 AND 3 THEN
+    RAISE EXCEPTION 'คะแนนความรู้สึกต้องอยู่ระหว่าง 1 ถึง 3' USING ERRCODE = 'OB400';
+  END IF;
+
+  SELECT * INTO h FROM onboarding.new_hires WHERE id = p_hire AND deleted_at IS NULL;
+  IF NOT FOUND THEN RAISE EXCEPTION 'ไม่พบพนักงานใหม่' USING ERRCODE = 'OB404'; END IF;
+
+  v_cp := coalesce(nullif(trim(coalesce(p_checkpoint, '')), ''), onboarding.current_pulse_checkpoint(p_hire));
+  SELECT name_th INTO v_cp_name FROM onboarding.pulse_checkpoints WHERE code = v_cp;
+  IF v_cp_name IS NULL THEN
+    v_cp := onboarding.current_pulse_checkpoint(p_hire);
+    SELECT name_th INTO v_cp_name FROM onboarding.pulse_checkpoints WHERE code = v_cp;
+  END IF;
+
+  v_follow := CASE WHEN p_mood = 1 THEN 'needed' ELSE 'none' END;
+
+  INSERT INTO onboarding.pulse_responses (new_hire_id, checkpoint_code, mood_score, comment, responded_at, follow_up_status, follow_up_by, follow_up_at, follow_up_note)
+  VALUES (p_hire, v_cp, p_mood, v_clean, now(), v_follow, NULL, NULL, NULL)
+  ON CONFLICT (new_hire_id, checkpoint_code) DO UPDATE
+    SET mood_score       = EXCLUDED.mood_score,
+        comment          = EXCLUDED.comment,
+        responded_at     = now(),
+        follow_up_status = EXCLUDED.follow_up_status,
+        follow_up_by     = NULL,
+        follow_up_at     = NULL,
+        follow_up_note   = NULL
+  RETURNING id INTO v_id;
+
+  IF p_mood = 1 THEN
+    v_payload := jsonb_build_object(
+      'newHire', onboarding.hire_display_name(h.id),
+      'checkpoint', v_cp_name,
+      'moodScore', p_mood,
+      'body', coalesce(v_clean, 'น้องกดเลือก "กังวล / ต้องการความช่วยเหลือ"')
+    );
+    PERFORM onboarding.queue_notification('PULSE_ALERT', 'portal', h.hr_owner_user_id,
+              CASE WHEN h.hr_owner_user_id IS NULL THEN (SELECT id FROM onboarding.support_teams WHERE code = 'HR') END,
+              NULL, NULL, v_payload, 'pulse:' || v_id || ':hr:' || extract(epoch FROM now())::bigint);
+    IF h.manager_user_id IS NOT NULL AND h.manager_user_id IS DISTINCT FROM h.hr_owner_user_id THEN
+      PERFORM onboarding.queue_notification('PULSE_ALERT', 'portal', h.manager_user_id, NULL,
+                NULL, NULL, v_payload, 'pulse:' || v_id || ':mgr:' || extract(epoch FROM now())::bigint);
+    END IF;
+  END IF;
+
+  RETURN jsonb_build_object(
+    'id', v_id,
+    'checkpointCode', v_cp,
+    'checkpointName', v_cp_name,
+    'moodScore', p_mood,
+    'comment', v_clean,
+    'followUpStatus', v_follow,
+    'respondedAt', now()
+  );
+END $$;
+
+CREATE OR REPLACE FUNCTION onboarding.resolve_pulse_followup(p_pulse uuid, p_by uuid, p_status text, p_note text) RETURNS jsonb
+LANGUAGE plpgsql AS $$
+DECLARE
+  pr onboarding.pulse_responses%ROWTYPE;
+  v_status text := coalesce(nullif(trim(coalesce(p_status, '')), ''), 'resolved');
+BEGIN
+  IF v_status NOT IN ('contacted', 'resolved') THEN
+    RAISE EXCEPTION 'สถานะติดตามต้องเป็น contacted หรือ resolved' USING ERRCODE = 'OB400';
+  END IF;
+  SELECT * INTO pr FROM onboarding.pulse_responses WHERE id = p_pulse FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'ไม่พบรายการ Pulse Check' USING ERRCODE = 'OB404'; END IF;
+
+  UPDATE onboarding.pulse_responses
+     SET follow_up_status = v_status,
+         follow_up_by     = p_by,
+         follow_up_at     = now(),
+         follow_up_note   = nullif(trim(coalesce(p_note, '')), '')
+   WHERE id = p_pulse;
+
+  RETURN jsonb_build_object(
+    'id', p_pulse,
+    'followUpStatus', v_status,
+    'followUpAt', now(),
+    'followUpNote', nullif(trim(coalesce(p_note, '')), '')
+  );
+END $$;
+
 CREATE OR REPLACE FUNCTION onboarding.api_new_hires(p_status text) RETURNS jsonb
 LANGUAGE sql STABLE AS $$
   SELECT coalesce(jsonb_agg(jsonb_build_object(
@@ -1364,13 +1482,17 @@ LANGUAGE sql STABLE AS $$
            'passedAt', (SELECT max(s.changed_at) FROM onboarding.new_hire_status_history s
                          WHERE s.new_hire_id = o.id AND s.to_status = 'passed' AND o.status = 'passed'),
            -- เลขรุ่นของไฟล์นี้ หน้าเว็บใช้เตือนเมื่อฐานข้อมูลเก่า (เพิ่มเลขพร้อม DB_VERSION ใน lib/types.ts)
-           'dbVersion', 17,
+           'dbVersion', 18,
            'reviewPending', EXISTS (SELECT 1 FROM onboarding.probation_reviews r
                                      WHERE r.new_hire_id = o.id AND r.status = 'submitted'),
            'issues', (SELECT count(*) FROM onboarding.tasks t JOIN onboarding.onboarding_plans pl ON pl.id = t.plan_id AND pl.status = 'active'
                        WHERE t.new_hire_id = o.id AND t.status = 'blocked'),
            'docsOk', o.docs_ok, 'docsTotal', o.docs_total,
            'overdueTasks', o.overdue_tasks, 'lastMood', o.last_mood, 'moodDropFlag', o.mood_drop_flag,
+           'pulseAlert', EXISTS (SELECT 1 FROM onboarding.pulse_responses pr
+                                  WHERE pr.new_hire_id = o.id AND pr.follow_up_status = 'needed'),
+           'lastMoodComment', (SELECT pr.comment FROM onboarding.pulse_responses pr
+                                WHERE pr.new_hire_id = o.id ORDER BY pr.responded_at DESC LIMIT 1),
            'isUrgent', h.is_urgent_plan) ORDER BY o.start_date), '[]'::jsonb)
   FROM onboarding.v_new_hire_overview o
   JOIN onboarding.new_hires h ON h.id = o.id
@@ -1436,6 +1558,15 @@ LANGUAGE sql STABLE AS $$
                                                      'eligibleDate', nb.eligible_date) ORDER BY bt.code)
                  FROM onboarding.new_hire_benefits nb JOIN onboarding.benefit_types bt ON bt.id = nb.benefit_type_id
                  WHERE nb.new_hire_id = h.id),
+    'pulses', (SELECT coalesce(jsonb_agg(jsonb_build_object(
+                   'id', pr.id, 'checkpointCode', pr.checkpoint_code, 'checkpointName', pc.name_th,
+                   'moodScore', pr.mood_score, 'comment', pr.comment, 'respondedAt', pr.responded_at,
+                   'followUpStatus', pr.follow_up_status, 'followUpNote', pr.follow_up_note,
+                   'followUpBy', (SELECT display_name FROM onboarding.staff_users WHERE id = pr.follow_up_by),
+                   'followUpAt', pr.follow_up_at) ORDER BY pr.responded_at DESC), '[]'::jsonb)
+               FROM onboarding.pulse_responses pr
+               JOIN onboarding.pulse_checkpoints pc ON pc.code = pr.checkpoint_code
+               WHERE pr.new_hire_id = h.id),
     'statusHistory', (SELECT jsonb_agg(jsonb_build_object('from', s.from_status, 'to', s.to_status, 'reason', s.reason,
                                                           'source', s.source, 'at', s.changed_at) ORDER BY s.changed_at)
                       FROM onboarding.new_hire_status_history s WHERE s.new_hire_id = h.id))
@@ -1564,7 +1695,26 @@ LANGUAGE sql STABLE AS $$
                                                      'note', CASE WHEN nb.eligible_date IS NULL AND nb.status = 'pending' THEN 'ใช้ได้หลังผ่านทดลองงาน' END)
                                  ORDER BY nb.eligible_date NULLS LAST)
                  FROM onboarding.new_hire_benefits nb JOIN onboarding.benefit_types bt ON bt.id = nb.benefit_type_id
-                 WHERE nb.new_hire_id = h.id AND nb.status <> 'not_eligible'))
+                 WHERE nb.new_hire_id = h.id AND nb.status <> 'not_eligible'),
+    'pulse', jsonb_build_object(
+      'currentCheckpoint', (SELECT jsonb_build_object('code', pc.code, 'name', pc.name_th, 'question', pc.question_th)
+                            FROM onboarding.pulse_checkpoints pc
+                            WHERE pc.code = onboarding.current_pulse_checkpoint(h.id)),
+      'latest', (SELECT jsonb_build_object('id', pr.id, 'checkpointCode', pr.checkpoint_code, 'checkpointName', pc.name_th,
+                                           'moodScore', pr.mood_score, 'comment', pr.comment, 'respondedAt', pr.responded_at,
+                                           'followUpStatus', pr.follow_up_status, 'followUpNote', pr.follow_up_note)
+                 FROM onboarding.pulse_responses pr
+                 JOIN onboarding.pulse_checkpoints pc ON pc.code = pr.checkpoint_code
+                 WHERE pr.new_hire_id = h.id
+                 ORDER BY pr.responded_at DESC LIMIT 1),
+      'history', (SELECT coalesce(jsonb_agg(jsonb_build_object(
+                    'id', pr.id, 'checkpointCode', pr.checkpoint_code, 'checkpointName', pc.name_th,
+                    'moodScore', pr.mood_score, 'comment', pr.comment, 'respondedAt', pr.responded_at,
+                    'followUpStatus', pr.follow_up_status) ORDER BY pr.responded_at DESC), '[]'::jsonb)
+                  FROM onboarding.pulse_responses pr
+                  JOIN onboarding.pulse_checkpoints pc ON pc.code = pr.checkpoint_code
+                  WHERE pr.new_hire_id = h.id)
+    ))
   FROM onboarding.new_hires h
   WHERE h.id = p_hire AND h.deleted_at IS NULL;
 $$;
@@ -1579,13 +1729,14 @@ LANGUAGE sql STABLE AS $$
             OR n.recipient_team_id IN (SELECT team_id FROM onboarding.support_team_members WHERE user_id = p_user)) IS TRUE AS mine,
            CASE WHEN n.template_code = 'DOC_SUBMITTED' THEN split_part(n.dedupe_key, ':', 2)::uuid END AS doc_id,
            CASE WHEN n.template_code = 'REVIEW_SUBMITTED' THEN split_part(n.dedupe_key, ':', 2)::uuid END AS review_id,
+           CASE WHEN n.template_code = 'PULSE_ALERT' THEN split_part(n.dedupe_key, ':', 2)::uuid END AS pulse_id,
            CASE WHEN n.dedupe_key LIKE 'started:%' OR n.dedupe_key LIKE 'probation:%'
                 THEN split_part(n.dedupe_key, ':', 2)::uuid END AS hire_id
     FROM onboarding.notifications n
     WHERE n.recipient_new_hire_id IS NULL
   ), rows AS (
     SELECT b.*, su.display_name AS to_user, st.code AS to_team, dt.code AS doc_code, dt.name_th AS doc_name,
-           coalesce(t.new_hire_id, d.new_hire_id, rv.new_hire_id, b.hire_id) AS ref_hire,
+           coalesce(t.new_hire_id, d.new_hire_id, rv.new_hire_id, pr.new_hire_id, b.hire_id) AS ref_hire,
            CASE WHEN t.id IS NOT NULL THEN t.status IN ('pending', 'in_progress', 'blocked')
                                            AND (b.template_code <> 'TASK_ISSUE' OR t.status = 'blocked')
                                            -- หัวหน้าส่งผลแล้ว ลูกบอลอยู่ที่ HR
@@ -1593,6 +1744,7 @@ LANGUAGE sql STABLE AS $$
                                                  SELECT 1 FROM onboarding.probation_reviews x
                                                   WHERE x.new_hire_id = t.new_hire_id AND x.status = 'submitted'))
                 WHEN rv.id IS NOT NULL THEN rv.status = 'submitted'
+                WHEN pr.id IS NOT NULL THEN pr.follow_up_status = 'needed'
                 WHEN d.id IS NOT NULL THEN d.status IN ('submitted', 'under_review')
                                            AND split_part(b.dedupe_key, ':', 3) = f.version_no::text
                 WHEN b.template_code = 'PROBATION_REMINDER' THEN h.status IN ('onboarding', 'probation_extended')
@@ -1606,10 +1758,11 @@ LANGUAGE sql STABLE AS $$
     LEFT JOIN onboarding.document_types dt ON dt.id = d.document_type_id
     LEFT JOIN onboarding.document_files f ON f.new_hire_document_id = d.id AND f.is_current AND f.deleted_at IS NULL
     LEFT JOIN onboarding.probation_reviews rv ON rv.id = b.review_id
+    LEFT JOIN onboarding.pulse_responses pr ON pr.id = b.pulse_id
     LEFT JOIN onboarding.new_hires h ON h.id = b.hire_id
     WHERE b.mine OR onboarding.is_hr(p_user)
     -- เรื่องที่ฉันยังต้องทำขึ้นก่อนเสมอ ไม่ให้ตกจาก limit
-    ORDER BY (b.mine AND (t.status IN ('pending', 'in_progress', 'blocked') OR d.status IN ('submitted', 'under_review') OR rv.status = 'submitted')) DESC NULLS LAST,
+    ORDER BY (b.mine AND (t.status IN ('pending', 'in_progress', 'blocked') OR d.status IN ('submitted', 'under_review') OR rv.status = 'submitted' OR pr.follow_up_status = 'needed')) DESC NULLS LAST,
              b.created_at DESC
     LIMIT p_limit)
   SELECT coalesce(jsonb_agg(jsonb_build_object(
@@ -1617,7 +1770,7 @@ LANGUAGE sql STABLE AS $$
            'payload', payload, 'createdAt', created_at, 'sentAt', sent_at, 'mine', mine, 'open', is_open,
            'newHireId', ref_hire, 'newHireName', onboarding.hire_display_name(ref_hire),
            'area', CASE WHEN review_id IS NOT NULL THEN 'review' WHEN doc_id IS NOT NULL THEN 'documents' WHEN ref_hire IS NOT NULL THEN 'tasks' END,
-           'ref', coalesce(related_task_id::text, doc_id::text, review_id::text, id::text))
+           'ref', coalesce(related_task_id::text, doc_id::text, review_id::text, pulse_id::text, id::text))
          ORDER BY created_at DESC), '[]'::jsonb)
   FROM rows;
 $$;

@@ -43,6 +43,7 @@ interface PortalAiBuddyProps {
   data: PortalHomeData | null;
   lightPhone: boolean;
   standalone?: boolean;
+  placement?: "sheet" | "corner";
   uploadedDocsCount: number;
   onNavigateTab: (tab: PortalTabId) => void;
 }
@@ -216,6 +217,7 @@ export function PortalAiBuddy({
   data,
   lightPhone,
   standalone = false,
+  placement = "sheet",
   uploadedDocsCount,
   onNavigateTab,
 }: PortalAiBuddyProps) {
@@ -276,41 +278,51 @@ export function PortalAiBuddy({
   const bubbleAiBg = lightPhone ? "#FFFFFF" : "rgba(18, 35, 62, 0.96)";
   const strongColor = lightPhone ? "#0D2545" : "#F5F3EE";
   const mutedColor = lightPhone ? "#637082" : "#94A3B8";
+  const isCorner = placement === "corner";
 
-  return (
+  const chatPanel = (
     <Box
-      sx={{
-        position: standalone ? "fixed" : "absolute",
-        inset: 0,
-        zIndex: 50,
-        display: "flex",
-        flexDirection: "column",
-        justifyContent: "flex-end",
-        alignItems: "center",
-        bgcolor: "rgba(5, 11, 22, 0.56)",
-        backdropFilter: "blur(4px)",
-      }}
+      className="animate-view-enter"
+      sx={
+        isCorner
+          ? {
+              position: "fixed",
+              right: { xs: 12, md: 28 },
+              bottom: { xs: 146, md: 82 },
+              zIndex: 1200,
+              width: { xs: "calc(100vw - 24px)", sm: 380 },
+              height: {
+                xs: "min(500px, calc(100vh - 172px))",
+                md: "min(540px, calc(100vh - 116px))",
+              },
+              display: "flex",
+              flexDirection: "column",
+              borderRadius: "24px",
+              overflow: "hidden",
+              bgcolor: sheetBg,
+              border: lightPhone
+                ? "1px solid rgba(13, 37, 69, 0.14)"
+                : "1px solid rgba(212, 175, 55, 0.34)",
+              boxShadow: lightPhone
+                ? "0 24px 60px -12px rgba(13, 37, 69, 0.32), 0 0 0 1px rgba(255,255,255,0.75) inset"
+                : "0 28px 64px -12px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(212,175,55,0.16)",
+              transformOrigin: "bottom right",
+            }
+          : {
+              width: "100%",
+              maxWidth: standalone ? 448 : "100%",
+              height: "84%",
+              display: "flex",
+              flexDirection: "column",
+              borderTopLeftRadius: "28px",
+              borderTopRightRadius: "28px",
+              overflow: "hidden",
+              bgcolor: sheetBg,
+              borderTop: "1px solid rgba(212, 175, 55, 0.35)",
+              boxShadow: "0 -18px 48px rgba(0, 0, 0, 0.45)",
+            }
+      }
     >
-      {/* Tap backdrop to close */}
-      <Box sx={{ flex: 1, width: "100%" }} onClick={onClose} />
-
-      {/* In-Phone AI Chat Bottom Sheet */}
-      <Box
-        className="animate-view-enter"
-        sx={{
-          width: "100%",
-          maxWidth: standalone ? 448 : "100%",
-          height: "84%",
-          display: "flex",
-          flexDirection: "column",
-          borderTopLeftRadius: "28px",
-          borderTopRightRadius: "28px",
-          overflow: "hidden",
-          bgcolor: sheetBg,
-          borderTop: "1px solid rgba(212, 175, 55, 0.35)",
-          boxShadow: "0 -18px 48px rgba(0, 0, 0, 0.45)",
-        }}
-      >
         {/* Header */}
         <Stack
           direction="row"
@@ -551,6 +563,29 @@ export function PortalAiBuddy({
           </IconButton>
         </Stack>
       </Box>
+  );
+
+  if (isCorner) {
+    return chatPanel;
+  }
+
+  return (
+    <Box
+      sx={{
+        position: standalone ? "fixed" : "absolute",
+        inset: 0,
+        zIndex: 50,
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "flex-end",
+        alignItems: "center",
+        bgcolor: "rgba(5, 11, 22, 0.56)",
+        backdropFilter: "blur(4px)",
+      }}
+    >
+      {/* Tap backdrop to close */}
+      <Box sx={{ flex: 1, width: "100%" }} onClick={onClose} />
+      {chatPanel}
     </Box>
   );
 }

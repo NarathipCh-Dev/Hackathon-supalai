@@ -17,6 +17,7 @@ import {
   Clock,
   AlertTriangle,
   Flame,
+  HeartPulse,
   Sparkles,
   Award,
   MessageSquareWarning,
@@ -140,6 +141,18 @@ export function formatNotification(n: NotificationItem): FormattedNotif {
         newHire: newHire || undefined,
         tone: "rose",
         icon: MessageSquareWarning,
+      };
+    case "PULSE_ALERT":
+      return {
+        category: "urgent",
+        badge: "เตือนความรู้สึกน้องใหม่",
+        title: `Pulse Check: ${newHire || "พนักงานใหม่"} ต้องการความช่วยเหลือ`,
+        description: `${str(p.checkpoint) ? `[${str(p.checkpoint)}] ` : ""}${
+          body || "น้องกดส่งสัญญาณกังวล กรุณาติดต่อดูแลน้อง"
+        }`,
+        newHire: newHire || undefined,
+        tone: "rose",
+        icon: HeartPulse,
       };
     case "REVIEW_SUBMITTED": {
       const outcome =

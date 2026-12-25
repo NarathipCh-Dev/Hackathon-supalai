@@ -49,13 +49,21 @@ async function request<T>(
   }
 
   const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
+  let data: Record<string, unknown> | null = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = { error: `ระบบตอบกลับไม่ถูกต้อง (HTTP ${res.status})` };
+    }
+  }
 
   if (!res.ok) {
     throw new ApiClientError(
-      data?.error || `เกิดข้อผิดพลาด (HTTP ${res.status})`,
+      (typeof data?.error === "string" && data.error) ||
+        `เกิดข้อผิดพลาด (HTTP ${res.status})`,
       res.status,
-      data?.code
+      typeof data?.code === "string" ? data.code : undefined
     );
   }
 
@@ -248,6 +256,31 @@ export const api = {
 
   getPortalHome: (employeeId: string) =>
     request<PortalHomeData>("/portal/home", { demoNewHire: employeeId }),
+
+  submitPortalPulse: (
+    employeeId: string,
+    body: { checkpointCode?: string; moodScore: 1 | 2 | 3; comment?: string }
+  ) =>
+    request<Record<string, unknown>>("/portal/pulse", {
+      method: "POST",
+      demoNewHire: employeeId,
+      body,
+    }),
+
+  resolvePulseFollowUp: (
+    demoUser: string,
+    pulseId: string,
+    status: "contacted" | "resolved" = "resolved",
+    note?: string
+  ) =>
+    request<Record<string, unknown>>(
+      `/pulse-responses/${encodeURIComponent(pulseId)}/follow-up`,
+      {
+        method: "POST",
+        demoUser,
+        body: { status, note },
+      }
+    ),
 };
 
 export function formatThaiDate(iso: string | null | undefined): string {

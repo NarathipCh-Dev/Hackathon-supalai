@@ -9,12 +9,23 @@ namespace C2C.Onboarding.Endpoints;
 /// </summary>
 public static class PortalEndpoints
 {
+    public sealed record PulseBody(string? CheckpointCode, short MoodScore, string? Comment);
+
     public static void MapPortalEndpoints(this RouteGroupBuilder api)
     {
         api.MapGet("/portal/home", async (HttpContext ctx, Db db, IConfiguration config, CancellationToken ct) =>
         {
             var hireId = await RequireNewHireAsync(ctx, db, config, ct);
             return await db.JsonResultAsync("select onboarding.api_portal_home(@id)", ct, ("id", hireId));
+        });
+
+        // Pulse Check ความรู้สึกน้องใหม่ (1 กังวล / 2 เฉยๆ / 3 สบายดี)
+        api.MapPost("/portal/pulse", async (PulseBody body, HttpContext ctx, Db db, IConfiguration config, CancellationToken ct) =>
+        {
+            var hireId = await RequireNewHireAsync(ctx, db, config, ct);
+            return await db.JsonResultAsync(
+                "select onboarding.submit_pulse_check(@id, @cp, @mood, @comment)", ct,
+                ("id", hireId), ("cp", body.CheckpointCode), ("mood", body.MoodScore), ("comment", body.Comment));
         });
     }
 

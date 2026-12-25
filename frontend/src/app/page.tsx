@@ -109,7 +109,7 @@ import { TasksByHireBoard } from "@/components/TasksByHireBoard";
 type ReportMetricTab = "readiness" | "tasks" | "ontime" | "plan119";
 
 /** เรื่องที่คนอื่นส่งมาให้ทำต่อ */
-const POPUP_TEMPLATES = ["REVIEW_SUBMITTED", "DOC_SUBMITTED", "TASK_ISSUE"];
+const POPUP_TEMPLATES = ["REVIEW_SUBMITTED", "DOC_SUBMITTED", "TASK_ISSUE", "PULSE_ALERT"];
 
 const VIEW_KEY = "c2c-onboarding:view";
 const TABS: ActiveTab[] = ["overview", "new-hires", "tasks", "notifications", "portal"];

@@ -59,6 +59,7 @@ import { PortalDocOcrModal } from "./PortalDocOcrModal";
 import { DocStatusChip } from "./DocStatusChip";
 import { PortalActivityBell } from "./PortalActivityBell";
 import { PortalQrCard } from "./PortalQrCard";
+import { PulseCheckCard } from "./PulseCheckCard";
 
 const DEMO_HIRES = [
   { id: "EMP-DEMO-0001", short: "ปาล์ม", tag: "ประจำ · ออฟฟิศ" },
@@ -198,6 +199,26 @@ export function MobilePortalView({
     } finally {
       if (!stale()) setLoading(false);
     }
+  }
+
+  async function submitPulse(payload: {
+    checkpointCode?: string;
+    moodScore: 1 | 2 | 3;
+    comment: string;
+  }) {
+    const res = await fetch(
+      `/api/portal-pulse?emp=${encodeURIComponent(employeeId)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      }
+    );
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { error?: string } | null;
+      throw new Error(body?.error ?? "ส่งความรู้สึกไม่สำเร็จ");
+    }
+    await loadPortal(employeeId, true);
   }
 
   async function submitFile(docName: string, file: File) {
@@ -631,11 +652,12 @@ export function MobilePortalView({
 
                 {/* Quick Jump Shortcuts */}
                 <Grid container spacing={1.25}>
-                  <Grid size={6}>
+                  <Grid size={6} sx={{ display: "flex" }}>
                     <ButtonBase
                       onClick={() => setTab("day1")}
                       sx={{
                         width: "100%",
+                        height: "100%",
                         p: 1.75,
                         borderRadius: "18px",
                         display: "flex",
@@ -683,29 +705,50 @@ export function MobilePortalView({
                       }}
                     >
                       <Stack direction="row" alignItems="center" justifyContent="space-between">
-                        <Typography sx={{ fontSize: 12.5, fontWeight: 700, color: strongColor }}>
-                          เอกสาร
-                        </Typography>
+                        <Box sx={{ textAlign: "left" }}>
+                          <Typography sx={{ fontSize: 12.5, fontWeight: 700, color: strongColor, lineHeight: 1.25 }}>
+                            เอกสาร
+                          </Typography>
+                          <Typography className="tabular-nums" sx={{ fontSize: 10.5, fontWeight: 600, color: docsTodo > 0 ? "#C92A32" : "#3F8F5F" }}>
+                            {docsDone}/{docsTotal} รายการ
+                          </Typography>
+                        </Box>
                         {docsTodo > 0 ? (
                           <FileText size={19} color="#E5484D" />
                         ) : (
                           <CheckCircle2 size={19} color="#3F8F5F" />
                         )}
                       </Stack>
-                      {/* 1 ช่อง = 1 เอกสาร */}
-                      <Stack direction="row" spacing="3px" aria-hidden>
-                        {Array.from({ length: docsTotal }, (_, i) => (
-                          <Box
-                            key={i}
-                            sx={{
-                              flex: 1,
-                              height: 6,
-                              borderRadius: 99,
-                              bgcolor: i < docsDone ? "#3F8F5F" : "rgba(229,72,77,0.3)",
-                            }}
-                          />
-                        ))}
-                      </Stack>
+                      {/* หลอดความคืบหน้าเอกสาร */}
+                      <Box
+                        aria-hidden
+                        sx={{
+                          position: "relative",
+                          width: "100%",
+                          height: 7,
+                          borderRadius: 9999,
+                          overflow: "hidden",
+                          bgcolor:
+                            docsTodo > 0
+                              ? lightPhone
+                                ? "rgba(229, 72, 77, 0.22)"
+                                : "rgba(255, 255, 255, 0.14)"
+                              : "rgba(63, 143, 95, 0.2)",
+                        }}
+                      >
+                        <Box
+                          sx={{
+                            height: "100%",
+                            width: `${docsTotal > 0 ? Math.round((docsDone / docsTotal) * 100) : 0}%`,
+                            borderRadius: 9999,
+                            background:
+                              docsTodo === 0
+                                ? "linear-gradient(90deg, #34D399, #2E8B57)"
+                                : "linear-gradient(90deg, #E6C567, #3F8F5F)",
+                            transition: "width 450ms cubic-bezier(0.22, 1, 0.36, 1)",
+                          }}
+                        />
+                      </Box>
                       {docsTodo > 0 && (
                         <Box
                           component="span"
@@ -760,6 +803,14 @@ export function MobilePortalView({
                     </ButtonBase>
                   </Grid>
                 </Grid>
+
+                {/* Mobile Pulse Check */}
+                <PulseCheckCard
+                  pulse={data.pulse}
+                  lightSurface={lightPhone}
+                  compact
+                  onSubmit={submitPulse}
+                />
 
                 {/* Prepared For You Checklist */}
                 <Paper sx={{ p: 2, borderRadius: "24px", ...cardSx }}>
