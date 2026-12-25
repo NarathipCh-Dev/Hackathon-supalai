@@ -57,6 +57,7 @@ import {
 } from "@/lib/taskAccess";
 import { pollWhileVisible, readView, saveView } from "@/lib/viewState";
 import {
+  DB_VERSION,
   DEMO_PERSONAS,
   EMPLOYMENT_LABELS,
   STATUS_LABELS,
@@ -267,7 +268,7 @@ export default function OnboardingApp() {
           setDashboard(dash);
           setNewHires(fullHires.map(withRealReadiness));
           setNotifications(withReviewNotices(notifs ?? [], fullHires));
-          setDbOutdated((hires ?? []).some((h) => !("reviewOpensOn" in h)));
+          setDbOutdated((hires ?? []).some((h) => (h.dbVersion ?? 0) < DB_VERSION));
           setNotificationsOwner(persona.email);
           const nextMap: Record<string, OnboardingTask[]> = {};
           TEAM_CODES.forEach((tc, idx) => {

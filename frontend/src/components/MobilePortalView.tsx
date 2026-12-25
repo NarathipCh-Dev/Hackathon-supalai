@@ -56,6 +56,7 @@ import { pollWhileVisible, readView, saveView } from "@/lib/viewState";
 import { PortalAiBuddy, type PortalTabId } from "./PortalAiBuddy";
 import { PortalDocOcrModal } from "./PortalDocOcrModal";
 import { DocStatusChip } from "./DocStatusChip";
+import { PortalActivityBell } from "./PortalActivityBell";
 import { PortalQrCard } from "./PortalQrCard";
 
 const DEMO_HIRES = [
@@ -236,6 +237,8 @@ export function MobilePortalView({
   // ส่งแล้ว (รอ HR ตรวจ) หรือตรวจผ่านแล้ว
   const docsDone = data?.documents?.filter((d) => isSent(d.status)).length ?? 0;
   const docsTotal = data?.documents?.length ?? 0;
+  // ยังไม่ส่ง หรือ HR ให้ส่งใหม่
+  const docsTodo = docsTotal - docsDone;
 
   const activeHireMeta =
     hireOptions.find((h) => h.id === employeeId) ?? {
@@ -377,6 +380,15 @@ export function MobilePortalView({
         </Stack>
 
         <Stack direction="row" spacing={0.75}>
+          {data && (
+            <PortalActivityBell
+              key={employeeId}
+              employeeId={employeeId}
+              activity={data.activity}
+              lightPhone={lightPhone}
+              onOpenDocs={() => setTab("docs")}
+            />
+          )}
           <IconButton
             size="small"
             onClick={() => setLightPhone((v) => !v)}
@@ -627,26 +639,76 @@ export function MobilePortalView({
                   <Grid size={6}>
                     <ButtonBase
                       onClick={() => setTab("docs")}
+                      aria-label={
+                        docsTodo > 0 ? `เอกสาร ต้องส่งอีก ${docsTodo} รายการ` : "เอกสาร ส่งครบแล้ว"
+                      }
                       sx={{
+                        position: "relative",
                         width: "100%",
+                        height: "100%",
                         p: 1.75,
                         borderRadius: "18px",
                         display: "flex",
-                        alignItems: "center",
+                        flexDirection: "column",
+                        alignItems: "stretch",
                         justifyContent: "space-between",
-                        textAlign: "left",
+                        gap: 1,
                         ...cardSx,
+                        ...(docsTodo > 0 && {
+                          bgcolor: lightPhone ? "#FDEDED" : "rgba(229,72,77,0.16)",
+                          border: "1.5px solid #E5484D",
+                        }),
                       }}
                     >
-                      <Box>
+                      <Stack direction="row" alignItems="center" justifyContent="space-between">
                         <Typography sx={{ fontSize: 12.5, fontWeight: 700, color: strongColor }}>
-                          เอกสาร ({docsDone}/{docsTotal})
+                          เอกสาร
                         </Typography>
-                        <Typography sx={{ fontSize: 11, color: mutedColor }}>
-                          ดูรายการที่ต้องเตรียม
-                        </Typography>
-                      </Box>
-                      <FileText size={19} color="#C89B3C" />
+                        {docsTodo > 0 ? (
+                          <FileText size={19} color="#E5484D" />
+                        ) : (
+                          <CheckCircle2 size={19} color="#3F8F5F" />
+                        )}
+                      </Stack>
+                      {/* 1 ช่อง = 1 เอกสาร */}
+                      <Stack direction="row" spacing="3px" aria-hidden>
+                        {Array.from({ length: docsTotal }, (_, i) => (
+                          <Box
+                            key={i}
+                            sx={{
+                              flex: 1,
+                              height: 6,
+                              borderRadius: 99,
+                              bgcolor: i < docsDone ? "#3F8F5F" : "rgba(229,72,77,0.3)",
+                            }}
+                          />
+                        ))}
+                      </Stack>
+                      {docsTodo > 0 && (
+                        <Box
+                          component="span"
+                          aria-hidden
+                          className="tabular-nums"
+                          sx={{
+                            position: "absolute",
+                            top: -8,
+                            right: -6,
+                            minWidth: 24,
+                            height: 24,
+                            px: 0.75,
+                            borderRadius: 99,
+                            display: "grid",
+                            placeItems: "center",
+                            bgcolor: "#D9363E",
+                            color: "#FFF",
+                            fontSize: 13,
+                            fontWeight: 800,
+                            boxShadow: `0 0 0 2.5px ${phoneBg}`,
+                          }}
+                        >
+                          {docsTodo}
+                        </Box>
+                      )}
                     </ButtonBase>
                   </Grid>
                 </Grid>
@@ -1252,7 +1314,24 @@ export function MobilePortalView({
                     : "#94A3B8",
                 }}
               >
-                <Icon size={18} />
+                <Box sx={{ position: "relative", display: "flex" }}>
+                  <Icon size={18} />
+                  {item.id === "docs" && docsTodo > 0 && (
+                    <Box
+                      component="span"
+                      aria-hidden
+                      sx={{
+                        position: "absolute",
+                        top: -3,
+                        right: -5,
+                        width: 9,
+                        height: 9,
+                        borderRadius: "50%",
+                        bgcolor: "#E5484D",
+                      }}
+                    />
+                  )}
+                </Box>
                 <Typography sx={{ fontSize: 10.5, fontWeight: 600 }}>
                   {item.label}
                 </Typography>
