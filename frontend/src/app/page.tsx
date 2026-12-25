@@ -267,7 +267,7 @@ export default function OnboardingApp() {
           setDashboard(dash);
           setNewHires(fullHires.map(withRealReadiness));
           setNotifications(withReviewNotices(notifs ?? [], fullHires));
-          setDbOutdated((hires ?? []).some((h) => !("passedAt" in h)));
+          setDbOutdated((hires ?? []).some((h) => !("reviewOpensOn" in h)));
           setNotificationsOwner(persona.email);
           const nextMap: Record<string, OnboardingTask[]> = {};
           TEAM_CODES.forEach((tc, idx) => {
@@ -391,6 +391,13 @@ export default function OnboardingApp() {
     } catch (err) {
       showToast((err as Error).message);
     }
+  }
+
+  /** ข้ามไปวันที่กำหนด (วันที่จำลองไม่ย้อนกลับ) */
+  function handleJumpToDate(iso: string) {
+    const base = confirmedCount === 0 ? 0 : simDays;
+    const days = Math.round((Date.parse(iso) - Date.parse(addDaysIso(0))) / 86_400_000);
+    return handleRunDailyJobs(Math.max(days - base, 0));
   }
 
   async function handleRunDailyJobs(step = 10) {
@@ -1544,6 +1551,7 @@ export default function OnboardingApp() {
         persona={currentPersona}
         taskPatch={taskPatch}
         focusTab={focusTab}
+        onJumpToDate={handleJumpToDate}
         onClose={() => setSelectedHireId(null)}
         onChanged={(msg) => {
           loadAll();

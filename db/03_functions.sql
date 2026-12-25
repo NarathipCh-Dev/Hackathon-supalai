@@ -57,6 +57,41 @@ LANGUAGE sql STABLE AS $$
   SELECT coalesce((SELECT (value #>> '{}')::int FROM onboarding.app_settings WHERE key = p_key), p_default);
 $$;
 
+-- วันนี้ของระบบ: ปกติคือวันจริง ถ้ากดข้ามวันตอน demo จะเป็นวันที่จำลองไว้ (run_daily_jobs เป็นคนจำ)
+CREATE OR REPLACE FUNCTION onboarding.app_today() RETURNS date
+LANGUAGE sql STABLE AS $$
+  SELECT greatest(current_date, (SELECT (value #>> '{}')::date FROM onboarding.app_settings WHERE key = 'demo_today'));
+$$;
+
+-- วันแรกที่หัวหน้าประเมินได้ (ปรับจำนวนวันได้ที่ app_settings: probation_review_open_days)
+CREATE OR REPLACE FUNCTION onboarding.review_opens_on(p_probation_end date) RETURNS date
+LANGUAGE sql STABLE AS $$
+  SELECT p_probation_end - onboarding.setting_int('probation_review_open_days', 14);
+$$;
+
+-- งานที่ต้องเสร็จหรือถูกข้ามก่อนให้ "ผ่าน" · ไม่นับงานประเมินเอง และงานที่ทำได้หลังประเมินเท่านั้น
+CREATE OR REPLACE FUNCTION onboarding.probation_blockers(p_hire uuid) RETURNS SETOF onboarding.tasks
+LANGUAGE sql STABLE AS $$
+  SELECT t.* FROM onboarding.tasks t
+  JOIN onboarding.onboarding_plans p ON p.id = t.plan_id AND p.status = 'active'
+  WHERE t.new_hire_id = p_hire AND t.status IN ('pending', 'in_progress', 'blocked')
+    AND t.code NOT LIKE 'MGR_PROBATION_REVIEW%'
+    AND NOT EXISTS (SELECT 1 FROM onboarding.task_dependencies d JOIN onboarding.tasks x ON x.id = d.depends_on_task_id
+                     WHERE d.task_id = t.id AND x.code LIKE 'MGR_PROBATION_REVIEW%')
+  ORDER BY t.due_date, t.code;
+$$;
+
+CREATE OR REPLACE FUNCTION onboarding.assert_can_pass(p_hire uuid) RETURNS void
+LANGUAGE plpgsql STABLE AS $$
+DECLARE v_n int; v_list text;
+BEGIN
+  SELECT count(*), string_agg(title_th, ', ') INTO v_n, v_list FROM onboarding.probation_blockers(p_hire);
+  IF v_n > 0 THEN
+    RAISE EXCEPTION 'ยังให้ผ่านไม่ได้ เหลืองานค้าง % งาน: % (ทำให้เสร็จ หรือให้ HR ข้ามงานพร้อมเหตุผล)', v_n, v_list
+      USING ERRCODE = 'OB409';
+  END IF;
+END $$;
+
 CREATE OR REPLACE FUNCTION onboarding.hire_display_name(p_hire uuid) RETURNS text
 LANGUAGE sql STABLE AS $$
   SELECT CASE WHEN coalesce(nickname, '') IN ('', first_name_th) THEN first_name_th || ' ' || last_name_th
@@ -630,7 +665,11 @@ LANGUAGE sql STABLE AS $$
            WHEN t.code LIKE 'MGR_PROBATION_REVIEW%' THEN
              CASE WHEN EXISTS (SELECT 1 FROM onboarding.probation_reviews r
                                 WHERE r.new_hire_id = h.id AND r.status = 'submitted')
-                  THEN 'ส่งผลแล้ว รอ HR ยืนยัน' ELSE 'ต้องส่งแบบประเมิน 4 ด้าน' END
+                  THEN 'ส่งผลแล้ว รอ HR ยืนยัน'
+                  WHEN onboarding.app_today() < onboarding.review_opens_on(h.probation_end_date)
+                  THEN 'ประเมินได้ตั้งแต่ ' || to_char(onboarding.review_opens_on(h.probation_end_date), 'DD/MM/')
+                       || (extract(year FROM onboarding.review_opens_on(h.probation_end_date))::int + 543)
+                  ELSE 'ต้องส่งแบบประเมิน 4 ด้าน' END
          END
   FROM onboarding.new_hires h WHERE h.id = t.new_hire_id;
 $$;
@@ -703,11 +742,14 @@ END $$;
 
 CREATE OR REPLACE FUNCTION onboarding.skip_task(p_task uuid, p_by uuid, p_reason text) RETURNS void
 LANGUAGE plpgsql AS $$
-DECLARE v_status text;
+DECLARE v_status text; v_code text;
 BEGIN
   IF coalesce(trim(p_reason), '') = '' THEN RAISE EXCEPTION 'ต้องระบุเหตุผลที่ข้ามงาน' USING ERRCODE = 'OB400'; END IF;
-  SELECT status INTO v_status FROM onboarding.tasks WHERE id = p_task FOR UPDATE;
+  SELECT status, code INTO v_status, v_code FROM onboarding.tasks WHERE id = p_task FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'ไม่พบงาน' USING ERRCODE = 'OB404'; END IF;
+  IF v_code LIKE 'MGR_PROBATION_REVIEW%' THEN
+    RAISE EXCEPTION 'ข้ามงานประเมินทดลองงานไม่ได้' USING ERRCODE = 'OB409';
+  END IF;
   IF v_status NOT IN ('pending', 'in_progress', 'blocked') THEN
     RAISE EXCEPTION 'ข้ามได้เฉพาะงานที่ยังเปิดอยู่' USING ERRCODE = 'OB409';
   END IF;
@@ -873,6 +915,13 @@ BEGIN
    WHERE c.is_active AND NOT (coalesce(p_scores, '{}'::jsonb) ? c.code);
   IF v_missing IS NOT NULL THEN RAISE EXCEPTION 'ยังไม่ได้ให้คะแนน: %', v_missing USING ERRCODE = 'OB400'; END IF;
 
+  -- ผ่าน/ขยายเวลา: ต้องถึงช่วงประเมินก่อน · ไม่ผ่าน: ส่งได้ตลอดหลังเริ่มงาน
+  IF p_outcome <> 'fail' AND onboarding.app_today() < onboarding.review_opens_on(h.probation_end_date) THEN
+    RAISE EXCEPTION 'ยังไม่ถึงช่วงประเมิน เริ่มประเมินได้ % วันก่อนครบทดลองงาน',
+      onboarding.setting_int('probation_review_open_days', 14) USING ERRCODE = 'OB409';
+  END IF;
+  IF p_outcome = 'pass' THEN PERFORM onboarding.assert_can_pass(p_hire); END IF;
+
   SELECT coalesce(max(round_no), 0) + 1 INTO v_round FROM onboarding.probation_reviews WHERE new_hire_id = p_hire;
 
   INSERT INTO onboarding.probation_reviews (new_hire_id, round_no, reviewer_user_id, due_date, status, outcome,
@@ -902,6 +951,7 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION 'ไม่พบผลประเมิน' USING ERRCODE = 'OB404'; END IF;
   IF r.status <> 'submitted' THEN RAISE EXCEPTION 'ผลประเมินนี้ไม่ได้รอยืนยัน' USING ERRCODE = 'OB409'; END IF;
   SELECT * INTO h FROM onboarding.new_hires WHERE id = r.new_hire_id;
+  IF r.outcome = 'pass' THEN PERFORM onboarding.assert_can_pass(h.id); END IF;
 
   UPDATE onboarding.probation_reviews SET status = 'hr_confirmed', hr_user_id = p_hr, hr_decided_at = now(), hr_note = p_note
    WHERE id = p_review;
@@ -966,9 +1016,18 @@ DECLARE
   v_prob     int := 0;
   v_benefit  int := 0;
   v_days     int := onboarding.setting_int('task_reminder_days_before', 3);
-  v_prob_days int := onboarding.setting_int('probation_reminder_days_before', 7);
+  -- เตือนหัวหน้าทันทีที่ช่วงประเมินเปิด
+  v_prob_days int := greatest(onboarding.setting_int('probation_reminder_days_before', 7),
+                              onboarding.setting_int('probation_review_open_days', 14));
   rec        record;
 BEGIN
+  -- 0) ข้ามไปวันข้างหน้า (demo): จำไว้ให้กติกาที่ขึ้นกับวันที่ใช้วันเดียวกัน ไม่ย้อนกลับ
+  IF p_today > current_date THEN
+    INSERT INTO onboarding.app_settings (key, value) VALUES ('demo_today', to_jsonb(p_today::text))
+    ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = now()
+      WHERE (onboarding.app_settings.value #>> '{}')::date < p_today;
+  END IF;
+
   -- 1) ถึงวันเริ่มงาน: preboarding -> onboarding + แจ้ง Manpower
   FOR rec IN SELECT id, manpower_employee_id, start_date FROM onboarding.new_hires
               WHERE status = 'preboarding' AND start_date <= p_today AND deleted_at IS NULL LOOP
@@ -1264,6 +1323,7 @@ LANGUAGE sql STABLE AS $$
     'blocksDay1', t.blocks_day1, 'evidenceType', t.evidence_type, 'evidence', t.evidence,
     'escalationLevel', t.escalation_level, 'completedAt', t.completed_at,
     'completedBy', (SELECT display_name FROM onboarding.staff_users WHERE id = t.completed_by), 'completedVia', t.completed_via,
+    'skipReason', t.skip_reason,
     'waitingFor', (SELECT jsonb_agg(x.title_th) FROM onboarding.task_dependencies d
                      JOIN onboarding.tasks x ON x.id = d.depends_on_task_id
                     WHERE d.task_id = t.id AND x.status NOT IN ('done','skipped')),
@@ -1292,6 +1352,7 @@ LANGUAGE sql STABLE AS $$
                             WHERE d.new_hire_id = o.id AND d.status IN ('submitted', 'under_review')),
            'passedAt', (SELECT max(s.changed_at) FROM onboarding.new_hire_status_history s
                          WHERE s.new_hire_id = o.id AND s.to_status = 'passed' AND o.status = 'passed'),
+           'reviewOpensOn', onboarding.review_opens_on(h.probation_end_date),
            'reviewPending', EXISTS (SELECT 1 FROM onboarding.probation_reviews r
                                      WHERE r.new_hire_id = o.id AND r.status = 'submitted'),
            'issues', (SELECT count(*) FROM onboarding.tasks t JOIN onboarding.onboarding_plans pl ON pl.id = t.plan_id AND pl.status = 'active'
@@ -1324,6 +1385,10 @@ LANGUAGE sql STABLE AS $$
     'startDate', h.start_date, 'probationEndDate', h.probation_end_date, 'isUrgent', h.is_urgent_plan,
     'readiness', (SELECT jsonb_build_object('pct', r.readiness_pct, 'done', r.done_items, 'total', r.total_items)
                   FROM onboarding.v_day1_readiness r WHERE r.new_hire_id = h.id),
+    'probation', CASE WHEN h.probation_end_date IS NOT NULL THEN jsonb_build_object(
+                   'opensOn', onboarding.review_opens_on(h.probation_end_date),
+                   'isOpen', onboarding.app_today() >= onboarding.review_opens_on(h.probation_end_date),
+                   'blockers', (SELECT coalesce(jsonb_agg(b.id), '[]'::jsonb) FROM onboarding.probation_blockers(h.id) b)) END,
     'pendingReview', (SELECT jsonb_build_object('id', r.id, 'outcome', r.outcome, 'comment', r.manager_comment,
                                'extendUntil', r.extend_until, 'extensionGoals', r.extension_goals, 'failReason', r.fail_reason,
                                'reviewer', (SELECT display_name FROM onboarding.staff_users WHERE id = r.reviewer_user_id),

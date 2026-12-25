@@ -12,6 +12,12 @@ const VIA: Record<string, string> = {
 
 /** งานที่เสร็จแล้ว: เสร็จเมื่อไร ใครปิด ปิดทางไหน */
 export function TaskDoneNote({ task: t }: { task: OnboardingTask }) {
+  if (t.status === "skipped")
+    return (
+      <Typography sx={{ mt: 0.25, pl: 3, fontSize: 12, fontWeight: 500, color: "text.secondary" }}>
+        HR ข้ามงานนี้{t.skipReason && ` · เหตุผล: ${t.skipReason}`}
+      </Typography>
+    );
   if (t.status !== "done" || !t.completedAt) return null;
   return (
     <Typography sx={{ mt: 0.25, pl: 3, fontSize: 12, fontWeight: 500, color: "#2F6B45", ".dark &": { color: "#A9DDBB" } }}>

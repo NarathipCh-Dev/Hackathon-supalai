@@ -146,7 +146,22 @@ N=$(Q "select jsonb_array_length(onboarding.claim_notifications(500))")
 echo "6) ประเมินทดลองงาน + ส่งกลับ Manpower"
 MSITE=$(Q "select id from onboarding.staff_users where email='manager.site@demo.local'")
 expect "เริ่มงานแล้ว Check-in ได้" "$(Q "select onboarding.complete_task('$(task $BEAM MGR_CHECKIN_30)','$MSITE','web','{\"note\":\"ปรับตัวได้ดี\"}')->>'status'")" done
+P4='{"GOALS":4,"LEARNING":4,"TEAMWORK":4,"DISCIPLINE":4}'
+expect "ข้ามวันแล้วระบบจำวันที่จำลอง" "$(Q "select onboarding.app_today() = current_date + 14")" t
+expect_err "ก่อนช่วงประเมิน ให้ผ่านไม่ได้" "select onboarding.submit_probation_review('$BEAM','$MSITE','pass','$P4','ok',null,null,null)" "ยังไม่ถึงช่วงประเมิน"
+expect_err "ก่อนช่วงประเมิน ขยายเวลาไม่ได้" "select onboarding.submit_probation_review('$BEAM','$MSITE','extend','$P4','ok',current_date+200,'x',null)" "ยังไม่ถึงช่วงประเมิน"
+expect "งานประเมินบอกวันที่เริ่มประเมินได้" "$(Q "select onboarding.task_lock_reason(t) like 'ประเมินได้ตั้งแต่ %/25%' from onboarding.tasks t where id='$(task $BEAM MGR_PROBATION_REVIEW)'")" t
+expect "ก่อนช่วงประเมิน ส่งไม่ผ่านได้" "$(Q "begin; select onboarding.submit_probation_review('$BEAM','$MSITE','fail','$P4','',null,null,'ขาดงาน') is not null; rollback;" | grep -x t)" t
+Q "update onboarding.app_settings set value = to_jsonb((select onboarding.review_opens_on(probation_end_date)::text from onboarding.new_hires where id='$BEAM')) where key='demo_today'" >/dev/null
+expect "ถึงวันแรกของช่วงประเมิน = เปิดให้ประเมิน" "$(Q "select onboarding.api_new_hire_detail('$BEAM')->'probation'->>'isOpen'")" true
 expect_err "ปิดงานประเมินโดยไม่ให้คะแนนไม่ได้" "select onboarding.complete_task('$(task $BEAM MGR_PROBATION_REVIEW)','$MSITE','web',null)" "ต้องส่งแบบประเมิน"
+expect_err "งานค้าง ให้ผ่านไม่ได้" "select onboarding.submit_probation_review('$BEAM','$MSITE','pass','$P4','ok',null,null,null)" "เหลืองานค้าง"
+expect "งานค้าง ขยายเวลาได้" "$(Q "begin; select onboarding.submit_probation_review('$BEAM','$MSITE','extend','$P4','',current_date+200,'ส่งงานตรงเวลา',null) is not null; rollback;" | grep -x t)" t
+expect_err "ข้ามงานประเมินไม่ได้" "select onboarding.skip_task('$(task $BEAM MGR_PROBATION_REVIEW)','$HR','x')" "ข้ามงานประเมิน"
+# ผลที่ส่งไว้ก่อนมีกติกานี้: ตอน HR ยืนยันก็ต้องเช็ก
+expect_err "HR ยืนยันผ่านทั้งที่งานค้างไม่ได้" "begin; insert into onboarding.probation_reviews (new_hire_id, round_no, reviewer_user_id, due_date, status, outcome, submitted_at) values ('$BEAM', 9, '$MSITE', current_date, 'submitted', 'pass', now()); select onboarding.hr_confirm_probation(id, '$HR', 'ok') from onboarding.probation_reviews where round_no = 9" "เหลืองานค้าง"
+Q "select onboarding.skip_task(b.id, '$HR', 'ทดสอบ') from onboarding.probation_blockers('$BEAM') b" >/dev/null
+expect "ข้ามแล้วไม่เหลืองานกั้น" "$(Q "select onboarding.api_new_hire_detail('$BEAM')->'probation'->'blockers'")" "[]"
 expect_err "HR ประเมินแทนหัวหน้าไม่ได้" "select onboarding.submit_probation_review('$BEAM','$HR','pass','{\"GOALS\":4,\"LEARNING\":4,\"TEAMWORK\":4,\"DISCIPLINE\":4}','ok',null,null,null)" "ผู้ประเมินต้องเป็นหัวหน้า"
 expect_err "คะแนนต้องครบ 4 ด้าน" "select onboarding.submit_probation_review('$BEAM','$MSITE','pass','{\"GOALS\":4}','ok',null,null,null)" "ยังไม่ได้ให้คะแนน"
 expect_err "คนอื่นประเมินไม่ได้" "select onboarding.submit_probation_review('$BEAM','$IT','pass','{\"GOALS\":4,\"LEARNING\":4,\"TEAMWORK\":4,\"DISCIPLINE\":4}','ok',null,null,null)" "ผู้ประเมินต้องเป็นหัวหน้า"

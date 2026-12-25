@@ -75,6 +75,8 @@ export interface OnboardingTask {
   escalationLevel: number;
   completedAt: string | null;
   completedBy?: string | null;
+  /** เหตุผลที่ HR ข้ามงานนี้ */
+  skipReason?: string | null;
   completedVia?: "web" | "action_link" | "portal" | "system" | null;
   waitingFor: string[] | null;
   openIssue: string | null;
@@ -113,6 +115,8 @@ export interface NewHireDetail {
     done: number;
     total: number;
   } | null;
+  /** กติกาประเมิน: เปิดเมื่อไร และงานที่ต้องเสร็จก่อนให้ผ่าน (id งาน) */
+  probation?: { opensOn: string; isOpen: boolean; blockers: string[] } | null;
   /** ผลประเมินที่หัวหน้าส่งแล้ว รอ HR ยืนยัน */
   pendingReview?: {
     id: string;
