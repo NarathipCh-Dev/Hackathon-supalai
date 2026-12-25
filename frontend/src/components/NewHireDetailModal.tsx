@@ -35,6 +35,7 @@ import {
 import { api, formatThaiDate } from "@/lib/api";
 import { HireStatusChip, PassedBanner } from "@/components/HireStatusChip";
 import { DocumentReviewList } from "@/components/DocumentReviewList";
+import { ProbationGate } from "@/components/ProbationGate";
 import { TaskDoneNote } from "@/components/TaskDoneNote";
 import { TaskIssueNote } from "@/components/TaskIssueNote";
 import { LiquidSegmentedControl } from "@/components/LiquidSegmentedControl";
@@ -73,6 +74,8 @@ const SCORE_LABELS = {
   DISCIPLINE: "วินัย/การมาทำงาน",
 } as const;
 
+const PASS_COMMENT = "ปรับตัวได้ดี ทำงานร่วมกับทีมได้ราบรื่น ผ่านเกณฑ์ทดลองงาน";
+
 interface Props {
   hireId: string | null;
   persona: DemoPersona;
@@ -83,6 +86,8 @@ interface Props {
   } | null;
   /** สั่งเปิดแท็บ (เปลี่ยน object ทุกครั้งที่สั่ง) */
   focusTab: { tab: HireFocus } | null;
+  /** demo: ข้ามไปวันที่กำหนด */
+  onJumpToDate: (iso: string) => Promise<void>;
   onClose: () => void;
   onChanged: (toastMessage: string) => void;
   onOpenTaskComplete: (task: OnboardingTask) => void;
@@ -94,6 +99,7 @@ export function NewHireDetailModal({
   persona,
   taskPatch,
   focusTab,
+  onJumpToDate,
   onClose,
   onChanged,
   onOpenTaskComplete,
@@ -126,9 +132,7 @@ export function NewHireDetailModal({
     TEAMWORK: 5,
     DISCIPLINE: 5,
   });
-  const [probationComment, setProbationComment] = useState(
-    "ปรับตัวได้ดี ทำงานร่วมกับทีมได้ราบรื่น ผ่านเกณฑ์ทดลองงาน"
-  );
+  const [probationComment, setProbationComment] = useState(PASS_COMMENT);
   const [extendUntil, setExtendUntil] = useState("");
   const [extensionGoals, setExtensionGoals] = useState("");
   const [failReason, setFailReason] = useState("");
@@ -343,6 +347,27 @@ export function NewHireDetailModal({
         (t) => isReviewTask(t) && isOpenTask(t) && canCompleteTask(t, persona)
       )
     );
+  // ฐานข้อมูลรุ่นเก่าไม่มี probation: ไม่กั้นที่หน้าเว็บ
+  const gate = detail?.probation ?? null;
+  const reviewOpen = gate?.isOpen ?? true;
+  const passBlockers = (detail?.tasks ?? []).filter((t) => gate?.blockers.includes(t.id));
+  const outcomeAllowed = {
+    pass: reviewOpen && passBlockers.length === 0,
+    extend: reviewOpen,
+    fail: true,
+  };
+  const confirmBlocked = detail?.pendingReview?.outcome === "pass" && passBlockers.length > 0;
+
+  function pickOutcome(o: typeof outcome) {
+    setOutcome(o);
+    setProbationComment((c) => (o === "pass" ? c || PASS_COMMENT : c === PASS_COMMENT ? "" : c));
+  }
+
+  function toggleProbationForm() {
+    if (!probationOpen)
+      pickOutcome(outcomeAllowed.pass ? "pass" : outcomeAllowed.extend ? "extend" : "fail");
+    setProbationOpen((v) => !v);
+  }
 
   return (
     <Drawer
@@ -626,12 +651,34 @@ export function NewHireDetailModal({
                     variant="contained"
                     color="secondary"
                     startIcon={<Award size={16} />}
-                    onClick={() => setProbationOpen((v) => !v)}
+                    onClick={toggleProbationForm}
                   >
                     ประเมินทดลองงาน
                   </Button>
                 )}
               </Stack>
+
+              {gate &&
+                (isHr || canReview) &&
+                ["preboarding", "onboarding", "probation_extended"].includes(detail.status) &&
+                (!detail.pendingReview || confirmBlocked) &&
+                !(probationOpen && canReview) && (
+                  <ProbationGate
+                    opensOn={gate.opensOn}
+                    isOpen={reviewOpen}
+                    blockers={passBlockers}
+                    isHr={isHr}
+                    demoUser={demoUser}
+                    onJump={async () => {
+                      await onJumpToDate(gate.opensOn);
+                      await refresh();
+                    }}
+                    onSkipped={(msg) => {
+                      refreshDetail().catch(() => {});
+                      onChanged(msg);
+                    }}
+                  />
+                )}
 
               {/* ผลที่หัวหน้าส่งแล้ว รอ HR ยืนยัน */}
               {detail.pendingReview && (
@@ -665,11 +712,15 @@ export function NewHireDetailModal({
                       variant="contained"
                       size="small"
                       sx={{ mt: 1.5 }}
-                      disabled={busy}
+                      disabled={busy || confirmBlocked}
                       startIcon={<UserCheck size={14} />}
                       onClick={handleConfirmReview}
                     >
-                      {busy ? "กำลังยืนยัน..." : "ยืนยันผลและส่งกลับ Manpower"}
+                      {busy
+                        ? "กำลังยืนยัน..."
+                        : confirmBlocked
+                        ? `ยังยืนยันไม่ได้ เหลืองานค้าง ${passBlockers.length} งาน`
+                        : "ยืนยันผลและส่งกลับ Manpower"}
                     </Button>
                   )}
                 </Paper>
@@ -735,12 +786,20 @@ export function NewHireDetailModal({
                         key={o}
                         size="small"
                         variant={outcome === o ? "contained" : "outlined"}
-                        onClick={() => setOutcome(o)}
+                        disabled={!outcomeAllowed[o]}
+                        onClick={() => pickOutcome(o)}
                       >
                         {o === "pass" ? "ผ่านทดลองงาน" : o === "extend" ? "ขยายเวลา" : "ไม่ผ่าน"}
                       </Button>
                     ))}
                   </Stack>
+                  {!outcomeAllowed.pass && (
+                    <Typography sx={{ mb: 1.5, fontSize: 12, color: "text.secondary" }}>
+                      {reviewOpen
+                        ? `ให้ผ่านได้เมื่องานในแผนครบ ตอนนี้เหลือ ${passBlockers.length} งาน`
+                        : "ก่อนถึงช่วงประเมิน ส่งได้เฉพาะผลไม่ผ่าน"}
+                    </Typography>
+                  )}
                   <Grid container spacing={1.25} sx={{ mb: 1.5 }}>
                     {(Object.keys(scores) as Array<keyof typeof scores>).map((k) => (
                       <Grid size={{ xs: 6, sm: 3 }} key={k}>
@@ -803,7 +862,7 @@ export function NewHireDetailModal({
                     <Button size="small" onClick={() => setProbationOpen(false)}>
                       ยกเลิก
                     </Button>
-                    <Button type="submit" size="small" variant="contained" disabled={busy}>
+                    <Button type="submit" size="small" variant="contained" disabled={busy || !outcomeAllowed[outcome]}>
                       ส่งผลให้ HR ยืนยัน
                     </Button>
                   </Stack>
