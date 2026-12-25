@@ -64,6 +64,7 @@ export function summaryFromDetail(d: NewHireDetail): NewHireSummary {
   const docs = d.documents ?? [];
   return {
     id: d.id,
+    employeeId: d.employeeId,
     name: d.name,
     employmentType: d.employmentType,
     workMode: d.workMode,

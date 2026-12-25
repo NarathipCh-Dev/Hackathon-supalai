@@ -23,6 +23,8 @@ export interface DashboardData {
 
 export interface NewHireSummary {
   id: string;
+  /** รหัสจาก Manpower ใช้เปิดพอร์ทัลของคนนี้ */
+  employeeId?: string;
   name: string;
   employmentType: "permanent" | "contract" | "daily" | "intern" | string;
   workMode: "office" | "site" | "hybrid" | string;

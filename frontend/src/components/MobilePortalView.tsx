@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Avatar,
@@ -47,7 +47,10 @@ import { downloadBlankDocumentForm } from "@/lib/blankFormDownload";
 import {
   BENEFIT_STATUS_LABELS,
   DOC_STATUS_LABELS,
+  EMPLOYMENT_LABELS,
   STATUS_LABELS,
+  WORKMODE_LABELS,
+  type NewHireSummary,
   type PortalHomeData,
 } from "@/lib/types";
 import { useLiquidIndicator } from "@/lib/useLiquidIndicator";
@@ -71,9 +74,22 @@ const PORTAL_VIEW_KEY = "c2c-onboarding:portal";
 
 interface MobilePortalViewProps {
   standalone?: boolean;
+  /** รายชื่อจริงในระบบ (หลังบ้านส่งมา) ไม่มี = ใช้ 3 คนตัวอย่าง */
+  hires?: NewHireSummary[];
 }
 
-export function MobilePortalView({ standalone = false }: MobilePortalViewProps) {
+const PORTAL_STATUSES = [
+  "pending_confirmation",
+  "preboarding",
+  "onboarding",
+  "probation_extended",
+  "passed",
+];
+
+export function MobilePortalView({
+  standalone = false,
+  hires,
+}: MobilePortalViewProps) {
   const theme = useTheme();
   const outerDark = theme.palette.mode === "dark";
 
@@ -84,6 +100,8 @@ export function MobilePortalView({ standalone = false }: MobilePortalViewProps) 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [restored, setRestored] = useState(false);
+  // เปิดจาก QR/ลิงก์ของคนใดคนหนึ่ง: เห็นแค่ของตัวเอง ไม่มีปุ่มสลับคน
+  const [personalLink, setPersonalLink] = useState(false);
   const loadSeq = useRef(0);
 
   // Feature 1 states: AI Buddy + OCR Document Scanner + Blank Form Download toast
@@ -103,6 +121,7 @@ export function MobilePortalView({ standalone = false }: MobilePortalViewProps) 
     if (v.tab) setTab(v.tab);
     if (emp && emp.trim()) {
       setEmployeeId(emp.trim());
+      setPersonalLink(true);
     } else if (v.employeeId) {
       setEmployeeId(v.employeeId);
     }
@@ -168,6 +187,23 @@ export function MobilePortalView({ standalone = false }: MobilePortalViewProps) 
     }
   }
 
+  const hireOptions = useMemo(() => {
+    const live = (hires ?? []).filter(
+      (h) => h.employeeId && PORTAL_STATUSES.includes(h.status)
+    );
+    if (live.length === 0) return DEMO_HIRES;
+    return live.map((h) => ({
+      id: h.employeeId!,
+      short: h.name.split(" ")[0],
+      tag:
+        h.status === "pending_confirmation"
+          ? "รอ HR ยืนยัน"
+          : `${EMPLOYMENT_LABELS[h.employmentType] ?? h.employmentType} · ${
+              WORKMODE_LABELS[h.workMode] ?? h.workMode
+            }`,
+    }));
+  }, [hires]);
+
   useEffect(() => {
     if (!restored) return;
     loadPortal(employeeId);
@@ -192,7 +228,7 @@ export function MobilePortalView({ standalone = false }: MobilePortalViewProps) 
   const docsTotal = data?.documents?.length ?? 0;
 
   const activeHireMeta =
-    DEMO_HIRES.find((h) => h.id === employeeId) ?? {
+    hireOptions.find((h) => h.id === employeeId) ?? {
       id: employeeId,
       short: data?.name?.split(" ")[0] ?? employeeId,
       tag: "พนักงานใหม่",
@@ -361,7 +397,7 @@ export function MobilePortalView({ standalone = false }: MobilePortalViewProps) 
       </Stack>
 
       {/* Quick Demo Switcher on Standalone /portal */}
-      {standalone && (
+      {standalone && !personalLink && (
         <Stack
           direction="row"
           spacing={0.75}
@@ -1289,7 +1325,7 @@ export function MobilePortalView({ standalone = false }: MobilePortalViewProps) 
         </Box>
 
         <Stack direction="row" flexWrap="wrap" gap={1} alignItems="center">
-          {DEMO_HIRES.map((h) => (
+          {hireOptions.map((h) => (
             <Button
               key={h.id}
               size="small"
