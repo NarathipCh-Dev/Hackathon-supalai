@@ -17,6 +17,7 @@ import {
 } from "@mui/material";
 import { X, CheckCircle2, Copy, Check, ExternalLink } from "lucide-react";
 import { api } from "@/lib/api";
+import { buildEvidence, evidenceField } from "@/lib/evidence";
 import type { OnboardingTask } from "@/lib/types";
 import { LiquidSegmentedControl } from "@/components/LiquidSegmentedControl";
 
@@ -57,14 +58,7 @@ export function CompleteTaskModal({
   }, [task, issueOnly]);
 
   const activeTask = task ?? cachedTask;
-  const isAccount = activeTask?.code.includes("ACCOUNT") ?? false;
-  const isLaptop =
-    (activeTask?.code.includes("LAPTOP") || activeTask?.code.includes("EQUIP")) ??
-    false;
-  const isScore = activeTask?.evidenceType === "score";
-  const needsEvidence = Boolean(
-    activeTask?.evidenceType && activeTask.evidenceType !== "none"
-  );
+  const field = evidenceField(activeTask?.code, activeTask?.evidenceType);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -73,21 +67,7 @@ export function CompleteTaskModal({
     setError(null);
     try {
       if (mode === "complete") {
-        let evidence: Record<string, unknown> | undefined;
-        if (needsEvidence || fieldValue.trim()) {
-          if (isAccount) {
-            evidence = {
-              companyEmail: fieldValue.trim() || "new.hire@company.example",
-            };
-          } else if (isLaptop) {
-            evidence = { serial: fieldValue.trim() || "PF3X-0001" };
-          } else if (isScore) {
-            evidence = { score: Number(fieldValue) };
-          } else {
-            evidence = { note: fieldValue.trim() || "ดำเนินการเรียบร้อย" };
-          }
-        }
-        await api.completeTask(demoUser, activeTask.id, evidence);
+        await api.completeTask(demoUser, activeTask.id, buildEvidence(field, fieldValue));
         onDone(`ปิดงาน "${activeTask.title}" เรียบร้อยแล้ว`, {
           taskId: activeTask.id,
           status: "done",
@@ -166,29 +146,13 @@ export function CompleteTaskModal({
           {mode === "complete" ? (
             <TextField
               fullWidth
-              required={needsEvidence}
-              type={isScore ? "number" : "text"}
-              slotProps={isScore ? { htmlInput: { min: 0, max: 100 } } : undefined}
-              label={
-                isAccount
-                  ? "อีเมลบริษัทที่สร้างให้ (หลักฐาน)"
-                  : isLaptop
-                  ? "Serial Number อุปกรณ์ (หลักฐาน)"
-                  : isScore
-                  ? "คะแนนสอบ 0-100 (หลักฐาน)"
-                  : needsEvidence
-                  ? `หลักฐาน (${activeTask?.evidenceType})`
-                  : "บันทึกเพิ่มเติม (ไม่บังคับ)"
+              required={field.required}
+              type={field.type}
+              slotProps={
+                field.type === "number" ? { htmlInput: { min: 0, max: 100 } } : undefined
               }
-              placeholder={
-                isAccount
-                  ? "เช่น palm.s@company.example"
-                  : isLaptop
-                  ? "เช่น PF3X-0001"
-                  : isScore
-                  ? "เช่น 85"
-                  : "ระบุรายละเอียดหลักฐาน..."
-              }
+              label={field.label}
+              placeholder={field.placeholder}
               value={fieldValue}
               onChange={(e) => setFieldValue(e.target.value)}
             />
@@ -273,7 +237,7 @@ export function ActionLinkResultModal({
               ลิงก์กดทำเสร็จ (ไม่ต้อง Login)
             </Typography>
             <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-              ส่งให้ผู้รับงานทางอีเมล / Google Chat · ใช้ได้ครั้งเดียว
+              ส่งให้ผู้รับผิดชอบทางแชทหรืออีเมล · ใช้ได้ครั้งเดียว ภายใน 72 ชั่วโมง
             </Typography>
           </Box>
           <IconButton size="small" onClick={onClose}>

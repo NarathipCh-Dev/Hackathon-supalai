@@ -6,11 +6,9 @@ import {
   Box,
   Button,
   ButtonBase,
-  Checkbox,
   Chip,
   Dialog,
   Divider,
-  FormControlLabel,
   Grid,
   Grow,
   IconButton,
@@ -49,6 +47,7 @@ import {
   hireExtras,
   isOpenTask,
   isReviewTask,
+  linkButtonLabel,
   readinessText,
   summaryFromDetail,
   taskOwnerLabel,
@@ -76,6 +75,13 @@ import {
   MonochromeBarChart,
 } from "@/components/TalmoCharts";
 import { NewHireDetailModal } from "@/components/NewHireDetailModal";
+import { TaskDoneNote } from "@/components/TaskDoneNote";
+import {
+  DEFAULT_TASK_FILTER,
+  TaskFilters,
+  filterTasks,
+  type TaskFilter,
+} from "@/components/TaskFilters";
 import { TaskIssueNote } from "@/components/TaskIssueNote";
 import { HireAttention } from "@/components/HireAttention";
 import { ImportHireModal } from "@/components/ImportHireModal";
@@ -95,7 +101,7 @@ interface SavedView {
   tab: ActiveTab;
   persona: string;
   team: string;
-  includeDone: boolean;
+  taskFilter: TaskFilter;
   metric: ReportMetricTab;
   weeks: 6 | 12;
   hireId: string | null;
@@ -125,7 +131,7 @@ export default function OnboardingApp() {
   const [reportMetric, setReportMetric] = useState<ReportMetricTab>("readiness");
   const [weeksSpan, setWeeksSpan] = useState<6 | 12>(12);
   const [selectedTeam, setSelectedTeam] = useState<string>("MY");
-  const [includeDoneTasks, setIncludeDoneTasks] = useState(false);
+  const [taskFilter, setTaskFilter] = useState<TaskFilter>(DEFAULT_TASK_FILTER);
 
   // Backend data
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
@@ -166,7 +172,7 @@ export default function OnboardingApp() {
     if (persona) setCurrentPersona(persona);
     if (v.tab && TABS.includes(v.tab)) setActiveTab(v.tab);
     if (v.team) setSelectedTeam(v.team);
-    if (typeof v.includeDone === "boolean") setIncludeDoneTasks(v.includeDone);
+    if (v.taskFilter) setTaskFilter({ ...DEFAULT_TASK_FILTER, ...v.taskFilter });
     if (v.metric) setReportMetric(v.metric);
     if (v.weeks === 6 || v.weeks === 12) setWeeksSpan(v.weeks);
     if (v.hireId) setSelectedHireId(v.hireId);
@@ -182,7 +188,7 @@ export default function OnboardingApp() {
       tab: activeTab,
       persona: currentPersona.email,
       team: selectedTeam,
-      includeDone: includeDoneTasks,
+      taskFilter,
       metric: reportMetric,
       weeks: weeksSpan,
       hireId: selectedHireId,
@@ -195,7 +201,7 @@ export default function OnboardingApp() {
     activeTab,
     currentPersona.email,
     selectedTeam,
-    includeDoneTasks,
+    taskFilter,
     reportMetric,
     weeksSpan,
     selectedHireId,
@@ -307,9 +313,14 @@ export default function OnboardingApp() {
     (msg: string, patch: TaskPatch) => {
       const apply = (t: OnboardingTask) =>
         t.id === patch.taskId
-          ? { ...t, status: patch.status, openIssue: patch.openIssue }
+          ? {
+              ...t,
+              status: patch.status,
+              openIssue: patch.openIssue,
+              completedAt: patch.status === "done" ? new Date().toISOString() : t.completedAt,
+            }
           : t;
-      setMyTasks((prev) => prev.map(apply).filter(isOpenTask));
+      setMyTasks((prev) => prev.map(apply));
       setTeamTasksMap((prev) =>
         Object.fromEntries(
           Object.entries(prev).map(([k, list]) => [k, list.map(apply)])
@@ -658,16 +669,15 @@ export default function OnboardingApp() {
     setSelectedHireId(hireId);
   }, []);
 
-  const displayedTasks = useMemo(() => {
-    const raw =
-      selectedTeam === "MY"
-        ? myTasks
-        : selectedTeam === "ALL"
-        ? allTeamTasks
-        : teamTasksMap[selectedTeam] ?? [];
-    if (includeDoneTasks) return raw;
-    return raw.filter((t) => t.status !== "done" && t.status !== "skipped");
-  }, [selectedTeam, myTasks, allTeamTasks, teamTasksMap, includeDoneTasks]);
+  const scopeTasks =
+    selectedTeam === "MY"
+      ? myTasks
+      : selectedTeam === "ALL"
+      ? allTeamTasks
+      : teamTasksMap[selectedTeam] ?? [];
+  const displayedTasks = filterTasks(scopeTasks, taskFilter);
+  // ตัวเลขบนปุ่มฝ่าย = จำนวนที่จะเห็นเมื่อกด ตามตัวกรองที่เลือกอยู่
+  const countShown = (list: OnboardingTask[]) => filterTasks(list, taskFilter).length;
 
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -1297,23 +1307,9 @@ export default function OnboardingApp() {
                     งานเตรียมความพร้อม
                   </Typography>
                   <Typography sx={{ mt: 0.5, fontSize: 13.5, color: "text.secondary" }}>
-                    มุมมองของ {currentPersona.label} ({currentPersona.roleLabel}) · บังคับลำดับงานและสร้างลิงก์กดทำเสร็จได้
+                    มุมมองของ {currentPersona.label} ({currentPersona.roleLabel})
                   </Typography>
                 </Box>
-
-                <Paper variant="outlined" sx={{ px: 1.5, borderRadius: 9999 }}>
-                  <FormControlLabel
-                    control={
-                      <Checkbox
-                        size="small"
-                        checked={includeDoneTasks}
-                        onChange={(e) => setIncludeDoneTasks(e.target.checked)}
-                      />
-                    }
-                    label={<Typography sx={{ fontSize: 12.5 }}>แสดงงานที่เสร็จแล้ว</Typography>}
-                    sx={{ m: 0 }}
-                  />
-                </Paper>
               </Stack>
 
               <Stack direction="row" flexWrap="wrap" gap={1}>
@@ -1322,7 +1318,7 @@ export default function OnboardingApp() {
                   variant={selectedTeam === "MY" ? "contained" : "outlined"}
                   onClick={() => setSelectedTeam("MY")}
                 >
-                  งานของฉัน ({myTasks.length})
+                  งานของฉัน ({countShown(myTasks)})
                 </Button>
                 {currentPersona.isHr && (
                   <Button
@@ -1330,7 +1326,7 @@ export default function OnboardingApp() {
                     variant={selectedTeam === "ALL" ? "contained" : "outlined"}
                     onClick={() => setSelectedTeam("ALL")}
                   >
-                    ทุกฝ่าย ({allTeamTasks.length})
+                    ทุกฝ่าย ({countShown(allTeamTasks)})
                   </Button>
                 )}
                 {TEAM_CODES.filter(
@@ -1344,15 +1340,22 @@ export default function OnboardingApp() {
                     variant={selectedTeam === tc.code ? "contained" : "outlined"}
                     onClick={() => setSelectedTeam(tc.code)}
                   >
-                    {tc.label} ({(teamTasksMap[tc.code] ?? []).length})
+                    {tc.label} ({countShown(teamTasksMap[tc.code] ?? [])})
                   </Button>
                 ))}
               </Stack>
 
+              <TaskFilters
+                tasks={scopeTasks}
+                hires={newHires}
+                value={taskFilter}
+                onChange={setTaskFilter}
+              />
+
               <Paper variant="outlined" sx={{ borderRadius: "20px", overflow: "hidden" }}>
                 {displayedTasks.length === 0 ? (
                   <Typography sx={{ py: 6, textAlign: "center", fontSize: 13.5, color: "text.secondary" }}>
-                    ไม่มีงานค้างในหมวดนี้
+                    ไม่มีงานที่ตรงกับตัวกรองนี้
                   </Typography>
                 ) : (
                   displayedTasks.map((t, idx) => {
@@ -1407,6 +1410,7 @@ export default function OnboardingApp() {
                               {t.lockReason && ` · ${t.lockReason}`}
                             </Typography>
                             <TaskIssueNote task={t} />
+                            <TaskDoneNote task={t} />
                           </Box>
 
                           {isOpenTask(t) && (
@@ -1418,7 +1422,7 @@ export default function OnboardingApp() {
                                   startIcon={<Link2 size={14} />}
                                   onClick={() => handleGenerateActionLink(t)}
                                 >
-                                  ลิงก์ทำเสร็จ
+                                  {linkButtonLabel(t, currentPersona)}
                                 </Button>
                               )}
                               {isReviewTask(t) && canCompleteTask(t, currentPersona) && (

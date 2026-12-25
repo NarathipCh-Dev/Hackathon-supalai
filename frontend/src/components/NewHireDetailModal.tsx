@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import { api, formatThaiDate } from "@/lib/api";
 import { DocumentReviewList } from "@/components/DocumentReviewList";
+import { TaskDoneNote } from "@/components/TaskDoneNote";
 import { TaskIssueNote } from "@/components/TaskIssueNote";
 import { LiquidSegmentedControl } from "@/components/LiquidSegmentedControl";
 import {
@@ -51,6 +52,7 @@ import {
   countTasks,
   isOpenTask,
   isReviewTask,
+  linkButtonLabel,
   taskOwnerLabel,
 } from "@/lib/taskAccess";
 import { pollWhileVisible } from "@/lib/viewState";
@@ -867,12 +869,13 @@ export function NewHireDetailModal({
                             {t.lockReason && ` · ${t.lockReason}`}
                           </Typography>
                           <TaskIssueNote task={t} />
+                          <TaskDoneNote task={t} />
                         </Box>
 
                         {isOpenTask(t) && (
                           <Stack direction="row" spacing={0.75} alignItems="center">
                             {canCreateLink(t, persona) && (
-                              <Tooltip title="สร้างลิงก์กดทำเสร็จส่งให้ผู้รับผิดชอบ (ไม่ต้อง login)">
+                              <Tooltip title={`${linkButtonLabel(t, persona)} (ไม่ต้อง login)`}>
                                 <IconButton
                                   size="small"
                                   onClick={() => onGenerateActionLink(t)}

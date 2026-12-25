@@ -74,7 +74,11 @@ expect "อีเมลบริษัทถูกบันทึก" "$(Q "sele
 expect "ทำซ้ำได้ผลเดิม" "$(Q "select onboarding.complete_task('$ACC','$IT','web','{\"x\":1}')->>'alreadyDone'")" true
 TOKEN=$(Q "select onboarding.create_action_link('$LAPTOP','$IT','complete')")
 expect "ดูงานจากลิงก์" "$(Q "select onboarding.use_action_link('$TOKEN','view',null,null)->>'title'")" "ส่งมอบโน้ตบุ๊ก + เปิดสิทธิ์ระบบภายใน"
+expect "ลิงก์ให้เลือกชื่อเฉพาะคนในทีม" "$(Q "select jsonb_array_length(onboarding.use_action_link('$TOKEN','view',null,null)->'people')")" 2
+expect_err "ลิงก์ต้องระบุคนทำ" "select onboarding.use_action_link('$TOKEN','complete','{\"serial\":\"X\"}',null,null)" "เลือกชื่อผู้ทำงาน"
+expect_err "คนนอกทีมใช้ลิงก์ไม่ได้" "select onboarding.use_action_link('$TOKEN','complete','{\"serial\":\"X\"}',null,'$GA')" "ไม่ใช่ผู้รับผิดชอบ"
 expect "ปิดงานจากลิงก์" "$(Q "select onboarding.use_action_link('$TOKEN','complete','{\"serial\":\"PF3X-0001\"}',null)->>'readinessPct'")" 40
+expect "บอกได้ว่าใครปิดและปิดทางไหน" "$(Q "select (x->>'completedBy')||'/'||(x->>'completedVia') from (select onboarding.api_task_json(t) x from onboarding.tasks t where id='$LAPTOP') q")" "พี่เอ็ม (IT)/action_link"
 expect_err "ลิงก์ใช้ซ้ำไม่ได้" "select onboarding.use_action_link('$TOKEN','complete','{\"serial\":\"Y\"}',null)" "ถูกใช้ไปแล้ว"
 expect "ลิงก์ผิดไม่พบ" "$($P obt -c "select onboarding.use_action_link('nope','view',null,null)" 2>&1 | grep -c 'ลิงก์ไม่ถูกต้อง')" 1
 expect "เก็บแค่ hash ของ token" "$(Q "select count(*) from onboarding.action_links where token_hash='$TOKEN'")" 0

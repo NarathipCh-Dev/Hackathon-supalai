@@ -27,7 +27,7 @@ import {
   User,
   Users,
 } from "lucide-react";
-import { formatThaiDate } from "@/lib/api";
+import { formatThaiDate, formatThaiDateTime } from "@/lib/api";
 import { countTodo } from "@/lib/taskAccess";
 import type { NotificationItem } from "@/lib/types";
 import { LiquidSegmentedControl } from "@/components/LiquidSegmentedControl";
@@ -190,18 +190,6 @@ function formatNotification(n: NotificationItem): FormattedNotif {
       };
     }
   }
-}
-
-function formatThaiTime(iso: string | null | undefined): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  const datePart = formatThaiDate(iso);
-  const timePart = d.toLocaleTimeString("th-TH", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-  return `${datePart} · ${timePart} น.`;
 }
 
 interface NotificationsViewProps {
@@ -509,7 +497,7 @@ export const NotificationsView = React.memo(function NotificationsView({
                       className="tabular-nums"
                       sx={{ fontSize: 11.5, color: "text.secondary" }}
                     >
-                      {formatThaiTime(raw.createdAt)}
+                      {formatThaiDateTime(raw.createdAt)}
                     </Typography>
                     {raw.newHireId && raw.area && (
                       <Button
