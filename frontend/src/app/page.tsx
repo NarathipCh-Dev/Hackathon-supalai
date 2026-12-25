@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Box,
@@ -43,6 +43,14 @@ import {
 import { api, addDaysIso, formatThaiDate } from "@/lib/api";
 import { useColorMode } from "@/theme/ThemeRegistry";
 import {
+  canCompleteTask,
+  canCreateLink,
+  isOpenTask,
+  summaryFromDetail,
+  taskOwnerLabel,
+} from "@/lib/taskAccess";
+import { pollWhileVisible, readView, saveView } from "@/lib/viewState";
+import {
   DEMO_PERSONAS,
   EMPLOYMENT_LABELS,
   STATUS_LABELS,
@@ -73,6 +81,25 @@ import { NotificationsView } from "@/components/NotificationsView";
 
 type ReportMetricTab = "readiness" | "tasks" | "ontime" | "plan119";
 
+const VIEW_KEY = "c2c-onboarding:view";
+const TABS: ActiveTab[] = ["overview", "new-hires", "tasks", "notifications", "portal"];
+
+interface SavedView {
+  tab: ActiveTab;
+  persona: string;
+  team: string;
+  includeDone: boolean;
+  metric: ReportMetricTab;
+  weeks: 6 | 12;
+  hireId: string | null;
+}
+
+/** งานที่เพิ่งปิด/แจ้งปัญหา ใช้อัปเดตหน้าจอทันทีโดยไม่ต้องรอโหลดใหม่ */
+interface TaskPatch {
+  taskId: string;
+  status: "done" | "blocked";
+}
+
 export default function OnboardingApp() {
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
@@ -98,7 +125,6 @@ export default function OnboardingApp() {
     Record<string, OnboardingTask[]>
   >({});
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
-  const [loading, setLoading] = useState(true);
   const [simulating, setSimulating] = useState(false);
   const [backendError, setBackendError] = useState<string | null>(null);
 
@@ -115,6 +141,46 @@ export default function OnboardingApp() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [toast, setToast] = useState<string | null>(null);
+  const [taskPatch, setTaskPatch] = useState<TaskPatch | null>(null);
+  const [restored, setRestored] = useState(false);
+  const loadSeq = useRef(0);
+
+  // กด F5 แล้วกลับมาหน้าเดิม (อ่านหลัง mount เพื่อไม่ให้ HTML จาก server ต่างจาก client)
+  useEffect(() => {
+    const v = readView<SavedView>(VIEW_KEY);
+    const persona = DEMO_PERSONAS.find((x) => x.email === v.persona);
+    if (persona) setCurrentPersona(persona);
+    if (v.tab && TABS.includes(v.tab)) setActiveTab(v.tab);
+    if (v.team) setSelectedTeam(v.team);
+    if (typeof v.includeDone === "boolean") setIncludeDoneTasks(v.includeDone);
+    if (v.metric) setReportMetric(v.metric);
+    if (v.weeks === 6 || v.weeks === 12) setWeeksSpan(v.weeks);
+    if (v.hireId) setSelectedHireId(v.hireId);
+    setRestored(true);
+  }, []);
+
+  useEffect(() => {
+    if (!restored) return;
+    const view: SavedView = {
+      tab: activeTab,
+      persona: currentPersona.email,
+      team: selectedTeam,
+      includeDone: includeDoneTasks,
+      metric: reportMetric,
+      weeks: weeksSpan,
+      hireId: selectedHireId,
+    };
+    saveView(VIEW_KEY, view);
+  }, [
+    restored,
+    activeTab,
+    currentPersona.email,
+    selectedTeam,
+    includeDoneTasks,
+    reportMetric,
+    weeksSpan,
+    selectedHireId,
+  ]);
 
   const showToast = useCallback((msg: string) => setToast(msg), []);
 
@@ -134,12 +200,14 @@ export default function OnboardingApp() {
   }, []);
 
   const loadAll = useCallback(
-    async (persona: DemoPersona = currentPersona) => {
-      setLoading(true);
-      setBackendError(null);
+    async (persona: DemoPersona = currentPersona, silent = false) => {
+      // ถ้ามีการโหลดรอบใหม่กว่า ให้ทิ้งผลรอบเก่า ไม่ให้ข้อมูลเก่าทับของใหม่
+      const seq = ++loadSeq.current;
+      const stale = () => seq !== loadSeq.current;
+      if (!silent) setBackendError(null);
       try {
-        const myT = await api.getMyTasks(persona.email);
-        setMyTasks(myT ?? []);
+        const myT = (await api.getMyTasks(persona.email)) ?? [];
+        if (stale()) return;
 
         if (persona.isHr) {
           const [dash, hires, notifs, ...teamLists] = await Promise.all([
@@ -150,6 +218,8 @@ export default function OnboardingApp() {
               api.getTeamTasks(persona.email, tc.code, true)
             ),
           ]);
+          if (stale()) return;
+          setMyTasks(myT);
           setDashboard(dash);
           setNewHires(hires ?? []);
           setNotifications(notifs ?? []);
@@ -168,20 +238,57 @@ export default function OnboardingApp() {
             );
             nextMap[persona.defaultTeam] = list ?? [];
           }
+          const hireIds = new Set(
+            [...myT, ...Object.values(nextMap).flat()].flatMap((t) =>
+              t.newHireId ? [t.newHireId] : []
+            )
+          );
+          const details = await Promise.all(
+            [...hireIds].map((id) => api.getNewHireDetail(persona.email, id))
+          );
+          if (stale()) return;
+          setMyTasks(myT);
           setTeamTasksMap(nextMap);
+          setNewHires(
+            details
+              .map(summaryFromDetail)
+              .sort((a, b) => a.startDate.localeCompare(b.startDate))
+          );
+          // ข้อมูลชุดนี้เป็นของ HR เท่านั้น ห้ามค้างจากบัญชีก่อนหน้า
+          setDashboard(null);
+          setNotifications([]);
         }
+        setBackendError(null);
       } catch (err) {
-        setBackendError((err as Error).message);
-      } finally {
-        setLoading(false);
+        // รอบอัปเดตเบื้องหลังล้มเหลว: คงข้อมูลเดิมไว้ รอบหน้าลองใหม่เอง
+        if (!stale() && !silent) setBackendError((err as Error).message);
       }
     },
     [currentPersona]
   );
 
   useEffect(() => {
+    if (!restored) return;
     loadAll(currentPersona);
-  }, [currentPersona, loadAll]);
+    return pollWhileVisible(() => loadAll(currentPersona, true));
+  }, [restored, currentPersona, loadAll]);
+
+  const handleTaskDone = useCallback(
+    (msg: string, patch: TaskPatch) => {
+      const apply = (t: OnboardingTask) =>
+        t.id === patch.taskId ? { ...t, status: patch.status } : t;
+      setMyTasks((prev) => prev.map(apply).filter(isOpenTask));
+      setTeamTasksMap((prev) =>
+        Object.fromEntries(
+          Object.entries(prev).map(([k, list]) => [k, list.map(apply)])
+        )
+      );
+      setTaskPatch(patch);
+      loadAll();
+      showToast(msg);
+    },
+    [loadAll, showToast]
+  );
 
   const handleSelectPersona = useCallback(
     (p: DemoPersona) => {
@@ -531,7 +638,15 @@ export default function OnboardingApp() {
   );
 
   return (
-    <Box sx={{ position: "relative", minHeight: "100vh", width: "100%" }}>
+    <Box
+      sx={{
+        position: "relative",
+        minHeight: "100vh",
+        width: "100%",
+        // ซ่อนจนกว่าจะรู้หน้าล่าสุด ไม่ให้หน้า Reports แวบขึ้นมาก่อน
+        visibility: restored ? "visible" : "hidden",
+      }}
+    >
       {/* Ambient Supalai Prestige Gold & Navy Mist */}
       <Box aria-hidden className="ambient-aura" />
 
@@ -1204,7 +1319,7 @@ export default function OnboardingApp() {
                               >
                                 {t.title}
                               </Typography>
-                              {t.team && <Chip size="small" label={t.team} sx={{ height: 22, fontSize: 10.5 }} />}
+                              <Chip size="small" label={taskOwnerLabel(t)} sx={{ height: 22, fontSize: 10.5 }} />
                               {t.blocksDay1 && (
                                 <Chip
                                   size="small"
@@ -1226,23 +1341,37 @@ export default function OnboardingApp() {
                             </Typography>
                           </Box>
 
-                          {t.status !== "done" && t.status !== "skipped" && (
+                          {isOpenTask(t) && (
                             <Stack direction="row" spacing={1}>
-                              <Button
-                                size="small"
-                                variant="outlined"
-                                startIcon={<Link2 size={14} />}
-                                onClick={() => handleGenerateActionLink(t)}
-                              >
-                                ลิงก์ทำเสร็จ
-                              </Button>
-                              <Button
-                                size="small"
-                                variant="contained"
-                                onClick={() => setCompletingTask(t)}
-                              >
-                                ปิดงาน / แจ้งปัญหา
-                              </Button>
+                              {canCreateLink(t, currentPersona) && (
+                                <Button
+                                  size="small"
+                                  variant="outlined"
+                                  startIcon={<Link2 size={14} />}
+                                  onClick={() => handleGenerateActionLink(t)}
+                                >
+                                  ลิงก์ทำเสร็จ
+                                </Button>
+                              )}
+                              {canCompleteTask(t, currentPersona) ? (
+                                <Button
+                                  size="small"
+                                  variant="contained"
+                                  onClick={() => setCompletingTask(t)}
+                                >
+                                  ปิดงาน / แจ้งปัญหา
+                                </Button>
+                              ) : (
+                                currentPersona.isHr && (
+                                  <Button
+                                    size="small"
+                                    variant="outlined"
+                                    onClick={() => setCompletingTask(t)}
+                                  >
+                                    แจ้งปัญหา
+                                  </Button>
+                                )
+                              )}
                             </Stack>
                           )}
                         </Stack>
@@ -1278,8 +1407,8 @@ export default function OnboardingApp() {
       {/* Modals & Drawer (All Pure MUI 7 Dialog / Drawer!) */}
       <NewHireDetailModal
         hireId={selectedHireId}
-        demoUser={currentPersona.email}
-        isHr={Boolean(currentPersona.isHr)}
+        persona={currentPersona}
+        taskPatch={taskPatch}
         onClose={() => setSelectedHireId(null)}
         onChanged={(msg) => {
           loadAll();
@@ -1301,11 +1430,11 @@ export default function OnboardingApp() {
       <CompleteTaskModal
         task={completingTask}
         demoUser={currentPersona.email}
+        issueOnly={Boolean(
+          completingTask && !canCompleteTask(completingTask, currentPersona)
+        )}
         onClose={() => setCompletingTask(null)}
-        onDone={(msg) => {
-          loadAll();
-          showToast(msg);
-        }}
+        onDone={handleTaskDone}
       />
 
       <ActionLinkResultModal
@@ -1418,7 +1547,8 @@ export default function OnboardingApp() {
                   <ButtonBase
                     key={t.id}
                     onClick={() => {
-                      setCompletingTask(t);
+                      if (isOpenTask(t)) setCompletingTask(t);
+                      else if (t.newHireId) setSelectedHireId(t.newHireId);
                       setSearchOpen(false);
                     }}
                     sx={{

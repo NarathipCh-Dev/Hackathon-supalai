@@ -582,6 +582,42 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------------
+-- ใครปิดงานไหนได้ (กติกาเดียวใช้ทั้ง API, ลิงก์ทำเสร็จ และหน้าเว็บ)
+--   team     -> สมาชิกของทีมนั้น
+--   manager  -> หัวหน้าของน้องคนนั้น
+--   buddy    -> Buddy ของน้องคนนั้น (ยังไม่เลือก Buddy = หัวหน้าทำแทน)
+--   new_hire -> HR ตรวจรับแทน (พอร์ทัลยังไม่มีปุ่มส่งงาน)
+--   hr/system-> HR
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION onboarding.is_hr(p_user uuid) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+  SELECT EXISTS (SELECT 1 FROM onboarding.user_roles
+                  WHERE user_id = p_user AND role_code IN ('HR', 'HR_ADMIN') AND revoked_at IS NULL);
+$$;
+
+-- คนรับผิดชอบรายบุคคลของงานหัวหน้า/Buddy (งานของทีมหรือของ HR คืน null)
+CREATE OR REPLACE FUNCTION onboarding.task_owner_user(t onboarding.tasks) RETURNS uuid
+LANGUAGE sql STABLE AS $$
+  SELECT CASE t.owner_type
+           WHEN 'manager' THEN coalesce(t.assignee_user_id, h.manager_user_id)
+           WHEN 'buddy'   THEN coalesce(t.assignee_user_id, h.buddy_user_id, h.manager_user_id)
+         END
+  FROM onboarding.new_hires h WHERE h.id = t.new_hire_id;
+$$;
+
+CREATE OR REPLACE FUNCTION onboarding.can_complete_task(t onboarding.tasks, p_user uuid) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+  SELECT CASE
+           WHEN t.owner_type = 'team' THEN
+             EXISTS (SELECT 1 FROM onboarding.support_team_members m
+                      WHERE m.team_id = t.owner_team_id AND m.user_id = p_user)
+           WHEN t.owner_type IN ('manager', 'buddy') AND onboarding.task_owner_user(t) IS NOT NULL THEN
+             onboarding.task_owner_user(t) = p_user
+           ELSE onboarding.is_hr(p_user)
+         END;
+$$;
+
+-- ---------------------------------------------------------------------
 -- งาน: ทำเสร็จ / ข้าม / แจ้งปัญหา
 -- ---------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION onboarding.complete_task(p_task uuid, p_by uuid, p_via text, p_evidence jsonb) RETURNS jsonb
@@ -592,6 +628,10 @@ DECLARE
 BEGIN
   SELECT * INTO t FROM onboarding.tasks WHERE id = p_task FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'ไม่พบงาน' USING ERRCODE = 'OB404'; END IF;
+  -- p_by = null คือระบบทำเอง
+  IF p_by IS NOT NULL AND NOT onboarding.can_complete_task(t, p_by) THEN
+    RAISE EXCEPTION 'ปิดงานนี้ไม่ได้ เพราะไม่ใช่งานในหน้าที่ของคุณ' USING ERRCODE = 'OB403';
+  END IF;
   IF t.status = 'done' THEN
     RETURN jsonb_build_object('taskId', t.id, 'status', 'done', 'alreadyDone', true);
   END IF;
@@ -662,6 +702,9 @@ BEGIN
   IF coalesce(trim(p_body), '') = '' THEN RAISE EXCEPTION 'ต้องเขียนรายละเอียดปัญหา' USING ERRCODE = 'OB400'; END IF;
   SELECT * INTO t FROM onboarding.tasks WHERE id = p_task FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'ไม่พบงาน' USING ERRCODE = 'OB404'; END IF;
+  IF p_by IS NOT NULL AND NOT onboarding.can_complete_task(t, p_by) AND NOT onboarding.is_hr(p_by) THEN
+    RAISE EXCEPTION 'แจ้งปัญหาได้เฉพาะผู้รับผิดชอบงานหรือ HR' USING ERRCODE = 'OB403';
+  END IF;
   IF t.status NOT IN ('pending', 'in_progress', 'blocked') THEN
     RAISE EXCEPTION 'แจ้งปัญหาได้เฉพาะงานที่ยังเปิดอยู่' USING ERRCODE = 'OB409';
   END IF;
@@ -677,13 +720,30 @@ END $$;
 
 -- ---------------------------------------------------------------------
 -- ลิงก์ทำงานจากอีเมล/Google Chat (ไม่ต้อง login) — เก็บเฉพาะ hash ของ token
+-- ลิงก์ผูกกับผู้รับผิดชอบงาน: HR สร้างให้ฝ่ายอื่นได้ แต่ระบบบันทึกว่าผู้รับผิดชอบเป็นคนปิด
 -- ---------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION onboarding.create_action_link(p_task uuid, p_user uuid, p_action text) RETURNS text
 LANGUAGE plpgsql AS $$
-DECLARE v_token text := encode(gen_random_bytes(24), 'hex');
+DECLARE
+  v_token text := encode(gen_random_bytes(24), 'hex');
+  t       onboarding.tasks%ROWTYPE;
+  v_owner uuid := p_user;
 BEGIN
+  SELECT * INTO t FROM onboarding.tasks WHERE id = p_task;
+  IF NOT FOUND THEN RAISE EXCEPTION 'ไม่พบงาน' USING ERRCODE = 'OB404'; END IF;
+  IF NOT onboarding.can_complete_task(t, p_user) THEN
+    IF NOT onboarding.is_hr(p_user) THEN
+      RAISE EXCEPTION 'สร้างลิงก์ได้เฉพาะงานในหน้าที่ของคุณ' USING ERRCODE = 'OB403';
+    END IF;
+    v_owner := coalesce(onboarding.task_owner_user(t),
+                        (SELECT m.user_id FROM onboarding.support_team_members m
+                          WHERE m.team_id = t.owner_team_id ORDER BY m.is_lead DESC, m.user_id LIMIT 1));
+    IF v_owner IS NULL THEN
+      RAISE EXCEPTION 'งานนี้ยังไม่มีผู้รับผิดชอบ' USING ERRCODE = 'OB422';
+    END IF;
+  END IF;
   INSERT INTO onboarding.action_links (token_hash, task_id, user_id, action, expires_at)
-  VALUES (encode(digest(v_token, 'sha256'), 'hex'), p_task, p_user, p_action,
+  VALUES (encode(digest(v_token, 'sha256'), 'hex'), p_task, v_owner, p_action,
           now() + make_interval(hours => onboarding.setting_int('action_link_ttl_hours', 72)));
   RETURN v_token;
 END $$;
@@ -1042,7 +1102,8 @@ LANGUAGE sql STABLE AS $$
   SELECT jsonb_build_object(
     'id', t.id, 'code', t.code, 'title', t.title_th, 'status', t.status,
     'ownerType', t.owner_type, 'team', (SELECT code FROM onboarding.support_teams WHERE id = t.owner_team_id),
-    'assignee', (SELECT display_name FROM onboarding.staff_users WHERE id = t.assignee_user_id),
+    'assignee', (SELECT display_name FROM onboarding.staff_users WHERE id = coalesce(onboarding.task_owner_user(t), t.assignee_user_id)),
+    'ownerEmail', (SELECT email FROM onboarding.staff_users WHERE id = onboarding.task_owner_user(t)),
     'dueDate', t.due_date, 'daysOverdue', CASE WHEN t.status IN ('pending','in_progress','blocked') AND t.due_date < current_date
                                                THEN current_date - t.due_date ELSE 0 END,
     'blocksDay1', t.blocks_day1, 'evidenceType', t.evidence_type, 'evidence', t.evidence,
@@ -1133,7 +1194,8 @@ LANGUAGE sql STABLE AS $$
   FROM onboarding.tasks t
   JOIN onboarding.onboarding_plans p ON p.id = t.plan_id AND p.status = 'active'
   WHERE t.status IN ('pending','in_progress','blocked')
-    AND (t.assignee_user_id = p_user
+    AND (coalesce(onboarding.task_owner_user(t), t.assignee_user_id) = p_user
+         OR (t.owner_type IN ('new_hire', 'hr') AND onboarding.is_hr(p_user))   -- HR ตรวจรับงานของน้องใหม่
          OR (t.assignee_user_id IS NULL AND t.owner_team_id IN (SELECT team_id FROM onboarding.support_team_members WHERE user_id = p_user)));
 $$;
 

@@ -49,6 +49,8 @@ export interface OnboardingTask {
   ownerType: string;
   team: string | null;
   assignee: string | null;
+  /** อีเมลคนรับผิดชอบ (เฉพาะงานหัวหน้า / Buddy) */
+  ownerEmail?: string | null;
   dueDate: string;
   daysOverdue: number;
   blocksDay1: boolean;
@@ -229,6 +231,20 @@ export const DEMO_PERSONAS: DemoPersona[] = [
     accent: "from-violet-400 to-purple-600",
   },
   {
+    email: "manager.site@demo.local",
+    label: "พี่วิชัย",
+    roleLabel: "หัวหน้าไซต์",
+    shortCode: "MS",
+    accent: "from-violet-400 to-purple-600",
+  },
+  {
+    email: "manager.mkt@demo.local",
+    label: "พี่ศิริ",
+    roleLabel: "หัวหน้าการตลาด",
+    shortCode: "MK",
+    accent: "from-violet-400 to-purple-600",
+  },
+  {
     email: "buddy@demo.local",
     label: "พี่ต้น",
     roleLabel: "Buddy",
@@ -242,6 +258,14 @@ export const DEMO_PERSONAS: DemoPersona[] = [
     shortCode: "PR",
     accent: "from-pink-400 to-fuchsia-600",
     defaultTeam: "PAYROLL",
+  },
+  {
+    email: "training@demo.local",
+    label: "พี่มิ้นท์",
+    roleLabel: "ฝึกอบรม",
+    shortCode: "TR",
+    accent: "from-teal-400 to-cyan-600",
+    defaultTeam: "TRAINING",
   },
   {
     email: "safety@demo.local",

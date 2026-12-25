@@ -9,7 +9,7 @@ public static class TaskEndpoints
     public sealed record CompleteBody(JsonElement? Evidence);
     public sealed record ReasonBody(string? Reason);
     public sealed record IssueBody(string? Body);
-    public sealed record LinkBody(string? Action, Guid? UserId);
+    public sealed record LinkBody(string? Action);
 
     public static void MapTaskEndpoints(this RouteGroupBuilder api)
     {
@@ -66,7 +66,7 @@ public static class TaskEndpoints
         {
             var user = await me.RequireAsync(ctx, ct, "HR", "SUPPORT");
             var token = await db.ScalarAsync("select onboarding.create_action_link(@id, @user, @action)", ct,
-                ("id", id), ("user", body.UserId ?? user.Id), ("action", body.Action ?? "complete"));
+                ("id", id), ("user", user.Id), ("action", body.Action ?? "complete"));
             var baseUrl = config["Onboarding:PublicBaseUrl"]?.TrimEnd('/') ?? $"{ctx.Request.Scheme}://{ctx.Request.Host}";
             return Results.Ok(new { token, url = $"{baseUrl}/api/v1/action-links/{token}" });
         });
