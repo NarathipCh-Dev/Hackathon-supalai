@@ -21,6 +21,9 @@ export interface DashboardData {
   integrationFailures: number;
 }
 
+/** จุดในหน้ารายละเอียดพนักงานที่จะพาไป */
+export type HireFocus = "tasks" | "documents" | "review";
+
 export interface NewHireSummary {
   id: string;
   /** รหัสจาก Manpower ใช้เปิดพอร์ทัลของคนนี้ */
@@ -42,6 +45,8 @@ export interface NewHireSummary {
   day1Open?: Array<{ title: string; ownerType: string; team: string | null }>;
   docsWaiting?: number;
   issues?: number;
+  /** หัวหน้าส่งผลประเมินแล้ว รอ HR ยืนยัน */
+  reviewPending?: boolean;
   docsOk: number;
   docsTotal: number;
   overdueTasks: number;
@@ -210,7 +215,7 @@ export interface NotificationItem {
   open?: boolean;
   newHireId?: string | null;
   newHireName?: string | null;
-  area?: "documents" | "tasks" | null;
+  area?: HireFocus | null;
   /** เรื่องเดียวกันมีค่าเดียวกัน */
   ref?: string;
 }

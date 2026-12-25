@@ -1,17 +1,17 @@
 import React from "react";
 import { Chip, Stack, Typography } from "@mui/material";
 import { day1OwnersText } from "@/lib/taskAccess";
-import type { NewHireSummary } from "@/lib/types";
+import type { HireFocus, NewHireSummary } from "@/lib/types";
 
 interface Props {
   hire: NewHireSummary;
-  onOpen: (tab: "tasks" | "documents") => void;
+  onOpen: (tab: HireFocus) => void;
 }
 
 /** ใต้หลอดความพร้อม: ยังขาดงานของใคร, งานทั้งแผน และเรื่องที่ต้องเข้าไปดู */
 export function HireAttention({ hire: h, onOpen }: Props) {
   if (!h.tasksTotal) return null;
-  const open = (tab: "tasks" | "documents") => (e: React.MouseEvent) => {
+  const open = (tab: HireFocus) => (e: React.MouseEvent) => {
     e.stopPropagation();
     onOpen(tab);
   };
@@ -27,8 +27,17 @@ export function HireAttention({ hire: h, onOpen }: Props) {
           งานทั้งแผน {h.tasksDone}/{h.tasksTotal}
         </span>
       </Typography>
-      {Boolean(h.docsWaiting || h.issues) && (
+      {Boolean(h.docsWaiting || h.issues || h.reviewPending) && (
         <Stack direction="row" flexWrap="wrap" gap={0.75} sx={{ mt: 1 }}>
+          {h.reviewPending && (
+            <Chip
+              size="small"
+              color="secondary"
+              label="ผลประเมินรอ HR ยืนยัน"
+              onClick={open("review")}
+              sx={{ fontSize: 11 }}
+            />
+          )}
           {Boolean(h.docsWaiting) && (
             <Chip
               size="small"

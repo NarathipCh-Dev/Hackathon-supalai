@@ -61,6 +61,7 @@ export function hireExtras(d: NewHireDetail) {
     docsWaiting: (d.documents ?? []).filter((x) =>
       ["submitted", "under_review"].includes(x.status)
     ).length,
+    reviewPending: Boolean(d.pendingReview),
     issues: open.filter((t) => t.status === "blocked").length,
   };
 }
