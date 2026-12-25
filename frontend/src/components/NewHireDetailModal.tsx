@@ -33,6 +33,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { api, formatThaiDate } from "@/lib/api";
+import { HireStatusChip, PassedBanner } from "@/components/HireStatusChip";
 import { DocumentReviewList } from "@/components/DocumentReviewList";
 import { TaskDoneNote } from "@/components/TaskDoneNote";
 import { TaskIssueNote } from "@/components/TaskIssueNote";
@@ -51,6 +52,7 @@ import {
   canCompleteTask,
   canCreateLink,
   countTasks,
+  hireExtras,
   isOpenTask,
   isReviewTask,
   linkButtonLabel,
@@ -387,15 +389,7 @@ export function NewHireDetailModal({
                 >
                   {detail.name}
                 </Typography>
-                <Chip
-                  size="small"
-                  label={STATUS_LABELS[detail.status] ?? detail.status}
-                  sx={{
-                    bgcolor: isDark ? "#D4AF37" : "#0D2545",
-                    color: isDark ? "#08182E" : "#F0D588",
-                    fontSize: 11,
-                  }}
-                />
+                <HireStatusChip status={detail.status} dark={isDark} />
                 {detail.isUrgent && (
                   <Chip
                     size="small"
@@ -439,6 +433,14 @@ export function NewHireDetailModal({
             </Stack>
           ) : detail ? (
             <>
+              {detail.status === "passed" && (
+                <PassedBanner
+                  passedAt={hireExtras(detail).passedAt}
+                  tasksLeft={taskCount.tasksTotal - taskCount.tasksDone}
+                  dark={isDark}
+                />
+              )}
+
               {/* Summary Cards */}
               <Grid container spacing={1.5}>
                 <Grid size={{ xs: 12, sm: 4 }}>

@@ -47,6 +47,8 @@ export interface NewHireSummary {
   issues?: number;
   /** หัวหน้าส่งผลประเมินแล้ว รอ HR ยืนยัน */
   reviewPending?: boolean;
+  /** วันที่ HR ยืนยันว่าผ่านทดลองงาน */
+  passedAt?: string | null;
   docsOk: number;
   docsTotal: number;
   overdueTasks: number;

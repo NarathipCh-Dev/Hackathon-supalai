@@ -1290,6 +1290,8 @@ LANGUAGE sql STABLE AS $$
                         WHERE t.new_hire_id = o.id AND t.blocks_day1 AND t.status IN ('pending', 'in_progress', 'blocked')),
            'docsWaiting', (SELECT count(*) FROM onboarding.new_hire_documents d
                             WHERE d.new_hire_id = o.id AND d.status IN ('submitted', 'under_review')),
+           'passedAt', (SELECT max(s.changed_at) FROM onboarding.new_hire_status_history s
+                         WHERE s.new_hire_id = o.id AND s.to_status = 'passed' AND o.status = 'passed'),
            'reviewPending', EXISTS (SELECT 1 FROM onboarding.probation_reviews r
                                      WHERE r.new_hire_id = o.id AND r.status = 'submitted'),
            'issues', (SELECT count(*) FROM onboarding.tasks t JOIN onboarding.onboarding_plans pl ON pl.id = t.plan_id AND pl.status = 'active'

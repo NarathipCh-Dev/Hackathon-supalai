@@ -84,6 +84,7 @@ import {
   type TaskFilter,
 } from "@/components/TaskFilters";
 import { TaskIssueNote } from "@/components/TaskIssueNote";
+import { HireStatusChip, PassedBanner } from "@/components/HireStatusChip";
 import { HireAttention } from "@/components/HireAttention";
 import { ImportHireModal } from "@/components/ImportHireModal";
 import {
@@ -456,10 +457,11 @@ export default function OnboardingApp() {
     () => newHires.filter((h) => h.status === "pending_confirmation").length,
     [newHires]
   );
-  // หน้าพนักงานใหม่: คนที่รอ HR ยืนยันขึ้นก่อน
-  const hiresPendingFirst = useMemo(() => {
-    const waiting = (h: NewHireSummary) => (h.status === "pending_confirmation" ? 0 : 1);
-    return [...newHires].sort((a, b) => waiting(a) - waiting(b));
+  // หน้าพนักงานใหม่: คนที่รอ HR ยืนยันขึ้นก่อน คนที่ผ่านทดลองงานแล้วอยู่ท้าย
+  const hiresInOrder = useMemo(() => {
+    const rank = (h: NewHireSummary) =>
+      h.status === "pending_confirmation" ? 0 : h.status === "passed" ? 2 : 1;
+    return [...newHires].sort((a, b) => rank(a) - rank(b));
   }, [newHires]);
   const confirmedCount = useMemo(
     () => newHires.filter((h) => h.status !== "pending_confirmation").length,
@@ -1115,11 +1117,7 @@ export default function OnboardingApp() {
                             <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
                               {h.name}
                             </Typography>
-                            <Chip
-                              size="small"
-                              label={STATUS_LABELS[h.status] ?? h.status}
-                              sx={{ height: 22, fontSize: 11 }}
-                            />
+                            <HireStatusChip status={h.status} dark={isDark} />
                             {h.isUrgent && (
                               <Chip
                                 size="small"
@@ -1247,7 +1245,7 @@ export default function OnboardingApp() {
               </Stack>
 
               <Grid container spacing={2}>
-                {hiresPendingFirst.map((h) => (
+                {hiresInOrder.map((h) => (
                   <Grid size={{ xs: 12, md: 6, xl: 4 }} key={h.id}>
                     <Paper
                       variant="outlined"
@@ -1256,6 +1254,10 @@ export default function OnboardingApp() {
                         p: 2.75,
                         borderRadius: "20px",
                         cursor: "pointer",
+                        ...(h.status === "passed" && {
+                          borderColor: isDark ? "rgba(110,190,140,0.45)" : "#A9D3B6",
+                          borderWidth: 2,
+                        }),
                         transition: "transform 200ms ease, border-color 200ms ease",
                         "&:hover": {
                           transform: "translateY(-2px)",
@@ -1272,15 +1274,7 @@ export default function OnboardingApp() {
                             {h.position || "—"} · {h.orgUnit || "—"}
                           </Typography>
                         </Box>
-                        <Chip
-                          size="small"
-                          label={STATUS_LABELS[h.status] ?? h.status}
-                          sx={{
-                            bgcolor: isDark ? "#D4AF37" : "#0D2545",
-                            color: isDark ? "#08182E" : "#F0D588",
-                            fontSize: 11,
-                          }}
-                        />
+                        <HireStatusChip status={h.status} dark={isDark} />
                       </Stack>
 
                       <Stack direction="row" flexWrap="wrap" gap={0.75} sx={{ mt: 2 }}>
@@ -1289,29 +1283,39 @@ export default function OnboardingApp() {
                         <Chip size="small" label={`เริ่ม ${formatThaiDate(h.startDate)}`} sx={{ fontSize: 11 }} />
                       </Stack>
 
-                      <Box sx={{ mt: 2 }}>
-                        <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.5, fontSize: 11.5 }}>
-                          <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>ความพร้อมวันแรก</Typography>
-                          <Typography className="tabular-nums" sx={{ fontSize: 11.5, fontWeight: 600 }}>
-                            {readinessText(h)}
-                          </Typography>
-                        </Stack>
-                        <LinearProgress
-                          variant="determinate"
-                          value={h.readinessPct ?? 0}
-                          sx={{
-                            height: 6,
-                            borderRadius: 99,
-                            "& .MuiLinearProgress-bar": {
+                      {h.status === "passed" ? (
+                        <Box sx={{ mt: 2 }}>
+                          <PassedBanner
+                            passedAt={h.passedAt}
+                            tasksLeft={(h.tasksTotal ?? 0) - (h.tasksDone ?? 0)}
+                            dark={isDark}
+                          />
+                        </Box>
+                      ) : (
+                        <Box sx={{ mt: 2 }}>
+                          <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.5, fontSize: 11.5 }}>
+                            <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>ความพร้อมวันแรก</Typography>
+                            <Typography className="tabular-nums" sx={{ fontSize: 11.5, fontWeight: 600 }}>
+                              {readinessText(h)}
+                            </Typography>
+                          </Stack>
+                          <LinearProgress
+                            variant="determinate"
+                            value={h.readinessPct ?? 0}
+                            sx={{
+                              height: 6,
                               borderRadius: 99,
-                              background: isDark
-                                ? "linear-gradient(90deg, #C89B3C, #F0D588)"
-                                : "linear-gradient(90deg, #0D2545, #C89B3C)",
-                            },
-                          }}
-                        />
-                        <HireAttention hire={h} onOpen={(tab) => openHire(h.id, tab)} />
-                      </Box>
+                              "& .MuiLinearProgress-bar": {
+                                borderRadius: 99,
+                                background: isDark
+                                  ? "linear-gradient(90deg, #C89B3C, #F0D588)"
+                                  : "linear-gradient(90deg, #0D2545, #C89B3C)",
+                              },
+                            }}
+                          />
+                          <HireAttention hire={h} onOpen={(tab) => openHire(h.id, tab)} />
+                        </Box>
+                      )}
 
                       {currentPersona.isHr && h.status === "pending_confirmation" && (
                         <Button
