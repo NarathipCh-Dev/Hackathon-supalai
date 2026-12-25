@@ -24,12 +24,14 @@ import {
   X,
 } from "lucide-react";
 import { formatThaiDate } from "@/lib/api";
+import { TaskDoneNote } from "@/components/TaskDoneNote";
 import { TaskIssueNote } from "@/components/TaskIssueNote";
 import {
   canCompleteTask,
   canCreateLink,
   isOpenTask,
   isReviewTask,
+  linkButtonLabel,
   taskOwnerLabel,
 } from "@/lib/taskAccess";
 import type {
@@ -233,6 +235,7 @@ export function TasksByHireBoard({
               {t.lockReason && ` · ${t.lockReason}`}
             </Typography>
             <TaskIssueNote task={t} />
+            <TaskDoneNote task={t} />
           </Box>
 
           {isOpenTask(t) && (
@@ -244,7 +247,7 @@ export function TasksByHireBoard({
                   startIcon={<Link2 size={14} />}
                   onClick={() => onGenerateActionLink(t)}
                 >
-                  ลิงก์ทำเสร็จ
+                  {linkButtonLabel(t, currentPersona)}
                 </Button>
               )}
               {isReviewTask(t) && canCompleteTask(t, currentPersona) && (

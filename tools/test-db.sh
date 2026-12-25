@@ -74,7 +74,11 @@ expect "อีเมลบริษัทถูกบันทึก" "$(Q "sele
 expect "ทำซ้ำได้ผลเดิม" "$(Q "select onboarding.complete_task('$ACC','$IT','web','{\"x\":1}')->>'alreadyDone'")" true
 TOKEN=$(Q "select onboarding.create_action_link('$LAPTOP','$IT','complete')")
 expect "ดูงานจากลิงก์" "$(Q "select onboarding.use_action_link('$TOKEN','view',null,null)->>'title'")" "ส่งมอบโน้ตบุ๊ก + เปิดสิทธิ์ระบบภายใน"
+expect "ลิงก์ให้เลือกชื่อเฉพาะคนในทีม" "$(Q "select jsonb_array_length(onboarding.use_action_link('$TOKEN','view',null,null)->'people')")" 2
+expect_err "ลิงก์ต้องระบุคนทำ" "select onboarding.use_action_link('$TOKEN','complete','{\"serial\":\"X\"}',null,null)" "เลือกชื่อผู้ทำงาน"
+expect_err "คนนอกทีมใช้ลิงก์ไม่ได้" "select onboarding.use_action_link('$TOKEN','complete','{\"serial\":\"X\"}',null,'$GA')" "ไม่ใช่ผู้รับผิดชอบ"
 expect "ปิดงานจากลิงก์" "$(Q "select onboarding.use_action_link('$TOKEN','complete','{\"serial\":\"PF3X-0001\"}',null)->>'readinessPct'")" 40
+expect "บอกได้ว่าใครปิดและปิดทางไหน" "$(Q "select (x->>'completedBy')||'/'||(x->>'completedVia') from (select onboarding.api_task_json(t) x from onboarding.tasks t where id='$LAPTOP') q")" "พี่เอ็ม (IT)/action_link"
 expect_err "ลิงก์ใช้ซ้ำไม่ได้" "select onboarding.use_action_link('$TOKEN','complete','{\"serial\":\"Y\"}',null)" "ถูกใช้ไปแล้ว"
 expect "ลิงก์ผิดไม่พบ" "$($P obt -c "select onboarding.use_action_link('nope','view',null,null)" 2>&1 | grep -c 'ลิงก์ไม่ถูกต้อง')" 1
 expect "เก็บแค่ hash ของ token" "$(Q "select count(*) from onboarding.action_links where token_hash='$TOKEN'")" 0
@@ -142,14 +146,35 @@ N=$(Q "select jsonb_array_length(onboarding.claim_notifications(500))")
 echo "6) ประเมินทดลองงาน + ส่งกลับ Manpower"
 MSITE=$(Q "select id from onboarding.staff_users where email='manager.site@demo.local'")
 expect "เริ่มงานแล้ว Check-in ได้" "$(Q "select onboarding.complete_task('$(task $BEAM MGR_CHECKIN_30)','$MSITE','web','{\"note\":\"ปรับตัวได้ดี\"}')->>'status'")" done
+P4='{"GOALS":4,"LEARNING":4,"TEAMWORK":4,"DISCIPLINE":4}'
+expect "ข้ามวันแล้วระบบจำวันที่จำลอง" "$(Q "select onboarding.app_today() = current_date + 14")" t
+expect_err "ก่อนช่วงประเมิน ให้ผ่านไม่ได้" "select onboarding.submit_probation_review('$BEAM','$MSITE','pass','$P4','ok',null,null,null)" "ยังไม่ถึงช่วงประเมิน"
+expect_err "ก่อนช่วงประเมิน ขยายเวลาไม่ได้" "select onboarding.submit_probation_review('$BEAM','$MSITE','extend','$P4','ok',current_date+200,'x',null)" "ยังไม่ถึงช่วงประเมิน"
+expect "งานประเมินบอกวันที่เริ่มประเมินได้" "$(Q "select onboarding.task_lock_reason(t) like 'ประเมินได้ตั้งแต่ %/25%' from onboarding.tasks t where id='$(task $BEAM MGR_PROBATION_REVIEW)'")" t
+expect "ก่อนช่วงประเมิน ส่งไม่ผ่านได้" "$(Q "begin; select onboarding.submit_probation_review('$BEAM','$MSITE','fail','$P4','',null,null,'ขาดงาน') is not null; rollback;" | grep -x t)" t
+Q "update onboarding.app_settings set value = to_jsonb((select onboarding.review_opens_on(probation_end_date)::text from onboarding.new_hires where id='$BEAM')) where key='demo_today'" >/dev/null
+expect "ถึงวันแรกของช่วงประเมิน = เปิดให้ประเมิน" "$(Q "select onboarding.api_new_hire_detail('$BEAM')->'probation'->>'isOpen'")" true
 expect_err "ปิดงานประเมินโดยไม่ให้คะแนนไม่ได้" "select onboarding.complete_task('$(task $BEAM MGR_PROBATION_REVIEW)','$MSITE','web',null)" "ต้องส่งแบบประเมิน"
+expect_err "งานค้าง ให้ผ่านไม่ได้" "select onboarding.submit_probation_review('$BEAM','$MSITE','pass','$P4','ok',null,null,null)" "เหลืองานค้าง"
+expect "งานค้าง ขยายเวลาได้" "$(Q "begin; select onboarding.submit_probation_review('$BEAM','$MSITE','extend','$P4','',current_date+200,'ส่งงานตรงเวลา',null) is not null; rollback;" | grep -x t)" t
+expect_err "ข้ามงานประเมินไม่ได้" "select onboarding.skip_task('$(task $BEAM MGR_PROBATION_REVIEW)','$HR','x')" "ข้ามงานประเมิน"
+# ผลที่ส่งไว้ก่อนมีกติกานี้: ตอน HR ยืนยันก็ต้องเช็ก
+expect_err "HR ยืนยันผ่านทั้งที่งานค้างไม่ได้" "begin; insert into onboarding.probation_reviews (new_hire_id, round_no, reviewer_user_id, due_date, status, outcome, submitted_at) values ('$BEAM', 9, '$MSITE', current_date, 'submitted', 'pass', now()); select onboarding.hr_confirm_probation(id, '$HR', 'ok') from onboarding.probation_reviews where round_no = 9" "เหลืองานค้าง"
+Q "select onboarding.skip_task(b.id, '$HR', 'ทดสอบ') from onboarding.probation_blockers('$BEAM') b" >/dev/null
+expect "ข้ามแล้วไม่เหลืองานกั้น" "$(Q "select onboarding.api_new_hire_detail('$BEAM')->'probation'->'blockers'")" "[]"
 expect_err "HR ประเมินแทนหัวหน้าไม่ได้" "select onboarding.submit_probation_review('$BEAM','$HR','pass','{\"GOALS\":4,\"LEARNING\":4,\"TEAMWORK\":4,\"DISCIPLINE\":4}','ok',null,null,null)" "ผู้ประเมินต้องเป็นหัวหน้า"
 expect_err "คะแนนต้องครบ 4 ด้าน" "select onboarding.submit_probation_review('$BEAM','$MSITE','pass','{\"GOALS\":4}','ok',null,null,null)" "ยังไม่ได้ให้คะแนน"
 expect_err "คนอื่นประเมินไม่ได้" "select onboarding.submit_probation_review('$BEAM','$IT','pass','{\"GOALS\":4,\"LEARNING\":4,\"TEAMWORK\":4,\"DISCIPLINE\":4}','ok',null,null,null)" "ผู้ประเมินต้องเป็นหัวหน้า"
 expect_err "ขยายต้องมีวันและเป้าหมาย" "select onboarding.submit_probation_review('$BEAM','$MSITE','extend','{\"GOALS\":3,\"LEARNING\":3,\"TEAMWORK\":3,\"DISCIPLINE\":3}','',null,null,null)" "check constraint"
 REV=$(Q "select onboarding.submit_probation_review('$BEAM','$MSITE','pass','{\"GOALS\":5,\"LEARNING\":4,\"TEAMWORK\":4,\"DISCIPLINE\":5}','ทำงานดี',null,null,null)")
 expect "HR เห็นผลที่รอยืนยัน" "$(Q "select onboarding.api_new_hire_detail('$BEAM')->'pendingReview'->>'id'")" "$REV"
+rn(){ Q "select count(*) from jsonb_array_elements(onboarding.api_notifications(500,'$HR')) x where x->>'template'='REVIEW_SUBMITTED' and (x->>'mine')::bool and (x->>'open')::bool and x->>'area'='review' and x->>'newHireId'='$BEAM'"; }
+expect "หัวหน้าส่งผล -> HR ได้แจ้งเตือน" "$(rn)" 1
+expect "การ์ดพนักงานบอกว่าผลรอยืนยัน" "$(Q "select x->>'reviewPending' from jsonb_array_elements(onboarding.api_new_hires(null)) x where x->>'id'='$BEAM'")" true
+expect "หัวหน้าส่งแล้ว งานประเมินไม่ค้างในแจ้งเตือนของหัวหน้า" "$(Q "select count(*) from jsonb_array_elements(onboarding.api_notifications(500,'$MSITE')) x where x->>'ref'='$(task $BEAM MGR_PROBATION_REVIEW)' and (x->>'open')::bool")" 0
 expect "HR ยืนยันผ่าน" "$(Q "select onboarding.hr_confirm_probation('$REV','$HR','ok')->>'outboxEvent'")" probation.passed
+expect "รายชื่อบอกวันที่ผ่านทดลองงาน" "$(Q "select (x->>'passedAt')::timestamptz::date = current_date from jsonb_array_elements(onboarding.api_new_hires(null)) x where x->>'id'='$BEAM'")" t
+expect "ยืนยันแล้วแจ้งเตือนปิดเอง" "$(rn)" 0
 expect "สถานะ passed" "$(Q "select status from onboarding.new_hires where id='$BEAM'")" passed
 expect "งานประเมินปิดแล้ว" "$(Q "select status from onboarding.tasks where new_hire_id='$BEAM' and code='MGR_PROBATION_REVIEW'")" done
 O=$(Q "select jsonb_array_length(onboarding.claim_outbox(10))")
@@ -167,6 +192,12 @@ expect "HR ดูเลขบัตรได้" "$(Q "select onboarding.reveal_
 expect "บันทึก audit" "$(Q "select count(*) from onboarding.audit_logs where action='VIEW_NATIONAL_ID'")" 1
 
 echo "8) JSON สำหรับหน้าเว็บ"
+act(){ Q "select count(*) from jsonb_array_elements(onboarding.api_portal_activity('$1')) x where $2"; }
+expect "พอร์ทัลเห็นว่า HR ยืนยันเอกสาร" "$(act $PALM "x->>'kind'='doc_approved' and x->>'title' like 'HR ยืนยัน%'" | sed 's/^[1-9][0-9]*$/yes/')" yes
+expect "พอร์ทัลเห็นงานที่บริษัททำเสร็จ" "$(act $PALM "x->>'kind'='task_done'" | sed 's/^[1-9][0-9]*$/yes/')" yes
+expect "พอร์ทัลไม่เห็น Check-in และงานประเมินของหัวหน้า" "$(act $BEAM "x->>'title' ~ 'Check-in|ประเมิน'")" 0
+expect "พอร์ทัลเห็นว่าผ่านทดลองงาน" "$(act $BEAM "x->>'kind'='status_passed'")" 1
+expect "งานที่ข้ามไม่ค้างเป็นกำลังเตรียม" "$(Q "select count(*) from jsonb_array_elements(onboarding.api_portal_home('$PALM')->'preparedForYou') x where x->>'title' like 'ที่จอดรถ%'")" 0
 expect "รายชื่อมีรหัสพนักงาน (ใช้เปิดพอร์ทัล)" "$(Q "select x->>'employeeId' from jsonb_array_elements(onboarding.api_new_hires(null)) x where x->>'id'='$PALM'")" "EMP-DEMO-0001"
 expect "รายชื่อบอกงานเสร็จ/งานทั้งหมด" "$(Q "select (x->>'tasksDone')||'/'||(x->>'tasksTotal') from jsonb_array_elements(onboarding.api_new_hires(null)) x where x->>'id'='$PALM'")" "4/18"
 for q in "api_new_hires(null)" "api_new_hire_detail('$PALM')" "api_team_tasks('IT',false)" "api_my_tasks('$MGR')" "api_dashboard()" "api_portal_home('$PALM')" "api_notifications(5)" "staff_by_email('hr@demo.local')"; do

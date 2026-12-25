@@ -7,6 +7,8 @@ import { useLiquidIndicator } from "@/lib/useLiquidIndicator";
 export interface SegmentOption<T extends string> {
   id: T;
   label: string;
+  /** จุดแดงมุมขวาบน: มีเรื่องรอทำในแท็บนี้ */
+  dot?: boolean;
 }
 
 interface LiquidSegmentedControlProps<T extends string> {
@@ -132,6 +134,22 @@ export function LiquidSegmentedControl<T extends string>({
               }}
             >
               {opt.label}
+              {opt.dot && (
+                <Box
+                  component="span"
+                  aria-hidden
+                  sx={{
+                    position: "absolute",
+                    top: 2,
+                    right: 5,
+                    width: 9,
+                    height: 9,
+                    borderRadius: "50%",
+                    bgcolor: "#E5484D",
+                    boxShadow: isDark ? "0 0 0 2px #13243C" : "0 0 0 2px #FFFFFF",
+                  }}
+                />
+              )}
             </ButtonBase>
           );
         })}
