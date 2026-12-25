@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Alert,
   Box,
@@ -23,29 +23,47 @@ import { LiquidSegmentedControl } from "@/components/LiquidSegmentedControl";
 
 interface Props {
   open: boolean;
+  clockToday?: string;
   onClose: () => void;
   onImported: (message: string) => void;
 }
 
-export function ImportHireModal({ open, onClose, onImported }: Props) {
+function generateEmployeeId(): string {
+  const rand = Math.floor(1000 + Math.random() * 9000);
+  const stamp = String(Date.now()).slice(-3);
+  return `EMP-2026-${rand}${stamp}`;
+}
+
+export function ImportHireModal({ open, clockToday, onClose, onImported }: Props) {
   const [mode, setMode] = useState<"samples" | "custom">("samples");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [form, setForm] = useState({
-    employeeId: `EMP-2026-${Math.floor(1000 + Math.random() * 9000)}`,
+    employeeId: generateEmployeeId(),
     firstNameTh: "ณัฐพล",
     lastNameTh: "ใจดี",
     nickname: "นัท",
     email: "nut.jaidee@example.com",
     phone: "089-123-4567",
     employmentType: "permanent",
-    startDate: addDaysIso(16),
+    startDate: addDaysIso(16, clockToday),
     positionCode: "POS-FE",
     orgUnitCode: "ORG-IT-APP",
     locationCode: "HQ",
     managerEmail: "manager.it@demo.local",
   });
+
+  useEffect(() => {
+    if (open) {
+      setError(null);
+      setForm((prev) => ({
+        ...prev,
+        employeeId: generateEmployeeId(),
+        startDate: clockToday ? addDaysIso(16, clockToday) : prev.startDate,
+      }));
+    }
+  }, [open, clockToday]);
 
   async function handleImportSamples() {
     setLoading(true);
@@ -79,7 +97,7 @@ export function ImportHireModal({ open, onClose, onImported }: Props) {
         manpowerRequestNo: `MP-2026-${Math.floor(100 + Math.random() * 900)}`,
         titleTh: "คุณ",
         gender: "other",
-        hiredDate: addDaysIso(0),
+        hiredDate: clockToday || addDaysIso(0),
       };
       const res = await fetch("/api/manpower", {
         method: "POST",
@@ -88,7 +106,8 @@ export function ImportHireModal({ open, onClose, onImported }: Props) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "สร้างพนักงานใหม่ไม่สำเร็จ");
-      onImported(`รับพนักงานใหม่ "${form.firstNameTh}" จาก Manpower เรียบร้อย`);
+      onImported(`รับพนักงานใหม่ "${form.firstNameTh}" (${form.employeeId}) จาก Manpower เรียบร้อย`);
+      setForm((prev) => ({ ...prev, employeeId: generateEmployeeId() }));
       onClose();
     } catch (err) {
       setError((err as Error).message);
@@ -208,6 +227,16 @@ export function ImportHireModal({ open, onClose, onImported }: Props) {
             className="animate-view-enter"
           >
             <Grid container spacing={1.5}>
+              <Grid size={{ xs: 12 }}>
+                <TextField
+                  label="รหัสพนักงาน (Employee ID — สุ่มใหม่อัตโนมัติ)"
+                  required
+                  fullWidth
+                  size="small"
+                  value={form.employeeId}
+                  onChange={(e) => setForm({ ...form, employeeId: e.target.value })}
+                />
+              </Grid>
               <Grid size={{ xs: 12, sm: 6 }}>
                 <TextField
                   label="ชื่อ (ไทย)"

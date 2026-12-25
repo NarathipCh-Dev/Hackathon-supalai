@@ -48,6 +48,7 @@ import {
   BENEFIT_STATUS_LABELS,
   DOC_STATUS_LABELS,
   STATUS_LABELS,
+  type PortalHireSummary,
   type PortalHomeData,
 } from "@/lib/types";
 import { useLiquidIndicator } from "@/lib/useLiquidIndicator";
@@ -58,46 +59,75 @@ import {
 } from "./PortalDocOcrModal";
 import { PortalQrCard } from "./PortalQrCard";
 
-const DEMO_HIRES = [
-  { id: "EMP-DEMO-0001", short: "ปาล์ม", tag: "ประจำ · ออฟฟิศ" },
-  { id: "EMP-DEMO-0002", short: "บีม", tag: "สัญญาจ้าง · ไซต์งาน" },
-  { id: "EMP-DEMO-0003", short: "ฟ้า", tag: "ฝึกงาน · ออฟฟิศ" },
-];
-
 type PortalTab = PortalTabId;
 
 interface MobilePortalViewProps {
   standalone?: boolean;
+  clockKey?: string;
+  onChanged?: () => void;
 }
 
-export function MobilePortalView({ standalone = false }: MobilePortalViewProps) {
+export function MobilePortalView({
+  standalone = false,
+  clockKey,
+  onChanged,
+}: MobilePortalViewProps) {
   const theme = useTheme();
   const outerDark = theme.palette.mode === "dark";
 
-  const [employeeId, setEmployeeId] = useState("EMP-DEMO-0001");
+  const [portalHires, setPortalHires] = useState<PortalHireSummary[]>([]);
+  const [employeeId, setEmployeeId] = useState<string>("");
   const [tab, setTab] = useState<PortalTab>("home");
   const [lightPhone, setLightPhone] = useState(true);
   const [data, setData] = useState<PortalHomeData | null>(null);
   const [loading, setLoading] = useState(false);
+  const [submittingTaskId, setSubmittingTaskId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Feature 1 states: AI Buddy + OCR Document Scanner + Blank Form Download toast
+  // Feature 1 states: AI Buddy + OCR Document Scanner + notices
   const [aiOpen, setAiOpen] = useState(false);
-  const [ocrDocName, setOcrDocName] = useState<string | null>(null);
+  const [ocrDoc, setOcrDoc] = useState<{
+    code: string;
+    name: string;
+    existingRecord?: OcrSubmissionRecord | null;
+  } | null>(null);
   const [downloadedNotice, setDownloadedNotice] = useState<string | null>(null);
-  const [uploadedDocs, setUploadedDocs] = useState<
-    Record<string, OcrSubmissionRecord>
-  >({});
 
-  // Support deep-link ?emp=EMP-DEMO-000X when scanning QR code on real phone
+  // Fetch real portal-enabled hires from DB (instead of hardcoded 3 demo hires)
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const params = new URLSearchParams(window.location.search);
-    const emp = params.get("emp");
-    if (emp && emp.trim()) {
-      setEmployeeId(emp.trim());
+    let active = true;
+    const urlEmp =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("emp")?.trim() || ""
+        : "";
+
+    async function loadHires() {
+      let list: PortalHireSummary[] = [];
+      try {
+        const res = await fetch("/api/portal-hires", { cache: "no-store" });
+        if (res.ok) {
+          list = (await res.json()) as PortalHireSummary[];
+        }
+      } catch {
+        try {
+          list = await api.getPortalHires();
+        } catch {
+          list = [];
+        }
+      }
+      if (!active) return;
+      setPortalHires(list);
+      if (urlEmp) {
+        setEmployeeId(urlEmp);
+      } else if (list.length > 0) {
+        setEmployeeId((prev) => prev || list[0].employeeId);
+      }
     }
-  }, []);
+    loadHires();
+    return () => {
+      active = false;
+    };
+  }, [clockKey]);
 
   const {
     containerRef: tabBarRef,
@@ -113,11 +143,16 @@ export function MobilePortalView({ standalone = false }: MobilePortalViewProps) 
     rebindKey: `${standalone}-${Boolean(data)}`,
   });
 
+  function showNotice(msg: string) {
+    setDownloadedNotice(msg);
+    window.setTimeout(() => setDownloadedNotice(null), 3200);
+  }
+
   async function loadPortal(empId: string) {
+    if (!empId) return;
     setLoading(true);
     setError(null);
     try {
-      // Use same-origin proxy first so mobile phones on Wi-Fi LAN work with zero CORS issues
       const proxyRes = await fetch(
         `/api/portal-home?emp=${encodeURIComponent(empId)}`,
         { cache: "no-store" }
@@ -146,31 +181,109 @@ export function MobilePortalView({ standalone = false }: MobilePortalViewProps) 
   }
 
   useEffect(() => {
-    loadPortal(employeeId);
-  }, [employeeId]);
+    if (employeeId) loadPortal(employeeId);
+  }, [employeeId, clockKey]);
+
+  async function handleSubmitDocument(docCode: string, record: OcrSubmissionRecord) {
+    if (!employeeId) return;
+    const payload = {
+      employeeId,
+      docCode,
+      fileName: record.fileName,
+      mimeType: record.mimeType,
+      sizeBytes: record.sizeBytes,
+      ocrResult: {
+        confidence: record.confidence,
+        extractedAt: record.extractedAt,
+        fields: record.fields,
+      },
+    };
+    try {
+      const res = await fetch("/api/portal-documents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error((errBody as { error?: string }).error || "ส่งเอกสารไม่สำเร็จ");
+      }
+      showNotice(`ส่งเอกสาร "${record.docName}" ให้ HR ตรวจแล้ว`);
+      await loadPortal(employeeId);
+      onChanged?.();
+    } catch {
+      try {
+        await api.submitPortalDocument(employeeId, docCode, {
+          fileName: payload.fileName,
+          mimeType: payload.mimeType,
+          sizeBytes: payload.sizeBytes,
+          ocrResult: payload.ocrResult,
+        });
+        showNotice(`ส่งเอกสาร "${record.docName}" ให้ HR ตรวจแล้ว`);
+        await loadPortal(employeeId);
+        onChanged?.();
+      } catch (err) {
+        showNotice((err as Error).message);
+      }
+    }
+  }
+
+  async function handleCompleteMyTask(taskId: string, title: string) {
+    if (!employeeId) return;
+    setSubmittingTaskId(taskId);
+    try {
+      const res = await fetch("/api/portal-tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ employeeId, taskId }),
+      });
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error((errBody as { error?: string }).error || "ปิดงานไม่สำเร็จ");
+      }
+      showNotice(`ยืนยัน "${title}" เรียบร้อย — ปลดล็อกขั้นตอนถัดไปแล้ว`);
+      await loadPortal(employeeId);
+      onChanged?.();
+    } catch {
+      try {
+        await api.completePortalTask(employeeId, taskId);
+        showNotice(`ยืนยัน "${title}" เรียบร้อย — ปลดล็อกขั้นตอนถัดไปแล้ว`);
+        await loadPortal(employeeId);
+        onChanged?.();
+      } catch (err) {
+        showNotice((err as Error).message);
+      }
+    } finally {
+      setSubmittingTaskId(null);
+    }
+  }
 
   const preparedDone = data?.preparedForYou?.filter((p) => p.done).length ?? 0;
   const preparedTotal = data?.preparedForYou?.length ?? 0;
   const readyPct =
     preparedTotal > 0 ? Math.round((preparedDone / preparedTotal) * 100) : 0;
 
-  const uploadedForCurrentCount = Object.keys(uploadedDocs).filter((k) =>
-    k.startsWith(`${employeeId}::`)
-  ).length;
-
-  const docsDone =
-    data?.documents?.filter(
-      (d) =>
-        ["verified", "approved", "waived"].includes(d.status) ||
-        Boolean(uploadedDocs[`${employeeId}::${d.name}`])
+  const docsApprovedCount =
+    data?.documents?.filter((d) =>
+      ["verified", "approved", "waived"].includes(d.status)
+    ).length ?? 0;
+  const docsSubmittedCount =
+    data?.documents?.filter((d) =>
+      ["submitted", "under_review"].includes(d.status)
     ).length ?? 0;
   const docsTotal = data?.documents?.length ?? 0;
 
   const activeHireMeta =
-    DEMO_HIRES.find((h) => h.id === employeeId) ?? {
-      id: employeeId,
-      short: data?.name?.split(" ")[0] ?? employeeId,
-      tag: "พนักงานใหม่",
+    portalHires.find((h) => h.employeeId === employeeId) ?? {
+      employeeId,
+      name: data?.name ?? employeeId,
+      nickname: data?.name?.split(" ")[0] ?? employeeId,
+      employmentType: "",
+      workMode: "",
+      status: data?.status ?? "",
+      startDate: data?.startDate ?? "",
+      position: "พนักงานใหม่",
+      orgUnit: null,
     };
 
   const bringList: string[] = Array.isArray(data?.day1?.bring)
@@ -335,36 +448,36 @@ export function MobilePortalView({ standalone = false }: MobilePortalViewProps) 
         </Stack>
       </Stack>
 
-      {/* Quick Demo Switcher on Standalone /portal */}
-      {standalone && (
+      {/* Quick Demo Switcher on Standalone /portal (Live from DB) */}
+      {standalone && portalHires.length > 0 && (
         <Stack
           direction="row"
           spacing={0.75}
           sx={{ overflowX: "auto", px: 2.5, pt: 1.5, pb: 0.5 }}
         >
-          {DEMO_HIRES.map((h) => (
+          {portalHires.map((h) => (
             <Chip
-              key={h.id}
+              key={h.employeeId}
               clickable
               size="small"
-              label={`${h.short} (${h.tag.split(" · ")[1]})`}
-              onClick={() => setEmployeeId(h.id)}
+              label={h.nickname || h.name}
+              onClick={() => setEmployeeId(h.employeeId)}
               sx={{
                 fontSize: 12,
                 bgcolor:
-                  employeeId === h.id
+                  employeeId === h.employeeId
                     ? "#0D2545"
                     : lightPhone
                     ? "#FFFFFF"
                     : "rgba(255,255,255,0.1)",
                 color:
-                  employeeId === h.id
+                  employeeId === h.employeeId
                     ? "#F0D588"
                     : lightPhone
                     ? "#526075"
                     : "#CBD5E1",
                 border:
-                  employeeId === h.id
+                  employeeId === h.employeeId
                     ? "1px solid rgba(212,175,55,0.4)"
                     : "1px solid rgba(13,37,69,0.1)",
               }}
@@ -375,7 +488,17 @@ export function MobilePortalView({ standalone = false }: MobilePortalViewProps) 
 
       {/* Scrollable Mobile Content */}
       <Box sx={{ flex: 1, overflowY: "auto", px: 2, pt: 1.75, pb: 12 }}>
-        {error ? (
+        {!employeeId && portalHires.length === 0 ? (
+          <Paper sx={{ borderRadius: "24px", p: 3, textAlign: "center", ...cardSx }}>
+            <AlertCircle size={36} color="#C89B3C" style={{ margin: "0 auto" }} />
+            <Typography sx={{ mt: 1.5, fontSize: 15, fontWeight: 700, color: strongColor }}>
+              ยังไม่มีพนักงานที่เปิดพอร์ทัล
+            </Typography>
+            <Typography sx={{ mt: 0.75, fontSize: 12.5, color: mutedColor }}>
+              นำเข้าพนักงานจาก Manpower แล้วให้ HR กด &ldquo;ยืนยัน &amp; สร้างแผน&rdquo; เพื่อเปิดบัญชีพอร์ทัลอัตโนมัติครับ
+            </Typography>
+          </Paper>
+        ) : error ? (
           <Paper sx={{ borderRadius: "24px", p: 3, textAlign: "center", ...cardSx }}>
             <AlertCircle size={36} color="#C89B3C" style={{ margin: "0 auto" }} />
             <Typography sx={{ mt: 1.5, fontSize: 15, fontWeight: 700, color: strongColor }}>
@@ -403,17 +526,31 @@ export function MobilePortalView({ standalone = false }: MobilePortalViewProps) 
                 <Box className="talmo-hero-card" sx={{ p: 2.5, borderRadius: "26px" }}>
                   <Stack direction="row" justifyContent="space-between" spacing={1.5}>
                     <Box sx={{ minWidth: 0 }}>
-                      <Chip
-                        size="small"
-                        label={STATUS_LABELS[data.status] ?? data.status}
-                        sx={{
-                          height: 22,
-                          fontSize: 10.5,
-                          bgcolor: "rgba(212,175,55,0.2)",
-                          color: "#F5DF99",
-                          border: "1px solid rgba(212,175,55,0.3)",
-                        }}
-                      />
+                      <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap">
+                        <Chip
+                          size="small"
+                          label={STATUS_LABELS[data.status] ?? data.status}
+                          sx={{
+                            height: 22,
+                            fontSize: 10.5,
+                            bgcolor: "rgba(212,175,55,0.2)",
+                            color: "#F5DF99",
+                            border: "1px solid rgba(212,175,55,0.3)",
+                          }}
+                        />
+                        {data.isSimulatedClock && data.today && (
+                          <Chip
+                            size="small"
+                            label={`เวลาจำลอง: ${formatThaiDate(data.today)}`}
+                            sx={{
+                              height: 22,
+                              fontSize: 10,
+                              bgcolor: "rgba(245,158,11,0.28)",
+                              color: "#FDE68A",
+                            }}
+                          />
+                        )}
+                      </Stack>
                       <Typography sx={{ mt: 1.25, fontSize: 22, fontWeight: 700, color: "#FFF" }}>
                         สวัสดี, {data.name.split(" ")[0]}
                       </Typography>
@@ -552,16 +689,110 @@ export function MobilePortalView({ standalone = false }: MobilePortalViewProps) 
                     >
                       <Box>
                         <Typography sx={{ fontSize: 12.5, fontWeight: 700, color: strongColor }}>
-                          เอกสาร ({docsDone}/{docsTotal})
+                          เอกสาร ({docsApprovedCount}/{docsTotal})
                         </Typography>
                         <Typography sx={{ fontSize: 11, color: mutedColor }}>
-                          ดูรายการที่ต้องเตรียม
+                          {docsSubmittedCount > 0
+                            ? `รอ HR ตรวจ ${docsSubmittedCount} รายการ`
+                            : "ดูรายการที่ต้องเตรียม"}
                         </Typography>
                       </Box>
                       <FileText size={19} color="#C89B3C" />
                     </ButtonBase>
                   </Grid>
                 </Grid>
+
+                {/* My Tasks (NH_UPLOAD_DOCS etc.) — unlocks PAYROLL_SETUP */}
+                {data.myTasks && data.myTasks.length > 0 && (
+                  <Paper sx={{ p: 2, borderRadius: "24px", ...cardSx }}>
+                    <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1.25 }}>
+                      <Stack direction="row" alignItems="center" spacing={1}>
+                        <FileText size={16} color="#C89B3C" />
+                        <Typography sx={{ fontSize: 14, fontWeight: 700, color: strongColor }}>
+                          สิ่งที่คุณต้องทำ
+                        </Typography>
+                      </Stack>
+                      <Chip
+                        size="small"
+                        label={`${data.myTasks.filter((t) => t.status === "done").length}/${data.myTasks.length}`}
+                        sx={{
+                          height: 22,
+                          fontSize: 11,
+                          bgcolor: lightPhone ? "rgba(13,37,69,0.07)" : "rgba(212,175,55,0.2)",
+                          color: lightPhone ? "#0D2545" : "#F0D588",
+                        }}
+                      />
+                    </Stack>
+                    <Stack spacing={1}>
+                      {data.myTasks.map((mt) => {
+                        const isDone = mt.status === "done" || mt.status === "skipped";
+                        return (
+                          <Stack
+                            key={mt.id}
+                            spacing={1}
+                            sx={{ p: 1.5, borderRadius: "14px", bgcolor: softTileBg }}
+                          >
+                            <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
+                              <Stack direction="row" alignItems="center" spacing={1} sx={{ minWidth: 0 }}>
+                                {isDone ? (
+                                  <CheckCircle2 size={18} color="#16A34A" />
+                                ) : (
+                                  <Circle size={18} color="#C89B3C" />
+                                )}
+                                <Box sx={{ minWidth: 0 }}>
+                                  <Typography
+                                    sx={{
+                                      fontSize: 13,
+                                      fontWeight: 600,
+                                      color: isDone ? mutedColor : strongColor,
+                                      textDecoration: isDone ? "line-through" : "none",
+                                    }}
+                                  >
+                                    {mt.title}
+                                  </Typography>
+                                  <Typography sx={{ fontSize: 11, color: mutedColor }}>
+                                    ครบกำหนด {formatThaiDate(mt.dueDate)}
+                                    {mt.code === "NH_UPLOAD_DOCS" && !isDone
+                                      ? " · ปลดล็อกงาน Payroll หลังส่งครบ"
+                                      : ""}
+                                  </Typography>
+                                </Box>
+                              </Stack>
+                            </Stack>
+                            {!isDone && (
+                              <Stack direction="row" spacing={1}>
+                                {mt.code === "NH_UPLOAD_DOCS" && (
+                                  <Button
+                                    size="small"
+                                    variant="outlined"
+                                    onClick={() => setTab("docs")}
+                                    sx={{ fontSize: 11.5 }}
+                                  >
+                                    ไปอัปโหลดเอกสาร
+                                  </Button>
+                                )}
+                                <Button
+                                  size="small"
+                                  variant="contained"
+                                  disabled={submittingTaskId === mt.id}
+                                  onClick={() => handleCompleteMyTask(mt.id, mt.title)}
+                                  sx={{
+                                    fontSize: 11.5,
+                                    background: "linear-gradient(90deg, #E6C567, #C89B3C)",
+                                    color: "#08182E",
+                                    fontWeight: 700,
+                                  }}
+                                >
+                                  {submittingTaskId === mt.id ? "กำลังบันทึก..." : "ยืนยันทำเสร็จ"}
+                                </Button>
+                              </Stack>
+                            )}
+                          </Stack>
+                        );
+                      })}
+                    </Stack>
+                  </Paper>
+                )}
 
                 {/* Prepared For You Checklist */}
                 <Paper sx={{ p: 2, borderRadius: "24px", ...cardSx }}>
@@ -800,7 +1031,7 @@ export function MobilePortalView({ standalone = false }: MobilePortalViewProps) 
                       เอกสารที่ต้องเตรียมส่ง
                     </Typography>
                     <Typography sx={{ fontSize: 12, color: mutedColor }}>
-                      ตรวจผ่าน/สแกนแล้ว {docsDone} จาก {docsTotal} รายการ
+                      อนุมัติแล้ว {docsApprovedCount} · รอ HR ตรวจ {docsSubmittedCount} (ทั้งหมด {docsTotal})
                     </Typography>
                   </Box>
                   <Chip
@@ -818,20 +1049,41 @@ export function MobilePortalView({ standalone = false }: MobilePortalViewProps) 
                 </Stack>
                 <Stack spacing={1.25}>
                   {data.documents?.map((d, i) => {
-                    const ocrRecord = uploadedDocs[`${employeeId}::${d.name}`];
-                    const ok =
-                      ["verified", "approved", "waived"].includes(d.status) ||
-                      Boolean(ocrRecord);
+                    const isSubmitted = ["submitted", "under_review"].includes(d.status);
+                    const isApproved = ["verified", "approved", "waived"].includes(d.status);
+                    const isRejected = d.status === "rejected";
+                    const ok = isApproved || isSubmitted;
+                    const ocrConf = d.latestFile?.ocrResult?.confidence;
+                    const existingRecord: OcrSubmissionRecord | null =
+                      d.latestFile?.ocrResult
+                        ? {
+                            docName: d.name,
+                            fileName: d.latestFile.fileName,
+                            mimeType: d.latestFile.mimeType || "image/jpeg",
+                            sizeBytes: 1024,
+                            confidence: d.latestFile.ocrResult.confidence ?? 0,
+                            extractedAt: d.latestFile.uploadedAt
+                              ? formatThaiDate(d.latestFile.uploadedAt)
+                              : "",
+                            fields: d.latestFile.ocrResult.fields ?? [],
+                          }
+                        : null;
                     return (
-                      <Box key={i} sx={{ p: 1.75, borderRadius: "16px", bgcolor: softTileBg }}>
+                      <Box key={d.code || i} sx={{ p: 1.75, borderRadius: "16px", bgcolor: softTileBg }}>
                         <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
                           <Box sx={{ minWidth: 0 }}>
                             <Typography sx={{ fontSize: 13.5, fontWeight: 600, color: strongColor }}>
                               {d.name}
                             </Typography>
-                            {ocrRecord ? (
+                            {isRejected && d.rejectReason && (
+                              <Typography sx={{ mt: 0.25, fontSize: 11.5, color: "#E11D48", fontWeight: 600 }}>
+                                HR ตีกลับ: {d.rejectReason}
+                              </Typography>
+                            )}
+                            {d.latestFile ? (
                               <Typography sx={{ mt: 0.25, fontSize: 11, color: lightPhone ? "#9A7422" : "#F0D588" }}>
-                                สแกน OCR ผ่าน ({ocrRecord.confidence}%) · {ocrRecord.fileName}
+                                ส่งแล้ว: {d.latestFile.fileName}
+                                {ocrConf ? ` (OCR ${ocrConf}%)` : ""}
                               </Typography>
                             ) : d.dueDate ? (
                               <Typography sx={{ mt: 0.25, fontSize: 11.5, color: mutedColor }}>
@@ -841,17 +1093,19 @@ export function MobilePortalView({ standalone = false }: MobilePortalViewProps) 
                           </Box>
                           <Chip
                             size="small"
-                            label={
-                              ocrRecord
-                                ? "OCR ผ่านแล้ว"
-                                : DOC_STATUS_LABELS[d.status] ?? d.status
-                            }
+                            label={DOC_STATUS_LABELS[d.status] ?? d.status}
                             sx={{
                               height: 24,
                               fontSize: 11,
                               flexShrink: 0,
-                              bgcolor: ok ? "#0D2545" : "rgba(212,175,55,0.18)",
-                              color: ok
+                              bgcolor: isRejected
+                                ? "rgba(244,63,94,0.18)"
+                                : ok
+                                ? "#0D2545"
+                                : "rgba(212,175,55,0.18)",
+                              color: isRejected
+                                ? "#BE123C"
+                                : ok
                                 ? "#F0D588"
                                 : lightPhone
                                 ? "#8C6D23"
@@ -876,11 +1130,7 @@ export function MobilePortalView({ standalone = false }: MobilePortalViewProps) 
                                   ? formatThaiDate(d.dueDate)
                                   : undefined,
                               });
-                              setDownloadedNotice(`ดาวน์โหลดแบบฟอร์ม "${d.name}" แล้ว`);
-                              window.setTimeout(
-                                () => setDownloadedNotice(null),
-                                2800
-                              );
+                              showNotice(`ดาวน์โหลดแบบฟอร์ม "${d.name}" แล้ว`);
                             }}
                             sx={{
                               px: 1.25,
@@ -909,44 +1159,52 @@ export function MobilePortalView({ standalone = false }: MobilePortalViewProps) 
                             <span>โหลดเอกสารเปล่า</span>
                           </ButtonBase>
 
-                          <ButtonBase
-                            onClick={() => setOcrDocName(d.name)}
-                            sx={{
-                              px: 1.35,
-                              py: 0.65,
-                              borderRadius: 9999,
-                              fontSize: 11,
-                              fontWeight: 700,
-                              fontFamily: "inherit",
-                              display: "inline-flex",
-                              alignItems: "center",
-                              gap: 0.55,
-                              flexShrink: 0,
-                              ...(ocrRecord
-                                ? {
-                                    bgcolor: lightPhone
-                                      ? "rgba(13,37,69,0.08)"
-                                      : "rgba(255,255,255,0.1)",
-                                    color: strongColor,
-                                  }
-                                : {
-                                    background: "linear-gradient(90deg, #E6C567, #C89B3C)",
-                                    color: "#08182E",
-                                  }),
-                            }}
-                          >
-                            {ocrRecord ? (
-                              <>
-                                <ShieldCheck size={12.5} />
-                                <span>ดูผลตรวจ OCR</span>
-                              </>
-                            ) : (
-                              <>
-                                <ScanLine size={12.5} />
-                                <span>อัปโหลด / สแกน OCR</span>
-                              </>
-                            )}
-                          </ButtonBase>
+                          {(!isApproved || existingRecord) && (
+                            <ButtonBase
+                              onClick={() =>
+                                setOcrDoc({
+                                  code: d.code,
+                                  name: d.name,
+                                  existingRecord,
+                                })
+                              }
+                              sx={{
+                                px: 1.35,
+                                py: 0.65,
+                                borderRadius: 9999,
+                                fontSize: 11,
+                                fontWeight: 700,
+                                fontFamily: "inherit",
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 0.55,
+                                flexShrink: 0,
+                                ...(isSubmitted || isApproved
+                                  ? {
+                                      bgcolor: lightPhone
+                                        ? "rgba(13,37,69,0.08)"
+                                        : "rgba(255,255,255,0.1)",
+                                      color: strongColor,
+                                    }
+                                  : {
+                                      background: "linear-gradient(90deg, #E6C567, #C89B3C)",
+                                      color: "#08182E",
+                                    }),
+                              }}
+                            >
+                              {isSubmitted || isApproved ? (
+                                <>
+                                  <ShieldCheck size={12.5} />
+                                  <span>{existingRecord ? "ดูผลตรวจ OCR" : "อัปโหลดใหม่"}</span>
+                                </>
+                              ) : (
+                                <>
+                                  <ScanLine size={12.5} />
+                                  <span>{isRejected ? "ส่งใหม่อีกครั้ง" : "อัปโหลด / สแกน OCR"}</span>
+                                </>
+                              )}
+                            </ButtonBase>
+                          )}
                         </Stack>
                       </Box>
                     );
@@ -1085,26 +1343,22 @@ export function MobilePortalView({ standalone = false }: MobilePortalViewProps) 
         data={data}
         lightPhone={lightPhone}
         standalone={standalone}
-        uploadedDocsCount={uploadedForCurrentCount}
         onNavigateTab={(nextTab) => setTab(nextTab)}
       />
 
       {/* In-Phone Document Upload & Mistral OCR Scanner Sheet */}
       <PortalDocOcrModal
-        open={Boolean(ocrDocName)}
-        docName={ocrDocName}
-        employeeName={data?.name ?? activeHireMeta.short}
-        existingRecord={
-          ocrDocName ? uploadedDocs[`${employeeId}::${ocrDocName}`] ?? null : null
-        }
+        open={Boolean(ocrDoc)}
+        docName={ocrDoc?.name ?? null}
+        employeeName={data?.name ?? activeHireMeta.nickname}
+        existingRecord={ocrDoc?.existingRecord ?? null}
         lightPhone={lightPhone}
         standalone={standalone}
-        onClose={() => setOcrDocName(null)}
+        onClose={() => setOcrDoc(null)}
         onConfirmUpload={(record) => {
-          setUploadedDocs((prev) => ({
-            ...prev,
-            [`${employeeId}::${record.docName}`]: record,
-          }));
+          if (ocrDoc) {
+            void handleSubmitDocument(ocrDoc.code, record);
+          }
         }}
       />
 
@@ -1264,21 +1518,21 @@ export function MobilePortalView({ standalone = false }: MobilePortalViewProps) 
         </Box>
 
         <Stack direction="row" flexWrap="wrap" gap={1} alignItems="center">
-          {DEMO_HIRES.map((h) => (
+          {portalHires.map((h) => (
             <Button
-              key={h.id}
+              key={h.employeeId}
               size="small"
-              variant={employeeId === h.id ? "contained" : "outlined"}
+              variant={employeeId === h.employeeId ? "contained" : "outlined"}
               color="primary"
-              onClick={() => setEmployeeId(h.id)}
+              onClick={() => setEmployeeId(h.employeeId)}
               sx={{ fontSize: 12.5 }}
             >
-              {h.short} · {h.tag}
+              {h.nickname || h.name}
             </Button>
           ))}
           <Button
             component={Link}
-            href={`/portal?emp=${encodeURIComponent(employeeId)}`}
+            href={employeeId ? `/portal?emp=${encodeURIComponent(employeeId)}` : "/portal"}
             target="_blank"
             size="small"
             variant="contained"
@@ -1327,20 +1581,18 @@ export function MobilePortalView({ standalone = false }: MobilePortalViewProps) 
             {phoneBody}
           </Box>
           <PortalQrCard
-            employeeId={employeeId}
-            employeeLabel={`${activeHireMeta.short} (${activeHireMeta.tag})`}
+            employeeId={employeeId || "EMP-DEMO-0001"}
+            employeeLabel={activeHireMeta.name || employeeId}
             onOpenAiDemo={() => setAiOpen(true)}
             onOpenDocsDemo={() => {
               setTab("docs");
               const firstPending = data?.documents?.find(
-                (d) =>
-                  !["verified", "approved", "waived"].includes(d.status) &&
-                  !uploadedDocs[`${employeeId}::${d.name}`]
+                (d) => !["submitted", "under_review", "verified", "approved", "waived"].includes(d.status)
               );
               if (firstPending) {
-                setOcrDocName(firstPending.name);
+                setOcrDoc({ code: firstPending.code, name: firstPending.name });
               } else if (data?.documents?.[0]) {
-                setOcrDocName(data.documents[0].name);
+                setOcrDoc({ code: data.documents[0].code, name: data.documents[0].name });
               }
             }}
           />

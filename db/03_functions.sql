@@ -12,8 +12,47 @@
 SET search_path TO onboarding, public;
 
 -- ---------------------------------------------------------------------
--- ตัวช่วยเรื่องวันที่
+-- ตัวช่วยเรื่องวันที่ & Virtual Clock สำหรับ Demo ข้ามวัน
 -- ---------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION onboarding.today() RETURNS date
+LANGUAGE sql STABLE AS $$
+  SELECT coalesce(
+    NULLIF(trim((SELECT value #>> '{}' FROM onboarding.app_settings WHERE key = 'demo_today')), '')::date,
+    current_date
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION onboarding.clock_info() RETURNS jsonb
+LANGUAGE sql STABLE AS $$
+  SELECT jsonb_build_object(
+    'today', onboarding.today(),
+    'realToday', current_date,
+    'isSimulated', onboarding.today() <> current_date
+                   OR EXISTS (SELECT 1 FROM onboarding.app_settings
+                              WHERE key = 'demo_today' AND NULLIF(trim(value #>> '{}'), '') IS NOT NULL)
+  );
+$$;
+
+-- อัปเดต Views ให้ใช้วันที่จำลอง (รองรับกรณีอัปเกรด DB เดิมโดยรันเฉพาะ 03_functions.sql)
+CREATE OR REPLACE VIEW onboarding.v_overdue_tasks AS
+SELECT t.*, (onboarding.today() - t.due_date) AS days_overdue
+FROM onboarding.tasks t
+WHERE t.status IN ('pending','in_progress','blocked') AND t.due_date < onboarding.today();
+
+CREATE OR REPLACE VIEW onboarding.v_new_hire_overview AS
+SELECT h.id, h.nickname, h.first_name_th, h.last_name_th, h.employment_type, h.work_mode, h.status,
+       h.start_date, (onboarding.today() - h.start_date) AS day_no,
+       r.readiness_pct,
+       (SELECT count(*) FROM onboarding.new_hire_documents d WHERE d.new_hire_id = h.id AND d.status IN ('approved','waived')) AS docs_ok,
+       (SELECT count(*) FROM onboarding.new_hire_documents d WHERE d.new_hire_id = h.id) AS docs_total,
+       (SELECT count(*) FROM onboarding.v_overdue_tasks o WHERE o.new_hire_id = h.id) AS overdue_tasks,
+       (SELECT mood_score FROM onboarding.pulse_responses pr WHERE pr.new_hire_id = h.id ORDER BY responded_at DESC LIMIT 1) AS last_mood,
+       (SELECT count(*) FROM (SELECT mood_score FROM onboarding.pulse_responses pr WHERE pr.new_hire_id = h.id
+                              ORDER BY responded_at DESC LIMIT 2) x WHERE x.mood_score = 1) = 2 AS mood_drop_flag
+FROM onboarding.new_hires h
+LEFT JOIN onboarding.v_day1_readiness r ON r.new_hire_id = h.id
+WHERE h.deleted_at IS NULL;
+
 CREATE OR REPLACE FUNCTION onboarding.is_workday(d date) RETURNS boolean
 LANGUAGE sql STABLE AS $$
   SELECT extract(isodow FROM d) < 6
@@ -166,7 +205,7 @@ DECLARE
   v_plan     uuid;
   v_urgent   boolean;
   v_prob_end date;
-  v_today    date := current_date;
+  v_today    date := onboarding.today();
 BEGIN
   SELECT * INTO h FROM onboarding.new_hires WHERE id = p_hire AND deleted_at IS NULL;
   IF NOT FOUND THEN RAISE EXCEPTION 'ไม่พบพนักงานใหม่' USING ERRCODE = 'OB404'; END IF;
@@ -473,7 +512,7 @@ BEGIN
     INSERT INTO onboarding.buddy_assignments (new_hire_id, buddy_user_id, assigned_by) VALUES (p_hire, p_buddy, p_by);
   END IF;
 
-  v_to := CASE WHEN h.start_date <= current_date THEN 'onboarding' ELSE 'preboarding' END;
+  v_to := CASE WHEN h.start_date <= onboarding.today() THEN 'onboarding' ELSE 'preboarding' END;
   PERFORM onboarding.set_status(p_hire, v_to, 'manual', p_by, 'HR ยืนยัน');
 
   v_plan := onboarding.generate_plan(p_hire, p_by);
@@ -552,7 +591,7 @@ BEGIN
 
   WITH s AS (
     UPDATE onboarding.tasks t
-       SET due_date = greatest(current_date, t.due_date + v_delta), row_version = t.row_version + 1
+       SET due_date = greatest(onboarding.today(), t.due_date + v_delta), row_version = t.row_version + 1
      WHERE t.new_hire_id = p_hire AND t.status IN ('pending', 'in_progress', 'blocked')
        AND t.plan_id IN (SELECT id FROM onboarding.onboarding_plans WHERE new_hire_id = p_hire AND status = 'active')
     RETURNING t.id, t.due_date
@@ -701,7 +740,7 @@ BEGIN
   SELECT * INTO t FROM onboarding.tasks WHERE id = l.task_id;
 
   IF p_action = 'view' THEN
-    RETURN jsonb_build_object('taskId', t.id, 'title', t.title_th, 'status', t.status, 'dueDate', t.due_date,
+    RETURN jsonb_build_object('taskId', t.id, 'code', t.code, 'title', t.title_th, 'status', t.status, 'dueDate', t.due_date,
              'evidenceType', t.evidence_type, 'newHire', onboarding.hire_display_name(t.new_hire_id),
              'usedAt', l.used_at, 'expiresAt', l.expires_at);
   END IF;
@@ -796,7 +835,7 @@ BEGIN
   IF r.outcome = 'pass' THEN
     PERFORM onboarding.set_status(h.id, 'passed', 'manual', p_hr, 'ผ่านทดลองงาน');
     UPDATE onboarding.new_hire_benefits nb
-       SET eligible_date = current_date + bt.eligibility_offset_days, status = 'eligible'
+       SET eligible_date = onboarding.today() + bt.eligibility_offset_days, status = 'eligible'
       FROM onboarding.benefit_types bt
      WHERE bt.id = nb.benefit_type_id AND nb.new_hire_id = h.id
        AND bt.eligibility_anchor = 'probation_passed' AND nb.status = 'pending';
@@ -831,7 +870,7 @@ END $$;
 -- ---------------------------------------------------------------------
 -- งานรายวัน (เรียกจาก background worker ทุกเช้า หรือกดจาก API ตอน demo)
 -- ---------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION onboarding.run_daily_jobs(p_today date DEFAULT current_date) RETURNS jsonb
+CREATE OR REPLACE FUNCTION onboarding.run_daily_jobs(p_today date DEFAULT onboarding.today()) RETURNS jsonb
 LANGUAGE plpgsql AS $$
 DECLARE
   v_started  int := 0;
@@ -1034,18 +1073,205 @@ LANGUAGE sql STABLE AS $$
   WHERE u.email = p_email::citext AND u.is_active;
 $$;
 
+-- ปรับเวลาจำลอง (สะสมได้) + รัน daily jobs ให้อัปเดตตรงกันทั้งระบบ
+CREATE OR REPLACE FUNCTION onboarding.advance_demo_clock(p_days int DEFAULT NULL, p_date date DEFAULT NULL, p_reset boolean DEFAULT false) RETURNS jsonb
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_target date;
+  v_jobs   jsonb;
+BEGIN
+  IF p_reset THEN
+    DELETE FROM onboarding.app_settings WHERE key = 'demo_today';
+    v_target := current_date;
+  ELSE
+    IF p_date IS NOT NULL THEN
+      v_target := p_date;
+    ELSIF p_days IS NOT NULL THEN
+      v_target := onboarding.today() + p_days;
+    ELSE
+      v_target := onboarding.today();
+    END IF;
+    INSERT INTO onboarding.app_settings (key, value, updated_at)
+    VALUES ('demo_today', to_jsonb(v_target::text), now())
+    ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = now();
+  END IF;
+
+  v_jobs := onboarding.run_daily_jobs(v_target);
+  RETURN onboarding.clock_info() || jsonb_build_object('jobResult', v_jobs);
+END $$;
+
+-- =====================================================================
+-- ฟังก์ชันจัดการเอกสาร (Portal ↔ HR Loop)
+-- =====================================================================
+CREATE OR REPLACE FUNCTION onboarding.portal_submit_document(
+  p_hire uuid, p_doc_code text, p_file_name text, p_mime_type text, p_size_bytes bigint, p_ocr_result jsonb
+) RETURNS jsonb
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_doc_id uuid;
+  v_status text;
+  v_ver    int;
+  v_file   text := coalesce(nullif(trim(p_file_name), ''), 'document.jpg');
+  v_mime   text := coalesce(nullif(trim(p_mime_type), ''), 'image/jpeg');
+  v_size   bigint := greatest(coalesce(p_size_bytes, 1024), 1);
+  v_key    text;
+  v_sha    text;
+BEGIN
+  SELECT d.id, d.status INTO v_doc_id, v_status
+  FROM onboarding.new_hire_documents d
+  JOIN onboarding.document_types dt ON dt.id = d.document_type_id
+  WHERE d.new_hire_id = p_hire AND dt.code = upper(trim(p_doc_code))
+  FOR UPDATE OF d;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'ไม่พบรายการเอกสาร %', p_doc_code USING ERRCODE = 'OB404';
+  END IF;
+  IF v_status IN ('approved', 'waived') THEN
+    RAISE EXCEPTION 'เอกสารนี้ได้รับการอนุมัติแล้ว ไม่สามารถส่งซ้ำได้' USING ERRCODE = 'OB409';
+  END IF;
+
+  UPDATE onboarding.document_files SET is_current = false WHERE new_hire_document_id = v_doc_id AND is_current;
+  SELECT coalesce(max(version_no), 0) + 1 INTO v_ver FROM onboarding.document_files WHERE new_hire_document_id = v_doc_id;
+  v_key := 'portal/' || p_hire::text || '/' || upper(trim(p_doc_code)) || '/v' || v_ver::text || '_' || v_file;
+  v_sha := encode(digest(v_key || ':' || extract(epoch FROM now())::text, 'sha256'), 'hex');
+
+  INSERT INTO onboarding.document_files (
+    new_hire_document_id, version_no, storage_key, original_name, mime_type, size_bytes, sha256,
+    uploaded_by_new_hire, ocr_status, ocr_result, is_current
+  ) VALUES (
+    v_doc_id, v_ver, v_key, v_file, v_mime, v_size, v_sha,
+    true, CASE WHEN p_ocr_result IS NOT NULL THEN 'done' ELSE 'not_applicable' END, p_ocr_result, true
+  );
+
+  UPDATE onboarding.new_hire_documents
+     SET status = 'submitted', submitted_at = now(), reject_reason = NULL
+   WHERE id = v_doc_id;
+
+  RETURN jsonb_build_object('documentId', v_doc_id, 'code', upper(trim(p_doc_code)), 'status', 'submitted', 'versionNo', v_ver);
+END $$;
+
+CREATE OR REPLACE FUNCTION onboarding.portal_complete_task(p_hire uuid, p_task uuid) RETURNS jsonb
+LANGUAGE plpgsql AS $$
+DECLARE t onboarding.tasks%ROWTYPE;
+BEGIN
+  SELECT * INTO t FROM onboarding.tasks WHERE id = p_task AND new_hire_id = p_hire;
+  IF NOT FOUND THEN RAISE EXCEPTION 'ไม่พบงานของพนักงานคนนี้' USING ERRCODE = 'OB404'; END IF;
+  IF t.owner_type <> 'new_hire' THEN
+    RAISE EXCEPTION 'งานนี้ไม่ใช่รายการสำหรับพนักงานใหม่' USING ERRCODE = 'OB403';
+  END IF;
+  RETURN onboarding.complete_task(p_task, NULL, 'portal', '{"submittedVia":"portal"}'::jsonb);
+END $$;
+
+CREATE OR REPLACE FUNCTION onboarding.hr_review_document(
+  p_hire uuid, p_doc_code text, p_hr uuid, p_decision text, p_reason text
+) RETURNS jsonb
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_doc_id    uuid;
+  v_all_ok    boolean;
+  v_upload_tk uuid;
+  v_auto_done boolean := false;
+BEGIN
+  IF p_decision NOT IN ('approved', 'rejected', 'waived') THEN
+    RAISE EXCEPTION 'ผลการตรวจเอกสารไม่ถูกต้อง' USING ERRCODE = 'OB400';
+  END IF;
+  IF p_decision IN ('rejected', 'waived') AND coalesce(trim(p_reason), '') = '' THEN
+    RAISE EXCEPTION 'กรุณาระบุเหตุผล' USING ERRCODE = 'OB400';
+  END IF;
+
+  SELECT d.id INTO v_doc_id
+  FROM onboarding.new_hire_documents d
+  JOIN onboarding.document_types dt ON dt.id = d.document_type_id
+  WHERE d.new_hire_id = p_hire AND dt.code = upper(trim(p_doc_code))
+  FOR UPDATE OF d;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'ไม่พบรายการเอกสาร %', p_doc_code USING ERRCODE = 'OB404';
+  END IF;
+
+  UPDATE onboarding.new_hire_documents
+     SET status = p_decision,
+         reviewed_by = p_hr,
+         reviewed_at = now(),
+         reject_reason = CASE WHEN p_decision = 'rejected' THEN trim(p_reason) END,
+         waived_reason = CASE WHEN p_decision = 'waived' THEN trim(p_reason) END
+   WHERE id = v_doc_id;
+
+  -- ถ้าเอกสารทุกฉบับผ่าน/ยกเว้นครบแล้ว ปิดงาน NH_UPLOAD_DOCS อัตโนมัติเพื่อปลดล็อก PAYROLL_SETUP
+  SELECT NOT EXISTS (
+    SELECT 1 FROM onboarding.new_hire_documents
+     WHERE new_hire_id = p_hire AND status NOT IN ('approved', 'waived')
+  ) INTO v_all_ok;
+
+  IF v_all_ok THEN
+    SELECT t.id INTO v_upload_tk
+    FROM onboarding.tasks t
+    JOIN onboarding.onboarding_plans p ON p.id = t.plan_id AND p.status = 'active'
+    WHERE t.new_hire_id = p_hire AND t.code = 'NH_UPLOAD_DOCS' AND t.status IN ('pending', 'in_progress', 'blocked')
+    LIMIT 1;
+    IF v_upload_tk IS NOT NULL THEN
+      PERFORM onboarding.complete_task(v_upload_tk, p_hr, 'system', '{"autoClosedBy":"all_documents_approved"}'::jsonb);
+      v_auto_done := true;
+    END IF;
+  END IF;
+
+  RETURN jsonb_build_object(
+    'code', upper(trim(p_doc_code)),
+    'status', p_decision,
+    'allDocsApproved', v_all_ok,
+    'uploadTaskCompleted', v_auto_done
+  );
+END $$;
+
 -- =====================================================================
 -- ฟังก์ชันอ่านข้อมูลให้ API (คืน JSON พร้อมใช้ที่หน้าเว็บ)
 -- =====================================================================
+CREATE OR REPLACE FUNCTION onboarding.api_staff_users() RETURNS jsonb
+LANGUAGE sql STABLE AS $$
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'id', u.id, 'email', u.email, 'name', u.display_name,
+    'orgUnitId', u.org_unit_id, 'orgUnit', ou.name_th,
+    'roles', coalesce((SELECT jsonb_agg(DISTINCT ur.role_code) FROM onboarding.user_roles ur
+                       WHERE ur.user_id = u.id AND ur.revoked_at IS NULL), '[]'::jsonb),
+    'teams', coalesce((SELECT jsonb_agg(st.code) FROM onboarding.support_team_members m
+                       JOIN onboarding.support_teams st ON st.id = m.team_id WHERE m.user_id = u.id), '[]'::jsonb)
+  ) ORDER BY u.display_name), '[]'::jsonb)
+  FROM onboarding.staff_users u
+  LEFT JOIN onboarding.org_units ou ON ou.id = u.org_unit_id
+  WHERE u.is_active;
+$$;
+
+CREATE OR REPLACE FUNCTION onboarding.api_portal_hires() RETURNS jsonb
+LANGUAGE sql STABLE AS $$
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'employeeId', h.manpower_employee_id,
+    'name', onboarding.hire_display_name(h.id),
+    'nickname', coalesce(nullif(h.nickname, ''), h.first_name_th),
+    'employmentType', h.employment_type,
+    'workMode', h.work_mode,
+    'status', h.status,
+    'startDate', h.start_date,
+    'position', p.name_th,
+    'orgUnit', ou.name_th
+  ) ORDER BY h.start_date, h.manpower_employee_id), '[]'::jsonb)
+  FROM onboarding.new_hires h
+  JOIN onboarding.portal_accounts a ON a.new_hire_id = h.id AND a.disabled_at IS NULL
+  LEFT JOIN onboarding.positions p ON p.id = h.position_id
+  LEFT JOIN onboarding.org_units ou ON ou.id = h.org_unit_id
+  WHERE h.deleted_at IS NULL;
+$$;
+
 CREATE OR REPLACE FUNCTION onboarding.api_task_json(t onboarding.tasks) RETURNS jsonb
 LANGUAGE sql STABLE AS $$
   SELECT jsonb_build_object(
     'id', t.id, 'code', t.code, 'title', t.title_th, 'status', t.status,
     'ownerType', t.owner_type, 'team', (SELECT code FROM onboarding.support_teams WHERE id = t.owner_team_id),
+    'assigneeUserId', t.assignee_user_id,
     'assignee', (SELECT display_name FROM onboarding.staff_users WHERE id = t.assignee_user_id),
-    'dueDate', t.due_date, 'daysOverdue', CASE WHEN t.status IN ('pending','in_progress','blocked') AND t.due_date < current_date
-                                               THEN current_date - t.due_date ELSE 0 END,
+    'dueDate', t.due_date, 'daysOverdue', CASE WHEN t.status IN ('pending','in_progress','blocked') AND t.due_date < onboarding.today()
+                                               THEN onboarding.today() - t.due_date ELSE 0 END,
     'blocksDay1', t.blocks_day1, 'evidenceType', t.evidence_type, 'evidence', t.evidence,
+    'skipReason', t.skip_reason, 'completedVia', t.completed_via,
     'escalationLevel', t.escalation_level, 'completedAt', t.completed_at,
     'waitingFor', (SELECT jsonb_agg(x.title_th) FROM onboarding.task_dependencies d
                      JOIN onboarding.tasks x ON x.id = d.depends_on_task_id
@@ -1054,13 +1280,23 @@ LANGUAGE sql STABLE AS $$
                    ORDER BY c.created_at DESC LIMIT 1));
 $$;
 
-CREATE OR REPLACE FUNCTION onboarding.api_new_hires(p_status text) RETURNS jsonb
+DROP FUNCTION IF EXISTS onboarding.api_new_hires(text);
+CREATE OR REPLACE FUNCTION onboarding.api_new_hires(p_status text, p_viewer uuid DEFAULT NULL) RETURNS jsonb
 LANGUAGE sql STABLE AS $$
   SELECT coalesce(jsonb_agg(jsonb_build_object(
-           'id', o.id, 'name', onboarding.hire_display_name(o.id), 'employmentType', o.employment_type,
-           'workMode', o.work_mode, 'status', o.status, 'startDate', o.start_date, 'dayNo', o.day_no,
-           'position', p.name_th, 'orgUnit', ou.name_th, 'manager', m.display_name,
+           'id', o.id, 'employeeId', h.manpower_employee_id,
+           'name', onboarding.hire_display_name(o.id), 'employmentType', o.employment_type,
+           'workMode', o.work_mode, 'status', o.status, 'startDate', o.start_date,
+           'probationEndDate', h.probation_end_date, 'dayNo', o.day_no,
+           'position', p.name_th, 'orgUnit', ou.name_th,
+           'managerId', h.manager_user_id, 'manager', m.display_name,
+           'buddyId', h.buddy_user_id, 'buddy', b.display_name,
            'readinessPct', o.readiness_pct, 'docsOk', o.docs_ok, 'docsTotal', o.docs_total,
+           'pendingDocs', (SELECT count(*) FROM onboarding.new_hire_documents d
+                           WHERE d.new_hire_id = o.id AND d.status IN ('submitted','under_review')),
+           'pendingReviewId', (SELECT pr.id FROM onboarding.probation_reviews pr
+                               WHERE pr.new_hire_id = o.id AND pr.status = 'submitted'
+                               ORDER BY pr.round_no DESC LIMIT 1),
            'overdueTasks', o.overdue_tasks, 'lastMood', o.last_mood, 'moodDropFlag', o.mood_drop_flag,
            'isUrgent', h.is_urgent_plan) ORDER BY o.start_date), '[]'::jsonb)
   FROM onboarding.v_new_hire_overview o
@@ -1068,7 +1304,14 @@ LANGUAGE sql STABLE AS $$
   LEFT JOIN onboarding.positions p ON p.id = h.position_id
   LEFT JOIN onboarding.org_units ou ON ou.id = h.org_unit_id
   LEFT JOIN onboarding.staff_users m ON m.id = h.manager_user_id
-  WHERE p_status IS NULL OR o.status = p_status;
+  LEFT JOIN onboarding.staff_users b ON b.id = h.buddy_user_id
+  WHERE (p_status IS NULL OR o.status = p_status)
+    AND (
+      p_viewer IS NULL
+      OR EXISTS (SELECT 1 FROM onboarding.user_roles ur WHERE ur.user_id = p_viewer AND ur.role_code IN ('HR','HR_ADMIN') AND ur.revoked_at IS NULL)
+      OR h.manager_user_id = p_viewer
+      OR h.buddy_user_id = p_viewer
+    );
 $$;
 
 CREATE OR REPLACE FUNCTION onboarding.api_new_hire_detail(p_hire uuid) RETURNS jsonb
@@ -1079,11 +1322,13 @@ LANGUAGE sql STABLE AS $$
     'firstNameTh', h.first_name_th, 'lastNameTh', h.last_name_th, 'nickname', h.nickname,
     'nationalIdMasked', CASE WHEN h.national_id_last4 IS NOT NULL THEN 'x-xxxx-xxxxx-' || h.national_id_last4 END,
     'personalEmail', h.personal_email, 'companyEmail', h.company_email, 'phone', h.phone,
-    'employmentType', h.employment_type, 'workMode', h.work_mode, 'status', h.status,
+    'employmentType', h.employment_type, 'workMode', h.work_mode, 'status', h.status, 'statusReason', h.status_reason,
     'position', (SELECT name_th FROM onboarding.positions WHERE id = h.position_id),
     'orgUnit', (SELECT name_th FROM onboarding.org_units WHERE id = h.org_unit_id),
     'location', (SELECT name_th FROM onboarding.locations WHERE id = h.work_location_id),
+    'managerId', h.manager_user_id,
     'manager', (SELECT display_name FROM onboarding.staff_users WHERE id = h.manager_user_id),
+    'buddyId', h.buddy_user_id,
     'buddy', (SELECT display_name FROM onboarding.staff_users WHERE id = h.buddy_user_id),
     'startDate', h.start_date, 'probationEndDate', h.probation_end_date, 'isUrgent', h.is_urgent_plan,
     'readiness', (SELECT jsonb_build_object('pct', r.readiness_pct, 'done', r.done_items, 'total', r.total_items)
@@ -1095,19 +1340,63 @@ LANGUAGE sql STABLE AS $$
     'tasks', (SELECT jsonb_agg(onboarding.api_task_json(t) ORDER BY t.due_date, t.code)
               FROM onboarding.tasks t JOIN onboarding.onboarding_plans p ON p.id = t.plan_id
               WHERE t.new_hire_id = h.id AND p.status IN ('active','closed')),
-    'documents', (SELECT jsonb_agg(jsonb_build_object('code', dt.code, 'name', dt.name_th, 'status', d.status,
-                                                      'dueDate', d.due_date, 'rejectReason', d.reject_reason) ORDER BY dt.sort_order)
+    'documents', (SELECT jsonb_agg(jsonb_build_object(
+                                     'id', d.id, 'code', dt.code, 'name', dt.name_th, 'status', d.status,
+                                     'dueDate', d.due_date, 'submittedAt', d.submitted_at,
+                                     'reviewedAt', d.reviewed_at, 'rejectReason', d.reject_reason,
+                                     'waivedReason', d.waived_reason,
+                                     'latestFile', (SELECT jsonb_build_object(
+                                                      'fileName', f.original_name, 'mimeType', f.mime_type,
+                                                      'ocrStatus', f.ocr_status, 'ocrResult', f.ocr_result,
+                                                      'uploadedAt', f.uploaded_at, 'versionNo', f.version_no)
+                                                    FROM onboarding.document_files f
+                                                    WHERE f.new_hire_document_id = d.id AND f.is_current AND f.deleted_at IS NULL
+                                                    LIMIT 1)) ORDER BY dt.sort_order)
                   FROM onboarding.new_hire_documents d JOIN onboarding.document_types dt ON dt.id = d.document_type_id
                   WHERE d.new_hire_id = h.id),
     'benefits', (SELECT jsonb_agg(jsonb_build_object('code', bt.code, 'name', bt.name_th, 'status', nb.status,
                                                      'eligibleDate', nb.eligible_date) ORDER BY bt.code)
                  FROM onboarding.new_hire_benefits nb JOIN onboarding.benefit_types bt ON bt.id = nb.benefit_type_id
                  WHERE nb.new_hire_id = h.id),
+    'probationReviews', coalesce((SELECT jsonb_agg(jsonb_build_object(
+                                  'id', pr.id, 'roundNo', pr.round_no,
+                                  'reviewer', (SELECT display_name FROM onboarding.staff_users WHERE id = pr.reviewer_user_id),
+                                  'dueDate', pr.due_date, 'status', pr.status, 'outcome', pr.outcome,
+                                  'extendUntil', pr.extend_until, 'extensionGoals', pr.extension_goals,
+                                  'failReason', pr.fail_reason, 'managerComment', pr.manager_comment,
+                                  'submittedAt', pr.submitted_at,
+                                  'hrReviewer', (SELECT display_name FROM onboarding.staff_users WHERE id = pr.hr_user_id),
+                                  'hrDecidedAt', pr.hr_decided_at, 'hrNote', pr.hr_note,
+                                  'scores', coalesce((SELECT jsonb_agg(jsonb_build_object(
+                                                       'code', rc.code, 'name', rc.name_th, 'score', rs.score) ORDER BY rc.sort_order)
+                                                      FROM onboarding.review_scores rs
+                                                      JOIN onboarding.review_criteria rc ON rc.id = rs.criterion_id
+                                                      WHERE rs.review_id = pr.id), '[]'::jsonb))
+                                 ORDER BY pr.round_no DESC)
+                                FROM onboarding.probation_reviews pr WHERE pr.new_hire_id = h.id), '[]'::jsonb),
+    'outboxEvents', coalesce((SELECT jsonb_agg(jsonb_build_object(
+                              'id', o.id, 'eventType', o.event_type, 'status', o.status,
+                              'payload', o.payload, 'createdAt', o.created_at, 'sentAt', o.sent_at)
+                             ORDER BY o.created_at DESC)
+                            FROM onboarding.integration_outbox o WHERE o.new_hire_id = h.id), '[]'::jsonb),
     'statusHistory', (SELECT jsonb_agg(jsonb_build_object('from', s.from_status, 'to', s.to_status, 'reason', s.reason,
                                                           'source', s.source, 'at', s.changed_at) ORDER BY s.changed_at)
                       FROM onboarding.new_hire_status_history s WHERE s.new_hire_id = h.id))
   FROM onboarding.new_hires h
   WHERE h.id = p_hire AND h.deleted_at IS NULL;
+$$;
+
+-- งานทั้งหมดในระบบ (รวมงานของทีม + manager + buddy + new_hire + hr)
+CREATE OR REPLACE FUNCTION onboarding.api_all_tasks(p_include_done boolean) RETURNS jsonb
+LANGUAGE sql STABLE AS $$
+  SELECT coalesce(jsonb_agg(onboarding.api_task_json(t)
+                            || jsonb_build_object('newHireId', t.new_hire_id, 'newHire', onboarding.hire_display_name(t.new_hire_id),
+                                                  'startDate', h.start_date)
+                            ORDER BY t.due_date, t.code), '[]'::jsonb)
+  FROM onboarding.tasks t
+  JOIN onboarding.onboarding_plans p ON p.id = t.plan_id AND p.status = 'active'
+  JOIN onboarding.new_hires h ON h.id = t.new_hire_id AND h.deleted_at IS NULL
+  WHERE p_include_done OR t.status IN ('pending','in_progress','blocked');
 $$;
 
 -- งานของทีม (IT / GA / PAYROLL / TRAINING / SAFETY / HR)
@@ -1140,14 +1429,35 @@ $$;
 CREATE OR REPLACE FUNCTION onboarding.api_dashboard() RETURNS jsonb
 LANGUAGE sql STABLE AS $$
   SELECT jsonb_build_object(
-    'byStatus', (SELECT jsonb_object_agg(status, n) FROM (SELECT status, count(*) n FROM onboarding.new_hires
-                                                          WHERE deleted_at IS NULL GROUP BY status) s),
+    'today', onboarding.today(),
+    'isSimulatedClock', (onboarding.clock_info()->>'isSimulated')::boolean,
+    'totalHires', (SELECT count(*) FROM onboarding.new_hires WHERE deleted_at IS NULL),
+    'byStatus', coalesce((SELECT jsonb_object_agg(status, n) FROM (SELECT status, count(*) n FROM onboarding.new_hires
+                                                          WHERE deleted_at IS NULL GROUP BY status) s), '{}'::jsonb),
+    'pendingConfirmation', (SELECT count(*) FROM onboarding.new_hires WHERE deleted_at IS NULL AND status = 'pending_confirmation'),
+    'pendingDocuments', (SELECT count(*) FROM onboarding.new_hire_documents d
+                         JOIN onboarding.new_hires h ON h.id = d.new_hire_id AND h.deleted_at IS NULL
+                         WHERE d.status IN ('submitted','under_review')),
+    'pendingProbationReviews', (SELECT count(*) FROM onboarding.probation_reviews pr
+                                JOIN onboarding.new_hires h ON h.id = pr.new_hire_id AND h.deleted_at IS NULL
+                                WHERE pr.status = 'submitted'),
+    'openTasks', (SELECT count(*) FROM onboarding.tasks t
+                  JOIN onboarding.onboarding_plans p ON p.id = t.plan_id AND p.status = 'active'
+                  WHERE t.status IN ('pending','in_progress','blocked')),
+    'doneTasks', (SELECT count(*) FROM onboarding.tasks t
+                  JOIN onboarding.onboarding_plans p ON p.id = t.plan_id AND p.status = 'active'
+                  WHERE t.status = 'done'),
+    'overdueTasks', (SELECT count(*) FROM onboarding.v_overdue_tasks v
+                     JOIN onboarding.onboarding_plans p ON p.id = v.plan_id AND p.status = 'active'),
+    'avgReadiness', coalesce((SELECT round(avg(r.readiness_pct))::int FROM onboarding.v_day1_readiness r
+                              JOIN onboarding.new_hires h ON h.id = r.new_hire_id
+                              WHERE h.deleted_at IS NULL AND h.status IN ('preboarding','onboarding','probation_extended','passed','completed')), 0),
     'startingIn14Days', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', h.id, 'name', onboarding.hire_display_name(h.id),
                                          'startDate', h.start_date, 'readinessPct', r.readiness_pct) ORDER BY h.start_date), '[]'::jsonb)
                          FROM onboarding.new_hires h JOIN onboarding.v_day1_readiness r ON r.new_hire_id = h.id
-                         WHERE h.status IN ('pending_confirmation','preboarding') AND h.start_date BETWEEN current_date AND current_date + 14),
+                         WHERE h.status IN ('pending_confirmation','preboarding') AND h.start_date BETWEEN onboarding.today() AND onboarding.today() + 14),
     'notReadyForDay1', (SELECT count(*) FROM onboarding.new_hires h JOIN onboarding.v_day1_readiness r ON r.new_hire_id = h.id
-                        WHERE h.status = 'preboarding' AND h.start_date <= current_date + 3 AND r.readiness_pct < 100),
+                        WHERE h.status = 'preboarding' AND h.start_date <= onboarding.today() + 3 AND r.readiness_pct < 100),
     'overdueByTeam', (SELECT coalesce(jsonb_object_agg(coalesce(st.code, o.owner_type), o.n), '{}'::jsonb)
                       FROM (SELECT owner_team_id, owner_type, count(*) n FROM onboarding.v_overdue_tasks v
                              JOIN onboarding.onboarding_plans p ON p.id = v.plan_id AND p.status = 'active'
@@ -1155,7 +1465,7 @@ LANGUAGE sql STABLE AS $$
                       LEFT JOIN onboarding.support_teams st ON st.id = o.owner_team_id),
     'moodAlerts', (SELECT count(*) FROM onboarding.v_new_hire_overview WHERE mood_drop_flag),
     'probationDueIn14Days', (SELECT count(*) FROM onboarding.new_hires WHERE status IN ('onboarding','probation_extended')
-                             AND probation_end_date BETWEEN current_date AND current_date + 14),
+                             AND probation_end_date BETWEEN onboarding.today() AND onboarding.today() + 14),
     'integrationFailures', (SELECT count(*) FROM onboarding.integration_inbox WHERE status = 'failed')
                          + (SELECT count(*) FROM onboarding.integration_outbox WHERE status = 'dead'));
 $$;
@@ -1164,14 +1474,21 @@ $$;
 CREATE OR REPLACE FUNCTION onboarding.api_portal_home(p_hire uuid) RETURNS jsonb
 LANGUAGE sql STABLE AS $$
   SELECT jsonb_build_object(
-    'name', onboarding.hire_display_name(h.id), 'startDate', h.start_date, 'daysToStart', h.start_date - current_date,
+    'employeeId', h.manpower_employee_id,
+    'today', onboarding.today(),
+    'isSimulatedClock', (onboarding.clock_info()->>'isSimulated')::boolean,
+    'name', onboarding.hire_display_name(h.id), 'startDate', h.start_date, 'daysToStart', h.start_date - onboarding.today(),
     'status', h.status,
     'manager', (SELECT display_name FROM onboarding.staff_users WHERE id = h.manager_user_id),
     'buddy', (SELECT display_name FROM onboarding.staff_users WHERE id = h.buddy_user_id),
     'day1', (SELECT jsonb_build_object('arrivalTime', b.arrival_time, 'meetingPoint', b.meeting_point,
                                        'dressCode', b.dress_code, 'parking', b.parking_note, 'bring', b.bring_items)
              FROM onboarding.day1_briefings b WHERE b.new_hire_id = h.id),
-    'myTasks', (SELECT jsonb_agg(jsonb_build_object('id', t.id, 'title', t.title_th, 'status', t.status, 'dueDate', t.due_date)
+    'myTasks', (SELECT jsonb_agg(jsonb_build_object('id', t.id, 'code', t.code, 'title', t.title_th, 'status', t.status,
+                                                    'dueDate', t.due_date, 'completedAt', t.completed_at,
+                                                    'waitingFor', (SELECT jsonb_agg(x.title_th) FROM onboarding.task_dependencies d
+                                                                   JOIN onboarding.tasks x ON x.id = d.depends_on_task_id
+                                                                   WHERE d.task_id = t.id AND x.status NOT IN ('done','skipped')))
                                  ORDER BY t.due_date)
                 FROM onboarding.tasks t JOIN onboarding.onboarding_plans p ON p.id = t.plan_id AND p.status = 'active'
                 WHERE t.new_hire_id = h.id AND t.owner_type = 'new_hire'),
@@ -1182,8 +1499,13 @@ LANGUAGE sql STABLE AS $$
     'preparedForYou', (SELECT jsonb_agg(jsonb_build_object('title', t.title_th, 'done', t.status = 'done') ORDER BY t.due_date)
                        FROM onboarding.tasks t JOIN onboarding.onboarding_plans p ON p.id = t.plan_id AND p.status = 'active'
                        WHERE t.new_hire_id = h.id AND t.blocks_day1),
-    'documents', (SELECT jsonb_agg(jsonb_build_object('name', dt.name_th, 'status', d.status, 'dueDate', d.due_date,
-                                                      'rejectReason', d.reject_reason) ORDER BY dt.sort_order)
+    'documents', (SELECT jsonb_agg(jsonb_build_object('code', dt.code, 'name', dt.name_th, 'status', d.status, 'dueDate', d.due_date,
+                                                      'submittedAt', d.submitted_at, 'rejectReason', d.reject_reason,
+                                                      'latestFile', (SELECT jsonb_build_object('fileName', f.original_name,
+                                                                       'ocrResult', f.ocr_result, 'uploadedAt', f.uploaded_at)
+                                                                     FROM onboarding.document_files f
+                                                                     WHERE f.new_hire_document_id = d.id AND f.is_current AND f.deleted_at IS NULL
+                                                                     LIMIT 1)) ORDER BY dt.sort_order)
                   FROM onboarding.new_hire_documents d JOIN onboarding.document_types dt ON dt.id = d.document_type_id
                   WHERE d.new_hire_id = h.id),
     'benefits', (SELECT jsonb_agg(jsonb_build_object('name', bt.name_th, 'status', nb.status, 'eligibleDate', nb.eligible_date,

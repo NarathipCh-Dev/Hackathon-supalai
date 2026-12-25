@@ -31,6 +31,8 @@ export interface OcrExtractedField {
 export interface OcrSubmissionRecord {
   docName: string;
   fileName: string;
+  mimeType: string;
+  sizeBytes: number;
   confidence: number;
   extractedAt: string;
   fields: OcrExtractedField[];
@@ -151,12 +153,14 @@ export function PortalDocOcrModal({
   const [previewFileName, setPreviewFileName] = useState("");
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [draftRecord, setDraftRecord] = useState<OcrSubmissionRecord | null>(null);
+  const [isNewScan, setIsNewScan] = useState(false);
 
   useEffect(() => {
     if (!open || !docName) return;
     if (existingRecord) {
       setDraftRecord(existingRecord);
       setPreviewFileName(existingRecord.fileName);
+      setIsNewScan(false);
       setStage("result");
     } else {
       setStage("pick");
@@ -164,6 +168,7 @@ export function PortalDocOcrModal({
       setPreviewFileName("");
       setPreviewUrl(null);
       setDraftRecord(null);
+      setIsNewScan(false);
     }
   }, [open, docName, existingRecord]);
 
@@ -175,7 +180,12 @@ export function PortalDocOcrModal({
 
   if (!open || !docName) return null;
 
-  function startOcrScan(fileName: string, imageUrl: string | null) {
+  function startOcrScan(
+    fileName: string,
+    imageUrl: string | null,
+    mimeType = "image/jpeg",
+    sizeBytes = 245760
+  ) {
     if (!docName) return;
     setPreviewFileName(fileName);
     setPreviewUrl(imageUrl);
@@ -190,6 +200,8 @@ export function PortalDocOcrModal({
       setDraftRecord({
         docName,
         fileName,
+        mimeType,
+        sizeBytes,
         confidence,
         extractedAt: new Date().toLocaleTimeString("th-TH", {
           hour: "2-digit",
@@ -197,6 +209,7 @@ export function PortalDocOcrModal({
         }),
         fields,
       });
+      setIsNewScan(true);
       setStage("result");
     }, 1050);
 
@@ -211,12 +224,12 @@ export function PortalDocOcrModal({
     const file = e.target.files?.[0];
     if (!file) return;
     const url = file.type.startsWith("image/") ? URL.createObjectURL(file) : null;
-    startOcrScan(file.name, url);
+    startOcrScan(file.name, url, file.type || "image/jpeg", file.size || 1024);
   }
 
   function handleDemoScan() {
     const safeName = `${docName!.replace(/\s+/g, "_").slice(0, 22)}_demo.jpg`;
-    startOcrScan(safeName, null);
+    startOcrScan(safeName, null, "image/jpeg", 245760);
   }
 
   const sheetBg = lightPhone ? "#F8F6F1" : "#081222";
@@ -571,7 +584,9 @@ export function PortalDocOcrModal({
                   variant="contained"
                   startIcon={<CheckCircle2 size={15} />}
                   onClick={() => {
-                    onConfirmUpload(draftRecord);
+                    if (isNewScan) {
+                      onConfirmUpload(draftRecord);
+                    }
                     onClose();
                   }}
                   sx={{
@@ -584,7 +599,7 @@ export function PortalDocOcrModal({
                     },
                   }}
                 >
-                  {existingRecord ? "ปิดหน้าต่าง" : "ยืนยันส่งเอกสารให้ HR"}
+                  {isNewScan ? "ยืนยันส่งเอกสารให้ HR" : "ปิดหน้าต่าง"}
                 </Button>
               </Stack>
             </Stack>

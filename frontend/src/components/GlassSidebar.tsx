@@ -1,36 +1,28 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo } from "react";
 import {
   Box,
   ButtonBase,
-  Collapse,
   Divider,
   IconButton,
-  Popover,
   Stack,
   Switch,
   Tooltip,
   Typography,
 } from "@mui/material";
 import {
-  BarChart3,
+  LayoutDashboard,
   Users,
   CheckSquare,
   Bell,
   Smartphone,
   ChevronRight,
   ChevronLeft,
-  ChevronDown,
-  ChevronsUpDown,
-  Search,
   Moon,
   Sun,
-  Plus,
-  ArrowUpRight,
-  Check,
 } from "lucide-react";
-import { DEMO_PERSONAS, type DemoPersona, type NewHireSummary } from "@/lib/types";
+import type { DemoPersona } from "@/lib/types";
 import { useLiquidIndicator } from "@/lib/useLiquidIndicator";
 
 export type ActiveTab =
@@ -40,17 +32,6 @@ export type ActiveTab =
   | "notifications"
   | "portal";
 
-const PERSONA_GRADIENTS: Record<string, string> = {
-  HR: "linear-gradient(135deg, #E6C567, #B8892B)",
-  IT: "linear-gradient(135deg, #38BDF8, #4F46E5)",
-  IL: "linear-gradient(135deg, #22D3EE, #2563EB)",
-  GA: "linear-gradient(135deg, #FB923C, #E11D48)",
-  MG: "linear-gradient(135deg, #A78BFA, #7C3AED)",
-  BD: "linear-gradient(135deg, #FBBF24, #F97316)",
-  PR: "linear-gradient(135deg, #F472B6, #C026D3)",
-  SF: "linear-gradient(135deg, #A3E635, #059669)",
-};
-
 interface GlassSidebarProps {
   activeTab: ActiveTab;
   onSelectTab: (tab: ActiveTab) => void;
@@ -59,21 +40,15 @@ interface GlassSidebarProps {
   darkMode: boolean;
   onToggleDarkMode: (e?: React.MouseEvent<HTMLElement>) => void;
   currentPersona: DemoPersona;
-  onSelectPersona: (persona: DemoPersona) => void;
-  newHires: NewHireSummary[];
-  onSelectHire: (hireId: string) => void;
   pendingCount: number;
   openTaskCount: number;
   notifCount: number;
-  avgReadiness: number;
-  onOpenSearch: () => void;
-  onOpenImportModal: () => void;
 }
 
 /**
- * Supalai Prestige Smoked Navy Glass Sidebar (Pure MUI 7)
- * Focused purely on C2C Onboarding workflows: navigation, quick team switch,
- * active hire quick-peek, theme toggle, and account switcher.
+ * Single primary navigation sidebar (Supalai Smoked Navy Glass).
+ * Role-based menu items strictly reflect each role's permissions.
+ * Demo switching lives separately in the top DemoSimulatorBar.
  */
 export const GlassSidebar = React.memo(function GlassSidebar({
   activeTab,
@@ -83,19 +58,79 @@ export const GlassSidebar = React.memo(function GlassSidebar({
   darkMode,
   onToggleDarkMode,
   currentPersona,
-  onSelectPersona,
-  newHires,
-  onSelectHire,
   pendingCount,
   openTaskCount,
   notifCount,
-  avgReadiness,
-  onOpenSearch,
-  onOpenImportModal,
 }: GlassSidebarProps) {
-  const [rolesFolded, setRolesFolded] = useState(false);
-  const [drilldownOpen, setDrilldownOpen] = useState(false);
-  const [roleAnchor, setRoleAnchor] = useState<HTMLElement | null>(null);
+  const navItems = useMemo(() => {
+    const items: Array<{
+      id: ActiveTab;
+      label: string;
+      icon: React.ComponentType<{ size?: number }>;
+      badge?: string;
+      badgeTone?: "gold" | "count";
+    }> = [];
+
+    if (currentPersona.roleType === "HR") {
+      items.push(
+        { id: "overview", label: "Command Center", icon: LayoutDashboard },
+        {
+          id: "new-hires",
+          label: "พนักงานใหม่",
+          icon: Users,
+          badge: pendingCount > 0 ? `${pendingCount} ใหม่` : undefined,
+          badgeTone: "gold",
+        },
+        {
+          id: "tasks",
+          label: "งานทุกฝ่าย",
+          icon: CheckSquare,
+          badge: openTaskCount > 0 ? String(openTaskCount) : undefined,
+          badgeTone: "count",
+        },
+        {
+          id: "notifications",
+          label: "แจ้งเตือน",
+          icon: Bell,
+          badge: notifCount > 0 ? String(notifCount) : undefined,
+          badgeTone: "count",
+        },
+        {
+          id: "portal",
+          label: "พอร์ทัลน้องใหม่",
+          icon: Smartphone,
+        }
+      );
+    } else if (
+      currentPersona.roleType === "MANAGER" ||
+      currentPersona.roleType === "BUDDY"
+    ) {
+      items.push(
+        {
+          id: "new-hires",
+          label: "พนักงานที่ดูแล",
+          icon: Users,
+        },
+        {
+          id: "tasks",
+          label: "งานของฉัน",
+          icon: CheckSquare,
+          badge: openTaskCount > 0 ? String(openTaskCount) : undefined,
+          badgeTone: "count",
+        }
+      );
+    } else {
+      items.push({
+        id: "tasks",
+        label: `งานทีม ${currentPersona.defaultTeam ?? ""}`,
+        icon: CheckSquare,
+        badge: openTaskCount > 0 ? String(openTaskCount) : undefined,
+        badgeTone: "gold",
+      });
+    }
+
+    return items;
+  }, [currentPersona.roleType, currentPersona.defaultTeam, pendingCount, openTaskCount, notifCount]);
 
   const {
     containerRef: menuContainerRef,
@@ -109,86 +144,30 @@ export const GlassSidebar = React.memo(function GlassSidebar({
     trailStiffness: 115,
     trailDamping: 18,
     squashFactor: expanded ? 0.035 : 0.28,
-    rebindKey: `${expanded}-${drilldownOpen}`,
+    rebindKey: `${expanded}-${currentPersona.email}-${navItems.length}`,
   });
 
-  const navItems: Array<{
-    id: ActiveTab;
-    label: string;
-    icon: React.ComponentType<{ size?: number }>;
-    badge?: string;
-    badgeTone?: "gold" | "count";
-  }> = [
-    { id: "overview", label: "ภาพรวม", icon: BarChart3 },
-    {
-      id: "new-hires",
-      label: "พนักงานใหม่",
-      icon: Users,
-      badge: pendingCount > 0 ? `${pendingCount} ใหม่` : undefined,
-      badgeTone: "gold",
-    },
-    {
-      id: "tasks",
-      label: "งานทุกฝ่าย",
-      icon: CheckSquare,
-      badge: openTaskCount > 0 ? String(openTaskCount) : undefined,
-      badgeTone: "count",
-    },
-    {
-      id: "notifications",
-      label: "แจ้งเตือน",
-      icon: Bell,
-      badge: notifCount > 0 ? String(notifCount) : undefined,
-      badgeTone: "count",
-    },
-    {
-      id: "portal",
-      label: "พอร์ทัลน้องใหม่",
-      icon: Smartphone,
-    },
-  ];
-
-  const quickAccessItems = [
-    {
-      id: "role-hr",
-      persona: DEMO_PERSONAS[0],
-      title: "ทีม HR Admin",
-      subtitle: `${newHires.length} คนในระบบ`,
-      gradient: "linear-gradient(135deg, #E6C567, #C89B3C 55%, #9A7120)",
-      isSpotlight: false,
-    },
-    {
-      id: "role-it",
-      persona: DEMO_PERSONAS[1],
-      title: "ทีม IT & อุปกรณ์",
-      subtitle: `${openTaskCount} งานเปิดอยู่`,
-      gradient: "linear-gradient(135deg, #2B5FA3, #1B4278 55%, #0E274A)",
-      isSpotlight: false,
-    },
-    {
-      id: "hire-spotlight",
-      persona: null,
-      title: "ติดตามพนักงานใหม่",
-      subtitle: `กำลังดูแล · ${newHires.length} คน`,
-      gradient: "linear-gradient(135deg, #1F4E8C, #153560 55%, #B88D31)",
-      isSpotlight: true,
-    },
-  ];
+  const homeTab: ActiveTab =
+    currentPersona.roleType === "HR"
+      ? "overview"
+      : currentPersona.roleType === "SUPPORT"
+      ? "tasks"
+      : "new-hires";
 
   return (
     <Box
       component="aside"
-      aria-label="Supalai Onboarding Sidebar"
+      aria-label="เมนูหลัก C2C Onboarding"
       className="wavely-glass"
       sx={{
         position: "fixed",
         left: 16,
-        top: 16,
+        top: "calc(var(--demo-bar-h, 44px) + 16px)",
         bottom: 16,
         zIndex: 40,
         display: { xs: "none", lg: "flex" },
         flexDirection: "column",
-        width: expanded ? 280 : 64,
+        width: expanded ? 264 : 64,
         borderRadius: expanded ? "28px" : "32px",
         px: expanded ? 2 : 1,
         py: 2,
@@ -197,7 +176,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
           "width 200ms cubic-bezier(0.2,0.9,0.3,1), border-radius 200ms cubic-bezier(0.2,0.9,0.3,1), padding 200ms cubic-bezier(0.2,0.9,0.3,1)",
       }}
     >
-      {/* Internal Subtle Champagne Gold + Royal Sapphire Sheen */}
+      {/* Subtle Champagne Gold Sheen */}
       <Box
         aria-hidden
         sx={{
@@ -223,7 +202,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
         />
       </Box>
 
-      {/* Floating White Circular Expand/Collapse Toggle Button */}
+      {/* Expand/Collapse Toggle */}
       <Tooltip title={expanded ? "ย่อแถบด้านข้าง" : "ขยายแถบด้านข้าง"} placement="right">
         <IconButton
           onClick={onToggleExpand}
@@ -246,7 +225,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
         </IconButton>
       </Tooltip>
 
-      {/* Brand Row (Supalai Prestige Gold Monogram) */}
+      {/* Brand */}
       <Stack
         direction="row"
         alignItems="center"
@@ -255,10 +234,8 @@ export const GlassSidebar = React.memo(function GlassSidebar({
         sx={{ position: "relative", zIndex: 10, px: expanded ? 0.25 : 0 }}
       >
         <ButtonBase
-          onClick={() => {
-            setDrilldownOpen(false);
-            onSelectTab("overview");
-          }}
+          onClick={() => onSelectTab(homeTab)}
+          aria-label="กลับหน้าหลัก"
           sx={{
             width: 38,
             height: 38,
@@ -283,591 +260,191 @@ export const GlassSidebar = React.memo(function GlassSidebar({
 
         {expanded && (
           <Box className="animate-wavely-in" sx={{ minWidth: 0 }}>
-            <Typography
-              noWrap
-              sx={{ fontSize: 15.5, fontWeight: 700, lineHeight: 1.2, color: "#FFFFFF" }}
-            >
+            <Typography noWrap sx={{ fontSize: 15, fontWeight: 700, lineHeight: 1.2, color: "#FFFFFF" }}>
               Supalai C2C
             </Typography>
-            <Typography
-              noWrap
-              sx={{ fontSize: 11, color: "rgba(230, 197, 103, 0.85)" }}
-            >
+            <Typography noWrap sx={{ fontSize: 11, color: "rgba(230, 197, 103, 0.85)" }}>
               Onboarding 119 วัน
             </Typography>
           </Box>
         )}
       </Stack>
 
-      {/* Main Scrollable Content: MENU vs QUICK HIRE LIST */}
-      {expanded && drilldownOpen ? (
+      <Divider
+        sx={{
+          position: "relative",
+          zIndex: 10,
+          my: 2,
+          mx: expanded ? 0 : "auto",
+          width: expanded ? "100%" : 24,
+          borderColor: "rgba(255,255,255,0.14)",
+        }}
+      />
+
+      {/* Primary Role-Based Navigation */}
+      <Box sx={{ position: "relative", zIndex: 10, flex: 1, width: "100%" }}>
+        {expanded && (
+          <Typography
+            sx={{
+              mb: 1,
+              px: 1.25,
+              fontSize: 10,
+              fontWeight: 700,
+              letterSpacing: "0.12em",
+              color: "rgba(255,255,255,0.45)",
+            }}
+          >
+            เมนูหลัก ({currentPersona.roleType})
+          </Typography>
+        )}
+
         <Box
-          className="animate-wavely-in"
-          sx={{ position: "relative", zIndex: 10, mt: 2, flex: 1, overflowY: "auto" }}
+          component="nav"
+          aria-label="Primary Navigation"
+          ref={menuContainerRef}
+          sx={{ position: "relative", display: "flex", flexDirection: "column", gap: "6px" }}
         >
-          <Stack direction="row" alignItems="center" spacing={1.25} sx={{ mb: 1.5 }}>
-            <IconButton
-              size="small"
-              onClick={() => setDrilldownOpen(false)}
-              aria-label="กลับเมนูหลัก"
-              sx={{
-                width: 28,
-                height: 28,
-                bgcolor: "rgba(255,255,255,0.12)",
-                color: "#FFF",
-                "&:hover": { bgcolor: "rgba(255,255,255,0.22)" },
-              }}
-            >
-              <ChevronLeft size={16} />
-            </IconButton>
-            <Box sx={{ minWidth: 0 }}>
-              <Typography noWrap sx={{ fontSize: 14, fontWeight: 700, color: "#FFF" }}>
-                ติดตามพนักงานใหม่
-              </Typography>
-              <Typography noWrap sx={{ fontSize: 11, color: "rgba(255,255,255,0.58)" }}>
-                กำลังดูแลทั้งหมด {newHires.length} คน
-              </Typography>
-            </Box>
-          </Stack>
-
-          {/* Supalai Prestige Summary Banner */}
           <Box
+            ref={menuIndicatorRef}
+            aria-hidden
             sx={{
-              position: "relative",
-              overflow: "hidden",
-              borderRadius: "18px",
-              p: 2,
-              border: "1px solid rgba(240, 213, 136, 0.28)",
+              opacity: 0,
+              pointerEvents: "none",
+              position: "absolute",
+              top: 0,
+              zIndex: 0,
+              left: expanded ? 0 : "50%",
+              right: expanded ? 0 : "auto",
+              ml: expanded ? 0 : "-20px",
+              width: expanded ? "auto" : 40,
+              borderRadius: "12px",
+              border: "1px solid rgba(240, 213, 136, 0.26)",
               background:
-                "linear-gradient(135deg, #1C457D 0%, #0F2749 55%, rgba(140, 105, 33, 0.88) 100%)",
-              boxShadow: "0 12px 28px -8px rgba(0,0,0,0.45)",
+                "linear-gradient(90deg, rgba(212, 175, 55, 0.24) 0%, rgba(255,255,255,0.12) 55%, rgba(255,255,255,0.05) 100%)",
+              boxShadow: "0 6px 18px -6px rgba(0,0,0,0.38)",
+              willChange: "transform, height",
             }}
-          >
-            <Typography
-              sx={{
-                fontSize: 10,
-                fontWeight: 700,
-                letterSpacing: "0.1em",
-                color: "#F0D588",
-              }}
-            >
-              ความพร้อมวันแรกเฉลี่ย
-            </Typography>
-            <Typography
-              className="tabular-nums"
-              sx={{ mt: 0.25, fontSize: 28, fontWeight: 700, lineHeight: 1.1, color: "#FFF" }}
-            >
-              {avgReadiness}%
-            </Typography>
-            <Stack
-              direction="row"
-              alignItems="center"
-              justifyContent="space-between"
-              sx={{ mt: 1.25 }}
-            >
-              <Typography sx={{ fontSize: 11, color: "rgba(255,255,255,0.78)" }}>
-                อัปเดตสดจากระบบ
-              </Typography>
-              <ButtonBase
-                onClick={() => {
-                  setDrilldownOpen(false);
-                  onSelectTab("new-hires");
-                }}
-                sx={{
-                  px: 1.25,
-                  py: 0.5,
-                  borderRadius: 9999,
-                  fontSize: 11,
-                  fontWeight: 700,
-                  background: "linear-gradient(135deg, #F0D588, #C89B3C)",
-                  color: "#08182E",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 0.5,
-                  "&:hover": { opacity: 0.92 },
-                }}
-              >
-                <span>ดูทั้งหมด</span>
-                <ArrowUpRight size={13} />
-              </ButtonBase>
-            </Stack>
-          </Box>
-
-          {/* Active Employee List */}
-          <Stack spacing={0.5} sx={{ mt: 1.5 }}>
-            {newHires.length === 0 ? (
-              <Typography
-                sx={{
-                  p: 2,
-                  borderRadius: 2,
-                  bgcolor: "rgba(255,255,255,0.06)",
-                  textAlign: "center",
-                  fontSize: 12,
-                  color: "rgba(255,255,255,0.6)",
-                }}
-              >
-                ยังไม่มีพนักงานใหม่
-              </Typography>
-            ) : (
-              newHires.map((h, idx) => {
-                const grads = [
-                  "linear-gradient(135deg, #E6C567, #B8892B)",
-                  "linear-gradient(135deg, #38BDF8, #1D4ED8)",
-                  "linear-gradient(135deg, #A78BFA, #6D28D9)",
-                ];
-                return (
-                  <ButtonBase
-                    key={h.id}
-                    onClick={() => onSelectHire(h.id)}
-                    sx={{
-                      width: "100%",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 1.25,
-                      px: 1,
-                      py: 1,
-                      borderRadius: "12px",
-                      textAlign: "left",
-                      "&:hover": { bgcolor: "rgba(255,255,255,0.12)" },
-                    }}
-                  >
-                    <Box
-                      sx={{
-                        width: 32,
-                        height: 32,
-                        flexShrink: 0,
-                        borderRadius: "9px",
-                        background: grads[idx % grads.length],
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        fontSize: 11,
-                        fontWeight: 700,
-                        color: "#FFF",
-                      }}
-                    >
-                      {h.name.slice(0, 2)}
-                    </Box>
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <Typography noWrap sx={{ fontSize: 12.5, fontWeight: 600, color: "#FFF" }}>
-                        {h.name}
-                      </Typography>
-                      <Typography noWrap sx={{ fontSize: 10.5, color: "rgba(255,255,255,0.55)" }}>
-                        {h.position || h.orgUnit || "พนักงานใหม่"}
-                      </Typography>
-                    </Box>
-                    <Typography
-                      className="tabular-nums"
-                      sx={{ fontSize: 11, fontWeight: 600, color: "#F0D588" }}
-                    >
-                      {h.readinessPct ?? 0}%
-                    </Typography>
-                  </ButtonBase>
-                );
-              })
-            )}
-          </Stack>
-        </Box>
-      ) : (
-        <>
-          {/* Search Trigger */}
-          <Box sx={{ position: "relative", zIndex: 10, mt: 2, width: "100%" }}>
-            <Tooltip title={expanded ? "" : "ค้นหา (⌘K)"} placement="right">
-              <ButtonBase
-                onClick={onOpenSearch}
-                sx={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: expanded ? "flex-start" : "center",
-                  width: expanded ? "100%" : 40,
-                  height: 40,
-                  mx: expanded ? 0 : "auto",
-                  px: expanded ? 1.5 : 0,
-                  gap: 1.25,
-                  borderRadius: expanded ? "14px" : "50%",
-                  border: "1px solid rgba(255,255,255,0.12)",
-                  bgcolor: "rgba(255,255,255,0.09)",
-                  color: "rgba(255,255,255,0.8)",
-                  fontSize: 13,
-                  fontFamily: "inherit",
-                  "&:hover": { bgcolor: "rgba(255,255,255,0.16)" },
-                }}
-              >
-                <Search size={16} />
-                {expanded && (
-                  <>
-                    <Box component="span" sx={{ flex: 1, textAlign: "left", color: "rgba(255,255,255,0.62)" }}>
-                      ค้นหา...
-                    </Box>
-                    <Box
-                      component="kbd"
-                      sx={{
-                        px: 0.75,
-                        py: 0.25,
-                        borderRadius: "6px",
-                        fontSize: 10.5,
-                        fontWeight: 600,
-                        fontFamily: "inherit",
-                        bgcolor: "rgba(255,255,255,0.12)",
-                        color: "rgba(255,255,255,0.75)",
-                      }}
-                    >
-                      ⌘K
-                    </Box>
-                  </>
-                )}
-              </ButtonBase>
-            </Tooltip>
-          </Box>
-
-          {!expanded && (
-            <Divider
-              sx={{
-                position: "relative",
-                zIndex: 10,
-                my: 1.25,
-                width: 24,
-                borderColor: "rgba(255,255,255,0.15)",
-              }}
-            />
-          )}
-
-          {/* MENU & QUICK ACCESS */}
+          />
           <Box
+            ref={menuAccentRef}
+            aria-hidden
             sx={{
-              position: "relative",
-              zIndex: 10,
-              mt: 1.5,
-              flex: 1,
-              width: "100%",
-              overflowY: expanded ? "auto" : "visible",
-              overflowX: "hidden",
+              opacity: 0,
+              pointerEvents: "none",
+              position: "absolute",
+              top: 0,
+              left: expanded ? 6 : 2,
+              zIndex: 2,
+              width: 3.5,
+              borderRadius: 99,
+              background: "linear-gradient(180deg, #F5DF99, #C89B3C)",
+              boxShadow: "0 0 14px rgba(212,175,55,0.9), 0 0 6px rgba(240,213,136,0.7)",
+              willChange: "transform, height",
             }}
-          >
-            {expanded && (
-              <Typography
-                sx={{
-                  mb: 0.75,
-                  px: 1.25,
-                  fontSize: 10,
-                  fontWeight: 600,
-                  letterSpacing: "0.12em",
-                  color: "rgba(255,255,255,0.45)",
-                }}
+          />
+
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <Tooltip
+                key={item.id}
+                title={
+                  expanded
+                    ? ""
+                    : item.badge
+                    ? `${item.label} (${item.badge})`
+                    : item.label
+                }
+                placement="right"
               >
-                เมนูหลัก
-              </Typography>
-            )}
-
-            <Box
-              component="nav"
-              ref={menuContainerRef}
-              sx={{ position: "relative", display: "flex", flexDirection: "column", gap: "4px" }}
-            >
-              {/* Liquid Vertical Gold-Kissed Frosted Glass Pill */}
-              <Box
-                ref={menuIndicatorRef}
-                aria-hidden
-                sx={{
-                  opacity: 0,
-                  pointerEvents: "none",
-                  position: "absolute",
-                  top: 0,
-                  zIndex: 0,
-                  left: expanded ? 0 : "50%",
-                  right: expanded ? 0 : "auto",
-                  ml: expanded ? 0 : "-20px",
-                  width: expanded ? "auto" : 40,
-                  borderRadius: "12px",
-                  border: "1px solid rgba(240, 213, 136, 0.26)",
-                  background:
-                    "linear-gradient(90deg, rgba(212, 175, 55, 0.24) 0%, rgba(255,255,255,0.12) 55%, rgba(255,255,255,0.05) 100%)",
-                  boxShadow: "0 6px 18px -6px rgba(0,0,0,0.38)",
-                  willChange: "transform, height",
-                }}
-              />
-              {/* Liquid Vertical Glowing Champagne Gold Droplet Bar */}
-              <Box
-                ref={menuAccentRef}
-                aria-hidden
-                sx={{
-                  opacity: 0,
-                  pointerEvents: "none",
-                  position: "absolute",
-                  top: 0,
-                  left: expanded ? 6 : 2,
-                  zIndex: 2,
-                  width: 3.5,
-                  borderRadius: 99,
-                  background: "linear-gradient(180deg, #F5DF99, #C89B3C)",
-                  boxShadow:
-                    "0 0 14px rgba(212,175,55,0.9), 0 0 6px rgba(240,213,136,0.7)",
-                  willChange: "transform, height",
-                }}
-              />
-
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                const active = activeTab === item.id;
-                return (
-                  <Tooltip
-                    key={item.id}
-                    title={
-                      expanded
-                        ? ""
-                        : item.badge
-                        ? `${item.label} (${item.badge})`
-                        : item.label
-                    }
-                    placement="right"
-                  >
-                    <ButtonBase
-                      ref={setMenuItemRef(item.id)}
-                      onClick={() => onSelectTab(item.id)}
-                      disableRipple
-                      sx={{
-                        position: "relative",
-                        zIndex: 1,
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: expanded ? "flex-start" : "center",
-                        width: expanded ? "100%" : 40,
-                        height: 40,
-                        mx: expanded ? 0 : "auto",
-                        pl: expanded ? 2.5 : 0,
-                        pr: expanded ? 1.5 : 0,
-                        gap: 1.5,
-                        borderRadius: "12px",
-                        fontSize: 13.5,
-                        fontWeight: active ? 600 : 400,
-                        fontFamily: "inherit",
-                        color: active ? "#FFFFFF" : "rgba(255,255,255,0.74)",
-                        transition: "color 200ms ease, background-color 180ms ease",
-                        "&:hover": {
-                          bgcolor: active ? "transparent" : "rgba(255,255,255,0.06)",
-                          color: "#FFFFFF",
-                        },
-                      }}
-                    >
-                      <Icon size={17} />
-                      {expanded && (
-                        <>
-                          <Box
-                            component="span"
-                            sx={{
-                              flex: 1,
-                              textAlign: "left",
-                              overflow: "hidden",
-                              textOverflow: "ellipsis",
-                              whiteSpace: "nowrap",
-                            }}
-                          >
-                            {item.label}
-                          </Box>
-                          {item.badgeTone === "gold" && item.badge && (
-                            <Box
-                              component="span"
-                              sx={{
-                                px: 0.75,
-                                py: 0.25,
-                                borderRadius: "6px",
-                                fontSize: 10,
-                                fontWeight: 700,
-                                background: "linear-gradient(90deg, #E6C567, #C89B3C)",
-                                color: "#08182E",
-                              }}
-                            >
-                              {item.badge}
-                            </Box>
-                          )}
-                          {item.badgeTone === "count" && item.badge && (
-                            <Box
-                              component="span"
-                              className="tabular-nums"
-                              sx={{
-                                px: 0.75,
-                                py: 0.25,
-                                borderRadius: "6px",
-                                fontSize: 10.5,
-                                fontWeight: 600,
-                                bgcolor: "rgba(255,255,255,0.12)",
-                                color: "rgba(255,255,255,0.82)",
-                              }}
-                            >
-                              {item.badge}
-                            </Box>
-                          )}
-                        </>
-                      )}
-                    </ButtonBase>
-                  </Tooltip>
-                );
-              })}
-            </Box>
-
-            <Divider
-              sx={{
-                my: 1.5,
-                mx: expanded ? 0 : "auto",
-                width: expanded ? "100%" : 24,
-                borderColor: "rgba(255,255,255,0.12)",
-              }}
-            />
-
-            {/* Quick Team Switch Header */}
-            {expanded && (
-              <Stack
-                direction="row"
-                alignItems="center"
-                justifyContent="space-between"
-                sx={{ mb: 0.75, px: 1 }}
-              >
-                <Typography
+                <ButtonBase
+                  ref={setMenuItemRef(item.id)}
+                  onClick={() => onSelectTab(item.id)}
+                  aria-current={active ? "page" : undefined}
+                  disableRipple
                   sx={{
-                    fontSize: 10,
-                    fontWeight: 600,
-                    letterSpacing: "0.1em",
-                    color: "rgba(255,255,255,0.45)",
+                    position: "relative",
+                    zIndex: 1,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: expanded ? "flex-start" : "center",
+                    width: expanded ? "100%" : 40,
+                    height: 42,
+                    mx: expanded ? 0 : "auto",
+                    pl: expanded ? 2.5 : 0,
+                    pr: expanded ? 1.5 : 0,
+                    gap: 1.5,
+                    borderRadius: "12px",
+                    fontSize: 13.5,
+                    fontWeight: active ? 600 : 400,
+                    fontFamily: "inherit",
+                    color: active ? "#FFFFFF" : "rgba(255,255,255,0.74)",
+                    transition: "color 200ms ease, background-color 180ms ease",
+                    "&:hover": {
+                      bgcolor: active ? "transparent" : "rgba(255,255,255,0.06)",
+                      color: "#FFFFFF",
+                    },
                   }}
                 >
-                  สลับทีมด่วน
-                </Typography>
-                <Stack direction="row" spacing={0.25}>
-                  <Tooltip title="รับพนักงานใหม่">
-                    <IconButton
-                      size="small"
-                      onClick={onOpenImportModal}
-                      sx={{ width: 22, height: 22, color: "rgba(255,255,255,0.6)", "&:hover": { color: "#FFF" } }}
-                    >
-                      <Plus size={14} />
-                    </IconButton>
-                  </Tooltip>
-                  <IconButton
-                    size="small"
-                    onClick={() => setRolesFolded((v) => !v)}
-                    aria-label="พับ/กางรายการทีม"
-                    sx={{
-                      width: 22,
-                      height: 22,
-                      color: "rgba(255,255,255,0.6)",
-                      transform: rolesFolded ? "rotate(-90deg)" : "none",
-                      transition: "transform 250ms ease",
-                      "&:hover": { color: "#FFF" },
-                    }}
-                  >
-                    <ChevronDown size={14} />
-                  </IconButton>
-                </Stack>
-              </Stack>
-            )}
-
-            <Collapse in={!expanded || !rolesFolded}>
-              <Stack spacing={0.75}>
-                {quickAccessItems.map((item) => {
-                  const isSelected =
-                    item.persona && currentPersona.email === item.persona.email;
-                  return (
-                    <Tooltip
-                      key={item.id}
-                      title={expanded ? "" : `${item.title} · ${item.subtitle}`}
-                      placement="right"
-                    >
-                      <ButtonBase
-                        onClick={() => {
-                          if (item.isSpotlight) {
-                            if (!expanded) onToggleExpand();
-                            setDrilldownOpen(true);
-                          } else if (item.persona) {
-                            onSelectPersona(item.persona);
-                          }
-                        }}
+                  <Icon size={17} />
+                  {expanded && (
+                    <>
+                      <Box
+                        component="span"
                         sx={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: expanded ? "flex-start" : "center",
-                          width: expanded ? "100%" : 38,
-                          height: expanded ? "auto" : 38,
-                          mx: expanded ? 0 : "auto",
-                          px: expanded ? 1 : 0,
-                          py: expanded ? 0.75 : 0,
-                          gap: 1.25,
-                          borderRadius: "12px",
+                          flex: 1,
                           textAlign: "left",
-                          bgcolor: isSelected ? "rgba(255,255,255,0.12)" : "transparent",
-                          "&:hover": { bgcolor: "rgba(255,255,255,0.09)" },
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
                         }}
                       >
+                        {item.label}
+                      </Box>
+                      {item.badgeTone === "gold" && item.badge && (
                         <Box
+                          component="span"
                           sx={{
-                            width: 32,
-                            height: 32,
-                            flexShrink: 0,
-                            borderRadius: "10px",
-                            background: item.gradient,
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            fontSize: 11,
+                            px: 0.75,
+                            py: 0.25,
+                            borderRadius: "6px",
+                            fontSize: 10,
                             fontWeight: 700,
-                            color: "#FFF",
-                            boxShadow: "0 4px 12px rgba(0,0,0,0.3)",
+                            background: "linear-gradient(90deg, #E6C567, #C89B3C)",
+                            color: "#08182E",
                           }}
                         >
-                          {item.isSpotlight ? (
-                            <Users size={16} />
-                          ) : item.persona?.shortCode === "IT" ? (
-                            <CheckSquare size={16} />
-                          ) : (
-                            item.persona?.shortCode
-                          )}
+                          {item.badge}
                         </Box>
+                      )}
+                      {item.badgeTone === "count" && item.badge && (
+                        <Box
+                          component="span"
+                          className="tabular-nums"
+                          sx={{
+                            px: 0.75,
+                            py: 0.25,
+                            borderRadius: "6px",
+                            fontSize: 10.5,
+                            fontWeight: 600,
+                            bgcolor: "rgba(255,255,255,0.12)",
+                            color: "rgba(255,255,255,0.82)",
+                          }}
+                        >
+                          {item.badge}
+                        </Box>
+                      )}
+                    </>
+                  )}
+                </ButtonBase>
+              </Tooltip>
+            );
+          })}
+        </Box>
+      </Box>
 
-                        {expanded && (
-                          <>
-                            <Box sx={{ flex: 1, minWidth: 0 }}>
-                              <Typography noWrap sx={{ fontSize: 13, fontWeight: 600, color: "#FFF" }}>
-                                {item.title}
-                              </Typography>
-                              <Typography
-                                noWrap
-                                sx={{
-                                  fontSize: 10.5,
-                                  color:
-                                    isSelected || item.isSpotlight
-                                      ? "#F0D588"
-                                      : "rgba(255,255,255,0.55)",
-                                }}
-                              >
-                                {item.subtitle}
-                              </Typography>
-                            </Box>
-                            {isSelected && (
-                              <Box
-                                sx={{
-                                  width: 7,
-                                  height: 7,
-                                  borderRadius: "50%",
-                                  bgcolor: "#E6C567",
-                                  boxShadow: "0 0 8px rgba(212,175,55,0.85)",
-                                }}
-                              />
-                            )}
-                            {item.isSpotlight && (
-                              <ChevronRight size={15} color="rgba(240, 213, 136, 0.75)" />
-                            )}
-                          </>
-                        )}
-                      </ButtonBase>
-                    </Tooltip>
-                  );
-                })}
-              </Stack>
-            </Collapse>
-          </Box>
-        </>
-      )}
-
-      {/* Bottom: Night Mode Switch + Active Account Switcher */}
+      {/* Bottom: Night Mode + Current Signed-In Identity (Read-only; switch via Demo Bar) */}
       <Stack
         spacing={1}
         sx={{
@@ -909,9 +486,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                 tabIndex={-1}
                 sx={{
                   pointerEvents: "none",
-                  "& .MuiSwitch-switchBase.Mui-checked": {
-                    color: "#FFFFFF",
-                  },
+                  "& .MuiSwitch-switchBase.Mui-checked": { color: "#FFFFFF" },
                   "& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track": {
                     backgroundColor: "#D4AF37",
                     opacity: 1,
@@ -926,35 +501,20 @@ export const GlassSidebar = React.memo(function GlassSidebar({
           </ButtonBase>
         </Tooltip>
 
-        {/* Active Account Switcher Card */}
         <Tooltip
-          title={
-            expanded
-              ? ""
-              : `${currentPersona.label} · ${currentPersona.roleLabel} (คลิกเปลี่ยนบทบาท)`
-          }
+          title={expanded ? "" : `${currentPersona.label} · ${currentPersona.roleLabel}`}
           placement="right"
         >
-          <ButtonBase
-            onClick={(e) => setRoleAnchor(e.currentTarget)}
+          <Stack
+            direction="row"
+            alignItems="center"
+            justifyContent={expanded ? "flex-start" : "center"}
+            spacing={1.25}
             sx={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: expanded ? "space-between" : "center",
-              width: expanded ? "100%" : 38,
-              height: expanded ? "auto" : 38,
-              mx: expanded ? 0 : "auto",
               p: expanded ? 1 : 0,
-              gap: 1.25,
               borderRadius: expanded ? "14px" : "50%",
-              textAlign: "left",
               bgcolor: expanded ? "rgba(255,255,255,0.06)" : "transparent",
               border: expanded ? "1px solid rgba(255,255,255,0.1)" : "none",
-              "&:hover": {
-                bgcolor: expanded
-                  ? "rgba(255,255,255,0.11)"
-                  : "rgba(255,255,255,0.1)",
-              },
             }}
           >
             <Box
@@ -963,127 +523,32 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                 height: 34,
                 flexShrink: 0,
                 borderRadius: "50%",
-                background:
-                  PERSONA_GRADIENTS[currentPersona.shortCode] ??
-                  "linear-gradient(135deg, #E6C567, #B8892B)",
+                background: currentPersona.isHr
+                  ? "linear-gradient(135deg, #E6C567, #B8892B)"
+                  : "linear-gradient(135deg, #38BDF8, #4F46E5)",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                fontSize: 11.5,
+                fontSize: 11,
                 fontWeight: 700,
-                color: currentPersona.shortCode === "HR" ? "#08182E" : "#FFFFFF",
-                boxShadow: "0 4px 12px rgba(0,0,0,0.35)",
+                color: currentPersona.isHr ? "#08182E" : "#FFFFFF",
               }}
             >
               {currentPersona.shortCode}
             </Box>
 
             {expanded && (
-              <>
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Typography noWrap sx={{ fontSize: 12.5, fontWeight: 600, color: "#FFF" }}>
-                    {currentPersona.label}
-                  </Typography>
-                  <Typography noWrap sx={{ fontSize: 10.5, color: "rgba(240, 213, 136, 0.85)" }}>
-                    {currentPersona.roleLabel}
-                  </Typography>
-                </Box>
-                <ChevronsUpDown size={14} color="rgba(255,255,255,0.55)" />
-              </>
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Typography noWrap sx={{ fontSize: 12.5, fontWeight: 600, color: "#FFF" }}>
+                  {currentPersona.label}
+                </Typography>
+                <Typography noWrap sx={{ fontSize: 10.5, color: "rgba(240, 213, 136, 0.85)" }}>
+                  {currentPersona.roleLabel}
+                </Typography>
+              </Box>
             )}
-          </ButtonBase>
-        </Tooltip>
-
-        {/* Quick 8-Persona Role Switcher Popover */}
-        <Popover
-          open={Boolean(roleAnchor)}
-          anchorEl={roleAnchor}
-          onClose={() => setRoleAnchor(null)}
-          anchorOrigin={{ vertical: "top", horizontal: "right" }}
-          transformOrigin={{ vertical: "bottom", horizontal: "left" }}
-          slotProps={{
-            paper: {
-              sx: {
-                ml: 1.25,
-                width: 264,
-                borderRadius: "20px",
-                p: 1,
-                bgcolor: "#0D1A2E",
-                color: "#FFFFFF",
-                border: "1px solid rgba(212, 175, 55, 0.28)",
-                boxShadow: "0 24px 56px -12px rgba(0, 0, 0, 0.72)",
-              },
-            },
-          }}
-        >
-          <Typography
-            sx={{
-              px: 1.25,
-              py: 0.75,
-              fontSize: 10.5,
-              fontWeight: 700,
-              letterSpacing: "0.08em",
-              color: "#F0D588",
-            }}
-          >
-            สลับบทบาทผู้ใช้งาน (Demo)
-          </Typography>
-          <Stack spacing={0.25}>
-            {DEMO_PERSONAS.map((p) => {
-              const selected = p.email === currentPersona.email;
-              return (
-                <ButtonBase
-                  key={p.email}
-                  onClick={() => {
-                    onSelectPersona(p);
-                    setRoleAnchor(null);
-                  }}
-                  sx={{
-                    width: "100%",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 1.25,
-                    px: 1,
-                    py: 0.85,
-                    borderRadius: "12px",
-                    textAlign: "left",
-                    bgcolor: selected ? "rgba(212, 175, 55, 0.16)" : "transparent",
-                    "&:hover": { bgcolor: "rgba(255,255,255,0.08)" },
-                  }}
-                >
-                  <Box
-                    sx={{
-                      width: 28,
-                      height: 28,
-                      flexShrink: 0,
-                      borderRadius: "50%",
-                      background:
-                        PERSONA_GRADIENTS[p.shortCode] ??
-                        "linear-gradient(135deg, #E6C567, #B8892B)",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      fontSize: 10,
-                      fontWeight: 700,
-                      color: p.shortCode === "HR" ? "#08182E" : "#FFFFFF",
-                    }}
-                  >
-                    {p.shortCode}
-                  </Box>
-                  <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography noWrap sx={{ fontSize: 12.5, fontWeight: 600, color: "#FFF" }}>
-                      {p.label}
-                    </Typography>
-                    <Typography noWrap sx={{ fontSize: 10.5, color: "rgba(255,255,255,0.6)" }}>
-                      {p.roleLabel}
-                    </Typography>
-                  </Box>
-                  {selected && <Check size={14} color="#F0D588" />}
-                </ButtonBase>
-              );
-            })}
           </Stack>
-        </Popover>
+        </Tooltip>
       </Stack>
     </Box>
   );

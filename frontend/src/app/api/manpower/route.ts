@@ -24,17 +24,32 @@ function readEnvValue(key: string): string | undefined {
   return undefined;
 }
 
-function isoOffset(days: number): string {
-  const d = new Date();
+function isoOffset(days: number, baseIso?: string): string {
+  const d = baseIso ? new Date(`${baseIso}T00:00:00`) : new Date();
   d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
 }
 
-function fillPlaceholders(raw: string): string {
-  const today = isoOffset(0);
+function fillPlaceholders(raw: string, baseToday: string): string {
   return raw
-    .replaceAll("{{TODAY}}", today)
-    .replace(/\{\{START\+(\d+)\}\}/g, (_, n) => isoOffset(Number(n)));
+    .replaceAll("{{TODAY}}", baseToday)
+    .replace(/\{\{START\+(\d+)\}\}/g, (_, n) => isoOffset(Number(n), baseToday));
+}
+
+async function getVirtualToday(apiBase: string): Promise<string> {
+  try {
+    const res = await fetch(`${apiBase}/admin/clock`, { cache: "no-store" });
+    if (res.ok) {
+      const info = (await res.json()) as { today?: string };
+      if (info?.today) return info.today;
+    }
+  } catch {
+    // fallback to local date
+  }
+  return isoOffset(0);
 }
 
 export async function POST(req: NextRequest) {
@@ -59,13 +74,14 @@ export async function POST(req: NextRequest) {
       .filter((f) => f.endsWith(".json"))
       .sort();
 
-    const results: Array<{ name: string; status: number; data: unknown }> = [];
-    const today = isoOffset(0);
+    const results: Array<{ name: string; status: number; data: unknown; ok: boolean }> = [];
+    const today = await getVirtualToday(apiBase);
 
     for (const file of files) {
       const name = file.replace(/\.json$/, "");
       const payload = fillPlaceholders(
-        fs.readFileSync(path.join(samplesDir, file), "utf8")
+        fs.readFileSync(path.join(samplesDir, file), "utf8"),
+        today
       );
       const res = await fetch(`${apiBase}/integrations/manpower/new-hires`, {
         method: "POST",
@@ -76,8 +92,29 @@ export async function POST(req: NextRequest) {
         },
         body: payload,
       });
-      const data = await res.json().catch(() => null);
-      results.push({ name, status: res.status, data });
+      const data = (await res.json().catch(() => null)) as { status?: string; error?: string } | null;
+      const itemOk = res.ok && data?.status !== "failed";
+      results.push({ name, status: res.status, data, ok: itemOk });
+    }
+
+    const failed = results.filter((r) => !r.ok);
+    if (failed.length > 0) {
+      const summary = failed
+        .map((f) => {
+          const msg = (f.data as { error?: string } | null)?.error || `HTTP ${f.status}`;
+          return `${f.name}: ${msg}`;
+        })
+        .join(", ");
+      const status = failed.some((f) => f.status >= 400 && f.status < 600)
+        ? failed[0].status
+        : 422;
+      return NextResponse.json(
+        {
+          error: `นำเข้าข้อมูลตัวอย่างไม่สำเร็จบางรายการ (${failed.length}/${results.length}) — ${summary}`,
+          imported: results,
+        },
+        { status }
+      );
     }
 
     return NextResponse.json({ imported: results });

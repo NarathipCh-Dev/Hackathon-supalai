@@ -1,11 +1,14 @@
 import type {
+  ClockInfo,
   DashboardData,
   NewHireDetail,
   NewHireSummary,
   NotificationItem,
   OnboardingTask,
+  PortalHireSummary,
   PortalHomeData,
   StaffProfile,
+  StaffUser,
 } from "./types";
 
 const API_BASE =
@@ -65,6 +68,20 @@ async function request<T>(
 export const api = {
   getMe: (demoUser: string) => request<StaffProfile>("/me", { demoUser }),
 
+  getStaff: (demoUser: string) => request<StaffUser[]>("/staff", { demoUser }),
+
+  getClock: () => request<ClockInfo>("/admin/clock"),
+
+  advanceClock: (
+    demoUser: string,
+    body: { days?: number; date?: string; reset?: boolean }
+  ) =>
+    request<ClockInfo>("/admin/clock/advance", {
+      method: "POST",
+      demoUser,
+      body,
+    }),
+
   getDashboard: (demoUser: string) =>
     request<DashboardData>("/dashboard", { demoUser }),
 
@@ -80,12 +97,26 @@ export const api = {
   confirmNewHire: (
     demoUser: string,
     id: string,
-    body: { startDate?: string; managerId?: string; buddyId?: string } = {}
+    body: { startDate?: string; managerId?: string | null; buddyId?: string | null } = {}
   ) =>
     request<{ status: string; tasks: number; isUrgent: boolean }>(
       `/new-hires/${id}/confirm`,
       { method: "POST", demoUser, body }
     ),
+
+  rejectNewHire: (demoUser: string, id: string, reason: string) =>
+    request<void>(`/new-hires/${id}/reject`, {
+      method: "POST",
+      demoUser,
+      body: { reason },
+    }),
+
+  withdrawNewHire: (demoUser: string, id: string, reason: string) =>
+    request<void>(`/new-hires/${id}/withdraw`, {
+      method: "POST",
+      demoUser,
+      body: { reason },
+    }),
 
   changeStartDate: (
     demoUser: string,
@@ -99,11 +130,22 @@ export const api = {
       body: { startDate, reason },
     }),
 
-  withdrawNewHire: (demoUser: string, id: string, reason: string) =>
-    request<void>(`/new-hires/${id}/withdraw`, {
+  reviewDocument: (
+    demoUser: string,
+    hireId: string,
+    docCode: string,
+    decision: "approved" | "rejected" | "waived",
+    reason?: string
+  ) =>
+    request<{
+      code: string;
+      status: string;
+      allDocsApproved: boolean;
+      uploadTaskCompleted: boolean;
+    }>(`/new-hires/${hireId}/documents/${encodeURIComponent(docCode)}/review`, {
       method: "POST",
       demoUser,
-      body: { reason },
+      body: { decision, reason },
     }),
 
   revealNationalId: (demoUser: string, id: string) =>
@@ -138,6 +180,9 @@ export const api = {
 
   getMyTasks: (demoUser: string) =>
     request<OnboardingTask[]>("/me/tasks", { demoUser }),
+
+  getAllTasks: (demoUser: string, includeDone = true) =>
+    request<OnboardingTask[]>(`/tasks?includeDone=${includeDone}`, { demoUser }),
 
   getTeamTasks: (demoUser: string, teamCode: string, includeDone = true) =>
     request<OnboardingTask[]>(
@@ -179,11 +224,15 @@ export const api = {
 
   getActionLink: (token: string) =>
     request<{
+      taskId: string;
+      code?: string;
       title: string;
       newHire: string;
       dueDate: string;
       evidenceType?: string;
       status?: string;
+      usedAt?: string | null;
+      expiresAt?: string;
     }>(`/action-links/${encodeURIComponent(token)}`),
 
   completeActionLink: (token: string, evidence?: Record<string, unknown>) =>
@@ -210,13 +259,37 @@ export const api = {
       { method: "POST", demoUser }
     ),
 
+  getPortalHires: () => request<PortalHireSummary[]>("/portal/hires"),
+
   getPortalHome: (employeeId: string) =>
     request<PortalHomeData>("/portal/home", { demoNewHire: employeeId }),
+
+  submitPortalDocument: (
+    employeeId: string,
+    docCode: string,
+    body: {
+      fileName: string;
+      mimeType?: string;
+      sizeBytes?: number;
+      ocrResult?: unknown;
+    }
+  ) =>
+    request<{ code: string; status: string; versionNo: number }>(
+      `/portal/documents/${encodeURIComponent(docCode)}/submit`,
+      { method: "POST", demoNewHire: employeeId, body }
+    ),
+
+  completePortalTask: (employeeId: string, taskId: string) =>
+    request<Record<string, unknown>>(
+      `/portal/tasks/${encodeURIComponent(taskId)}/complete`,
+      { method: "POST", demoNewHire: employeeId }
+    ),
 };
 
 export function formatThaiDate(iso: string | null | undefined): string {
   if (!iso) return "—";
-  const d = new Date(iso);
+  const normalized = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso}T00:00:00` : iso;
+  const d = new Date(normalized);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleDateString("th-TH", {
     day: "numeric",
@@ -225,8 +298,11 @@ export function formatThaiDate(iso: string | null | undefined): string {
   });
 }
 
-export function addDaysIso(days: number): string {
-  const d = new Date();
+export function addDaysIso(days: number, baseIso?: string): string {
+  const d = baseIso ? new Date(`${baseIso}T00:00:00`) : new Date();
   d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
 }

@@ -324,7 +324,7 @@ export function PortalQrCard({
       <Dialog
         open={zoomOpen}
         onClose={() => setZoomOpen(false)}
-        TransitionComponent={Grow}
+        slots={{ transition: Grow }}
         maxWidth="xs"
         fullWidth
       >

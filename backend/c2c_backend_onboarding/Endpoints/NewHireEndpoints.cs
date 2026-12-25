@@ -12,19 +12,39 @@ public static class NewHireEndpoints
     public sealed record ProbationBody(string Outcome, JsonElement Scores, string? Comment,
         DateOnly? ExtendUntil, string? ExtensionGoals, string? FailReason);
     public sealed record NoteBody(string? Note);
+    public sealed record ReviewDocumentBody(string Decision, string? Reason);
 
     public static void MapNewHireEndpoints(this RouteGroupBuilder api)
     {
+        // รายชื่อพนักงานภายใน (ใช้เลือกหัวหน้างาน/Buddy ใน Modal ยืนยันแผน)
+        api.MapGet("/staff", async (HttpContext ctx, CurrentUser me, Db db, CancellationToken ct) =>
+        {
+            await me.RequireAsync(ctx, ct);
+            return await db.JsonResultAsync("select onboarding.api_staff_users()", ct);
+        });
+
+        // HR เห็นทั้งหมด; MANAGER/BUDDY เห็นเฉพาะพนักงานใหม่ที่ตัวเองดูแล
         api.MapGet("/new-hires", async (string? status, HttpContext ctx, CurrentUser me, Db db, CancellationToken ct) =>
         {
-            await me.RequireAsync(ctx, ct, "HR");
-            return await db.JsonResultAsync("select onboarding.api_new_hires(@status)", ct, ("status", status));
+            var user = await me.RequireAsync(ctx, ct, "HR", "MANAGER", "BUDDY");
+            return await db.JsonResultAsync("select onboarding.api_new_hires(@status, @viewer::uuid)", ct,
+                ("status", status), ("viewer", user.Id));
         });
 
         api.MapGet("/new-hires/{id:guid}", async (Guid id, HttpContext ctx, CurrentUser me, Db db, CancellationToken ct) =>
         {
             await me.RequireAsync(ctx, ct, "HR", "MANAGER", "SUPPORT", "BUDDY");
             return await db.JsonResultAsync("select onboarding.api_new_hire_detail(@id)", ct, ("id", id));
+        });
+
+        // HR ตรวจเอกสาร: อนุมัติ (approved) / ตีกลับ (rejected) / ยกเว้น (waived)
+        api.MapPost("/new-hires/{id:guid}/documents/{code}/review", async (Guid id, string code,
+            ReviewDocumentBody body, HttpContext ctx, CurrentUser me, Db db, CancellationToken ct) =>
+        {
+            var user = await me.RequireAsync(ctx, ct, "HR");
+            return await db.JsonResultAsync(
+                "select onboarding.hr_review_document(@id, @code, @by, @decision, @reason)", ct,
+                ("id", id), ("code", code), ("by", user.Id), ("decision", body.Decision), ("reason", body.Reason));
         });
 
         api.MapPost("/new-hires/{id:guid}/confirm", async (Guid id, ConfirmBody body, HttpContext ctx, CurrentUser me,

@@ -27,6 +27,86 @@ interface CompleteModalProps {
   onDone: (message: string) => void;
 }
 
+export function getEvidenceSpec(task?: { code?: string; evidenceType?: string } | null) {
+  const code = task?.code ?? "";
+  const evType = task?.evidenceType ?? "none";
+
+  if (code === "IT_CREATE_ACCOUNT") {
+    return {
+      kind: "companyEmail" as const,
+      label: "อีเมลบริษัทที่สร้างให้ (จำเป็น)",
+      placeholder: "เช่น palm.s@supalai.example",
+      inputType: "email" as const,
+      required: true,
+    };
+  }
+  if (evType === "score") {
+    return {
+      kind: "score" as const,
+      label: "คะแนนผลการอบรม/ทดสอบ (0–100) (จำเป็น)",
+      placeholder: "เช่น 85",
+      inputType: "number" as const,
+      required: true,
+    };
+  }
+  if (evType === "serial") {
+    return {
+      kind: "serial" as const,
+      label: "Serial Number / เลขรหัสอุปกรณ์ (จำเป็น)",
+      placeholder: "เช่น PF3X-0001 หรือ CARD-0042",
+      inputType: "text" as const,
+      required: true,
+    };
+  }
+  if (evType === "file") {
+    return {
+      kind: "file" as const,
+      label: "ชื่อไฟล์หรือลิงก์หลักฐาน (จำเป็น)",
+      placeholder: "เช่น intern-summary-fah.pdf",
+      inputType: "text" as const,
+      required: true,
+    };
+  }
+  if (evType === "text") {
+    return {
+      kind: "text" as const,
+      label: "บันทึกหลักฐานการดำเนินงาน (จำเป็น)",
+      placeholder: "เช่น เบิก PPE ครบชุด / โต๊ะ 4B-12",
+      inputType: "text" as const,
+      required: true,
+    };
+  }
+  return {
+    kind: "none" as const,
+    label: "บันทึกเพิ่มเติม (ไม่บังคับ)",
+    placeholder: "ระบุรายละเอียดเพิ่มเติม...",
+    inputType: "text" as const,
+    required: false,
+  };
+}
+
+export function buildEvidencePayload(
+  specKind: ReturnType<typeof getEvidenceSpec>["kind"],
+  rawValue: string
+): Record<string, unknown> | undefined {
+  const val = rawValue.trim();
+  if (!val && specKind === "none") return undefined;
+  switch (specKind) {
+    case "companyEmail":
+      return { companyEmail: val };
+    case "score":
+      return { score: Number(val) };
+    case "serial":
+      return { serial: val };
+    case "file":
+      return { fileName: val, note: val };
+    case "text":
+      return { note: val };
+    default:
+      return val ? { note: val } : undefined;
+  }
+}
+
 export function CompleteTaskModal({
   task,
   demoUser,
@@ -45,78 +125,97 @@ export function CompleteTaskModal({
       setCachedTask(task);
       setError(null);
       setMode("complete");
+      setFieldValue("");
+      setIssueText("");
     }
   }, [task]);
 
   const activeTask = task ?? cachedTask;
-  const isAccount = activeTask?.code.includes("ACCOUNT") ?? false;
-  const isLaptop =
-    (activeTask?.code.includes("LAPTOP") || activeTask?.code.includes("EQUIP")) ??
-    false;
-  const needsEvidence = Boolean(
-    activeTask?.evidenceType && activeTask.evidenceType !== "none"
-  );
+  const spec = getEvidenceSpec(activeTask);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!activeTask) return;
-    setBusy(true);
     setError(null);
-    try {
-      if (mode === "complete") {
-        let evidence: Record<string, unknown> | undefined;
-        if (needsEvidence || fieldValue.trim()) {
-          if (isAccount) {
-            evidence = {
-              companyEmail: fieldValue.trim() || "new.hire@company.example",
-            };
-          } else if (isLaptop) {
-            evidence = { serial: fieldValue.trim() || "PF3X-0001" };
-          } else {
-            evidence = { note: fieldValue.trim() || "ดำเนินการเรียบร้อย" };
-          }
-        }
-        await api.completeTask(demoUser, activeTask.id, evidence);
-        onDone(`ปิดงาน "${activeTask.title}" เรียบร้อยแล้ว`);
-      } else {
-        await api.reportTaskIssue(
-          demoUser,
-          activeTask.id,
-          issueText.trim() || "ติดปัญหาในการดำเนินการ"
-        );
-        onDone(`แจ้งปัญหาในงาน "${activeTask.title}" แล้ว`);
+
+    if (mode === "complete") {
+      const val = fieldValue.trim();
+      if (spec.required && !val) {
+        setError(`กรุณากรอก${spec.label.replace(" (จำเป็น)", "")}`);
+        return;
       }
-      setFieldValue("");
-      setIssueText("");
-      onClose();
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setBusy(false);
+      if (spec.kind === "score") {
+        const num = Number(val);
+        if (Number.isNaN(num) || num < 0 || num > 100) {
+          setError("กรุณาระบุคะแนนระหว่าง 0 ถึง 100");
+          return;
+        }
+      }
+      setBusy(true);
+      try {
+        const evidence = buildEvidencePayload(spec.kind, val);
+        await api.completeTask(demoUser, activeTask.id, evidence);
+        onDone(
+          spec.kind === "companyEmail"
+            ? `ปิดงาน "${activeTask.title}" และบันทึกอีเมลบริษัท ${val} เรียบร้อย`
+            : spec.kind === "score"
+            ? `ปิดงาน "${activeTask.title}" (คะแนน ${val}) เรียบร้อย`
+            : `ปิดงาน "${activeTask.title}" เรียบร้อยแล้ว`
+        );
+        setFieldValue("");
+        onClose();
+      } catch (err) {
+        setError((err as Error).message);
+      } finally {
+        setBusy(false);
+      }
+    } else {
+      if (!issueText.trim()) {
+        setError("กรุณาระบุรายละเอียดปัญหาที่พบ");
+        return;
+      }
+      setBusy(true);
+      try {
+        await api.reportTaskIssue(demoUser, activeTask.id, issueText.trim());
+        onDone(`แจ้งปัญหาในงาน "${activeTask.title}" แล้ว`);
+        setIssueText("");
+        onClose();
+      } catch (err) {
+        setError((err as Error).message);
+      } finally {
+        setBusy(false);
+      }
     }
   }
 
   return (
     <Dialog
       open={Boolean(task)}
-      onClose={onClose}
+      onClose={busy ? undefined : onClose}
       fullWidth
       maxWidth="xs"
       slots={{ transition: Grow }}
-      transitionDuration={240}
+      transitionDuration={220}
+      aria-labelledby="complete-task-title"
     >
       <DialogTitle sx={{ pb: 1, pt: 3, px: 3 }}>
         <Stack direction="row" alignItems="flex-start" justifyContent="space-between" spacing={2}>
           <Box sx={{ minWidth: 0 }}>
-            <Typography sx={{ fontSize: 16.5, fontWeight: 700 }}>
+            <Typography id="complete-task-title" sx={{ fontSize: 16.5, fontWeight: 700 }}>
               {activeTask?.title}
             </Typography>
             <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
               {activeTask?.newHire ? `${activeTask.newHire} · ` : ""}
               {activeTask?.team || activeTask?.ownerType}
+              {activeTask?.code ? ` · ${activeTask.code}` : ""}
             </Typography>
           </Box>
-          <IconButton size="small" onClick={onClose}>
+          <IconButton
+            size="small"
+            onClick={onClose}
+            aria-label="ปิดหน้าต่าง"
+            disabled={busy}
+          >
             <X size={18} />
           </IconButton>
         </Stack>
@@ -145,29 +244,28 @@ export function CompleteTaskModal({
         <Box component="form" onSubmit={handleSubmit} sx={{ mt: 2.5 }}>
           {mode === "complete" ? (
             <TextField
+              id="task-evidence-input"
+              name="evidence"
               fullWidth
-              required={needsEvidence}
-              label={
-                isAccount
-                  ? "อีเมลบริษัทที่สร้างให้ (หลักฐาน)"
-                  : isLaptop
-                  ? "Serial Number อุปกรณ์ (หลักฐาน)"
-                  : needsEvidence
-                  ? `หลักฐาน (${activeTask?.evidenceType})`
-                  : "บันทึกเพิ่มเติม (ไม่บังคับ)"
-              }
-              placeholder={
-                isAccount
-                  ? "เช่น palm.s@company.example"
-                  : isLaptop
-                  ? "เช่น PF3X-0001"
-                  : "ระบุรายละเอียดหลักฐาน..."
+              type={spec.inputType}
+              required={spec.required}
+              label={spec.label}
+              placeholder={spec.placeholder}
+              slotProps={
+                spec.kind === "score"
+                  ? { htmlInput: { min: 0, max: 100, step: 1 } }
+                  : undefined
               }
               value={fieldValue}
-              onChange={(e) => setFieldValue(e.target.value)}
+              onChange={(e) => {
+                setFieldValue(e.target.value);
+                if (error) setError(null);
+              }}
             />
           ) : (
             <TextField
+              id="task-issue-input"
+              name="issue"
               fullWidth
               multiline
               rows={3}
@@ -175,7 +273,10 @@ export function CompleteTaskModal({
               label="รายละเอียดปัญหาที่พบ"
               placeholder="เช่น โน้ตบุ๊กหมดสต็อก รอจัดส่งเพิ่ม 2 วัน"
               value={issueText}
-              onChange={(e) => setIssueText(e.target.value)}
+              onChange={(e) => {
+                setIssueText(e.target.value);
+                if (error) setError(null);
+              }}
             />
           )}
 
@@ -238,19 +339,20 @@ export function ActionLinkResultModal({
       fullWidth
       maxWidth="xs"
       slots={{ transition: Grow }}
-      transitionDuration={240}
+      transitionDuration={220}
+      aria-labelledby="action-link-title"
     >
       <DialogTitle sx={{ pb: 1, pt: 3, px: 3 }}>
         <Stack direction="row" alignItems="flex-start" justifyContent="space-between" spacing={2}>
           <Box>
-            <Typography sx={{ fontSize: 16.5, fontWeight: 700 }}>
+            <Typography id="action-link-title" sx={{ fontSize: 16.5, fontWeight: 700 }}>
               ลิงก์กดทำเสร็จ (ไม่ต้อง Login)
             </Typography>
             <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
               ส่งให้ผู้รับงานทางอีเมล / Google Chat · ใช้ได้ครั้งเดียว
             </Typography>
           </Box>
-          <IconButton size="small" onClick={onClose}>
+          <IconButton size="small" onClick={onClose} aria-label="ปิดหน้าต่าง">
             <X size={18} />
           </IconButton>
         </Stack>
@@ -273,6 +375,7 @@ export function ActionLinkResultModal({
 
         <Stack direction="row" spacing={1.25} sx={{ mt: 2.5 }}>
           <Button
+            type="button"
             variant="contained"
             color="primary"
             fullWidth

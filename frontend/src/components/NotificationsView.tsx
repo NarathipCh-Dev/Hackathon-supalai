@@ -196,6 +196,8 @@ interface NotificationsViewProps {
   notifications: NotificationItem[];
   isHr: boolean;
   simulating: boolean;
+  currentToday?: string;
+  isSimulatedClock?: boolean;
   onRunDailyJobs: () => void;
 }
 
@@ -203,6 +205,8 @@ export const NotificationsView = React.memo(function NotificationsView({
   notifications,
   isHr,
   simulating,
+  currentToday,
+  isSimulatedClock,
   onRunDailyJobs,
 }: NotificationsViewProps) {
   const theme = useTheme();
@@ -258,6 +262,9 @@ export const NotificationsView = React.memo(function NotificationsView({
           </Typography>
           <Typography sx={{ mt: 0.5, fontSize: 13.5, color: "text.secondary" }}>
             เตือนก่อนครบกำหนด 3 วัน · เลยกำหนดแจ้งหัวหน้าฝ่าย (L1) · ค้างเกิน 2 วันยกระดับถึง HR (L2)
+            {currentToday
+              ? ` · วันที่ระบบ: ${formatThaiDate(currentToday)}${isSimulatedClock ? " (เวลาจำลอง)" : ""}`
+              : ""}
           </Typography>
         </Box>
 
@@ -270,7 +277,7 @@ export const NotificationsView = React.memo(function NotificationsView({
             onClick={onRunDailyJobs}
             sx={{ height: 42 }}
           >
-            {simulating ? "กำลังจำลอง..." : "รันงานรายวัน (+10 วัน)"}
+            {simulating ? "กำลังรัน..." : "เลื่อนเวลา +7 วัน & รันแจ้งเตือน"}
           </Button>
         )}
       </Stack>
@@ -312,7 +319,7 @@ export const NotificationsView = React.memo(function NotificationsView({
               ยังไม่มีการแจ้งเตือนในหมวดนี้
             </Typography>
             <Typography sx={{ mt: 0.5, fontSize: 12.5, color: "text.secondary" }}>
-              ลองกดปุ่ม &ldquo;รันงานรายวัน (+10 วัน)&rdquo; เพื่อจำลองระบบเตือนงานใกล้ครบกำหนดและยกระดับงานค้าง
+              ลองกดปุ่ม &ldquo;เลื่อนเวลา +7 วัน &amp; รันแจ้งเตือน&rdquo; หรือใช้ตัวควบคุมนาฬิกาจำลองบน DEMO BAR ด้านบน
             </Typography>
           </Stack>
         ) : (

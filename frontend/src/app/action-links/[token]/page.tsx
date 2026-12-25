@@ -16,15 +16,24 @@ import {
 } from "@mui/material";
 import { CheckCircle2, Sparkles } from "lucide-react";
 import { api, formatThaiDate } from "@/lib/api";
+import {
+  buildEvidencePayload,
+  getEvidenceSpec,
+} from "@/components/TaskActionModal";
 
 export default function ActionLinkPublicPage() {
   const params = useParams<{ token: string }>();
   const token = params?.token ?? "";
 
   const [info, setInfo] = useState<{
+    taskId: string;
+    code?: string;
     title: string;
     newHire: string;
     dueDate: string;
+    evidenceType?: string;
+    status?: string;
+    usedAt?: string | null;
   } | null>(null);
   const [evidenceText, setEvidenceText] = useState("");
   const [issueText, setIssueText] = useState("");
@@ -40,16 +49,34 @@ export default function ActionLinkPublicPage() {
       .catch((err: Error) => setError(err.message));
   }, [token]);
 
+  const spec = getEvidenceSpec(info);
+
   async function handleComplete(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true);
     setError(null);
+    const val = evidenceText.trim();
+    if (spec.required && !val) {
+      setError(`กรุณากรอก${spec.label.replace(" (จำเป็น)", "")}`);
+      return;
+    }
+    if (spec.kind === "score") {
+      const n = Number(val);
+      if (Number.isNaN(n) || n < 0 || n > 100) {
+        setError("กรุณาระบุคะแนนระหว่าง 0 ถึง 100");
+        return;
+      }
+    }
+    setBusy(true);
     try {
-      const evidence = evidenceText.trim()
-        ? { note: evidenceText.trim(), serial: evidenceText.trim() }
-        : undefined;
+      const evidence = buildEvidencePayload(spec.kind, val);
       await api.completeActionLink(token, evidence);
-      setDoneMsg("บันทึกงานเสร็จเรียบร้อยแล้ว ขอบคุณครับ!");
+      setDoneMsg(
+        spec.kind === "companyEmail"
+          ? `บันทึกงานเสร็จและอัปเดตอีเมลบริษัท ${val} เรียบร้อยแล้ว ขอบคุณครับ!`
+          : spec.kind === "score"
+          ? `บันทึกคะแนน ${val} และปิดงานเรียบร้อยแล้ว ขอบคุณครับ!`
+          : "บันทึกงานเสร็จเรียบร้อยแล้ว ขอบคุณครับ!"
+      );
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -147,13 +174,19 @@ export default function ActionLinkPublicPage() {
               {doneMsg}
             </Typography>
           </Box>
-        ) : error ? (
-          <Alert severity="error" sx={{ mt: 3, borderRadius: "16px" }}>
-            {error}
+        ) : info?.usedAt ? (
+          <Alert severity="info" sx={{ mt: 3, borderRadius: "16px" }}>
+            ลิงก์นี้ถูกใช้งานไปแล้วเมื่อ {formatThaiDate(info.usedAt)}
           </Alert>
         ) : info ? (
           <Box component="form" onSubmit={handleComplete} sx={{ mt: 3 }}>
             <Stack spacing={2}>
+              {error && (
+                <Alert severity="error" sx={{ borderRadius: "14px" }}>
+                  {error}
+                </Alert>
+              )}
+
               <Box
                 sx={{
                   p: 2,
@@ -170,7 +203,7 @@ export default function ActionLinkPublicPage() {
                     color: "#F0D588",
                   }}
                 >
-                  งานที่ต้องดำเนินการ
+                  งานที่ต้องดำเนินการ{info.code ? ` · ${info.code}` : ""}
                 </Typography>
                 <Typography sx={{ mt: 0.5, fontSize: 17, fontWeight: 700 }}>
                   {info.title}
@@ -181,15 +214,28 @@ export default function ActionLinkPublicPage() {
               </Box>
 
               <TextField
+                id="action-link-evidence"
+                name="evidence"
                 fullWidth
                 size="small"
-                label="แนบหลักฐาน (เช่น Serial Number / อีเมล / บันทึก)"
-                placeholder="เช่น PF3X-0001"
+                type={spec.inputType}
+                required={spec.required}
+                label={spec.label}
+                placeholder={spec.placeholder}
+                slotProps={
+                  spec.kind === "score"
+                    ? { htmlInput: { min: 0, max: 100, step: 1 } }
+                    : undefined
+                }
                 value={evidenceText}
-                onChange={(e) => setEvidenceText(e.target.value)}
+                onChange={(e) => {
+                  setEvidenceText(e.target.value);
+                  if (error) setError(null);
+                }}
                 sx={{
                   "& .MuiInputBase-root": { color: "#FFF", bgcolor: "rgba(0,0,0,0.25)" },
-                  "& .MuiInputLabel-root": { color: "rgba(255,255,255,0.7)" },
+                  "& .MuiInputLabel-root": { color: "rgba(255,255,255,0.72)" },
+                  "& .MuiOutlinedInput-notchedOutline": { borderColor: "rgba(255,255,255,0.24)" },
                 }}
               />
 
@@ -212,17 +258,23 @@ export default function ActionLinkPublicPage() {
               <Divider sx={{ borderColor: "rgba(255,255,255,0.12)" }} />
 
               <TextField
+                id="action-link-issue"
+                name="issue"
                 fullWidth
                 size="small"
-                placeholder="หรือพิมพ์ปัญหาที่พบแล้วกดแจ้งปัญหา..."
+                label="หรือแจ้งปัญหาที่พบ"
+                placeholder="เช่น อุปกรณ์ยังไม่มาส่ง"
                 value={issueText}
                 onChange={(e) => setIssueText(e.target.value)}
                 sx={{
                   "& .MuiInputBase-root": { color: "#FFF", bgcolor: "rgba(0,0,0,0.2)" },
+                  "& .MuiInputLabel-root": { color: "rgba(255,255,255,0.65)" },
+                  "& .MuiOutlinedInput-notchedOutline": { borderColor: "rgba(255,255,255,0.2)" },
                 }}
               />
               {issueText.trim() && (
                 <Button
+                  type="button"
                   fullWidth
                   variant="contained"
                   color="error"
@@ -234,8 +286,16 @@ export default function ActionLinkPublicPage() {
               )}
             </Stack>
           </Box>
+        ) : error ? (
+          <Alert severity="error" sx={{ mt: 3, borderRadius: "16px" }}>
+            {error}
+          </Alert>
         ) : (
-          <Skeleton variant="rounded" height={140} sx={{ mt: 3, borderRadius: "18px", bgcolor: "rgba(255,255,255,0.1)" }} />
+          <Skeleton
+            variant="rounded"
+            height={140}
+            sx={{ mt: 3, borderRadius: "18px", bgcolor: "rgba(255,255,255,0.1)" }}
+          />
         )}
       </Paper>
     </Box>

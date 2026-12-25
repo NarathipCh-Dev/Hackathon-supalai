@@ -43,7 +43,6 @@ interface PortalAiBuddyProps {
   data: PortalHomeData | null;
   lightPhone: boolean;
   standalone?: boolean;
-  uploadedDocsCount: number;
   onNavigateTab: (tab: PortalTabId) => void;
 }
 
@@ -57,8 +56,7 @@ const QUICK_PROMPTS = [
 
 function generateBuddyReply(
   question: string,
-  data: PortalHomeData | null,
-  uploadedDocsCount: number
+  data: PortalHomeData | null
 ): { text: string; action?: { label: string; tab: PortalTabId } } {
   const q = question.toLowerCase();
 
@@ -114,22 +112,38 @@ function generateBuddyReply(
     };
   }
 
-  // 2. Documents / Upload / OCR
+  // 2. Documents / Upload / OCR (count directly from data.documents without double-counting)
   if (/เอกสาร|บัตร|บัญชี|ส่ง|อัปโหลด|สแกน|ocr|doc|หลักฐาน|สัญญา/.test(q)) {
-    const backendDone = docs.filter((d) =>
+    const approvedCount = docs.filter((d) =>
       ["verified", "approved", "waived"].includes(d.status)
     ).length;
-    const totalDone = Math.min(docs.length, backendDone + uploadedDocsCount);
-    const pendingList = docs
-      .filter((d) => !["verified", "approved", "waived"].includes(d.status))
+    const submittedCount = docs.filter((d) =>
+      ["submitted", "under_review"].includes(d.status)
+    ).length;
+    const rejectedDocs = docs.filter((d) => d.status === "rejected");
+    const needActionDocs = docs.filter((d) =>
+      ["not_submitted", "rejected"].includes(d.status)
+    );
+    const pendingList = needActionDocs
       .slice(0, 4)
       .map((d) => `• ${d.name} (${DOC_STATUS_LABELS[d.status] ?? d.status})`);
 
+    const summary = [
+      `สรุปเอกสารของคุณ${firstName} (ทั้งหมด ${docs.length} รายการ):`,
+      `✓ อนุมัติแล้ว: ${approvedCount} รายการ`,
+      `⏳ ส่งแล้วรอ HR ตรวจ: ${submittedCount} รายการ`,
+      ...(rejectedDocs.length > 0
+        ? [`! ตีกลับให้ส่งใหม่: ${rejectedDocs.length} รายการ`]
+        : []),
+    ];
+
     const lines = [
-      `ตอนนี้เอกสารของคุณ${firstName} ผ่าน/ส่งแล้ว ${totalDone} จาก ${docs.length} รายการครับ`,
+      ...summary,
       ...(pendingList.length > 0
-        ? ["รายการสำคัญที่ต้องเตรียม:", ...pendingList]
-        : ["ส่งครบทุกรายการเรียบร้อยแล้วครับ เยี่ยมมาก!"]),
+        ? ["รายการที่ต้องอัปโหลด:", ...pendingList]
+        : submittedCount > 0
+        ? ["ส่งครบทุกฉบับแล้วครับ ตอนนี้รอ HR ตรวจอนุมัติครับ"]
+        : ["เอกสารผ่านครบทุกรายการแล้วครับ เยี่ยมมาก!"]),
       "คุณสามารถกดสแกน/อัปโหลดด้วยระบบ OCR ในแท็บเอกสารได้ทันทีเลยครับ",
     ];
     return {
@@ -216,7 +230,6 @@ export function PortalAiBuddy({
   data,
   lightPhone,
   standalone = false,
-  uploadedDocsCount,
   onNavigateTab,
 }: PortalAiBuddyProps) {
   const firstName = data?.name?.split(" ")[0] ?? "พนักงานใหม่";
@@ -258,7 +271,7 @@ export function PortalAiBuddy({
     setThinking(true);
 
     window.setTimeout(() => {
-      const reply = generateBuddyReply(trimmed, data, uploadedDocsCount);
+      const reply = generateBuddyReply(trimmed, data);
       setMessages((prev) => [
         ...prev,
         {

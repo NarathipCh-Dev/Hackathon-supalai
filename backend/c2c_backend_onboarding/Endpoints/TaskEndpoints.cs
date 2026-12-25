@@ -22,6 +22,14 @@ public static class TaskEndpoints
             return await db.JsonResultAsync("select onboarding.api_my_tasks(@id)", ct, ("id", user.Id));
         });
 
+        // งานทั้งหมดในระบบสำหรับ HR (รวม team + manager + buddy + new_hire + hr)
+        api.MapGet("/tasks", async (bool? includeDone, HttpContext ctx, CurrentUser me, Db db, CancellationToken ct) =>
+        {
+            await me.RequireAsync(ctx, ct, "HR");
+            return await db.JsonResultAsync("select onboarding.api_all_tasks(@done)", ct,
+                ("done", includeDone ?? false));
+        });
+
         api.MapGet("/teams/{code}/tasks", async (string code, bool? includeDone, HttpContext ctx, CurrentUser me,
             Db db, CancellationToken ct) =>
         {
@@ -38,6 +46,7 @@ public static class TaskEndpoints
             Db db, CancellationToken ct) =>
         {
             var user = await me.RequireAsync(ctx, ct);
+            await EnsureTaskPermissionAsync(db, user, id, ct);
             return await db.JsonResultAsync("select onboarding.complete_task(@id, @by, 'web', @evidence::jsonb)", ct,
                 ("id", id), ("by", user.Id), ("evidence", EvidenceJson(body.Evidence)));
         });
@@ -65,6 +74,7 @@ public static class TaskEndpoints
             Db db, IConfiguration config, CancellationToken ct) =>
         {
             var user = await me.RequireAsync(ctx, ct, "HR", "SUPPORT");
+            await EnsureActionLinkPermissionAsync(db, user, id, ct);
             var token = await db.ScalarAsync("select onboarding.create_action_link(@id, @user, @action)", ct,
                 ("id", id), ("user", body.UserId ?? user.Id), ("action", body.Action ?? "complete"));
             var baseUrl = config["Onboarding:PublicBaseUrl"]?.TrimEnd('/') ?? $"{ctx.Request.Scheme}://{ctx.Request.Host}";
@@ -82,6 +92,50 @@ public static class TaskEndpoints
         api.MapPost("/action-links/{token}/issue", (string token, IssueBody body, Db db, CancellationToken ct) =>
             db.JsonResultAsync("select onboarding.use_action_link(@token, 'report_issue', null, @body)", ct,
                 ("token", token), ("body", body.Body)));
+    }
+
+    private static async Task EnsureTaskPermissionAsync(Db db, StaffUser user, Guid taskId, CancellationToken ct)
+    {
+        if (user.IsHr) return;
+        var json = await db.ScalarAsync(
+            """
+            select jsonb_build_object(
+                'team', (select code from onboarding.support_teams where id = t.owner_team_id),
+                'assigneeId', t.assignee_user_id
+            )
+            from onboarding.tasks t
+            where t.id = @id
+            """, ct, ("id", taskId));
+        if (json is null)
+            throw new ApiException(StatusCodes.Status404NotFound, "ไม่พบงาน");
+
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        var team = root.TryGetProperty("team", out var tProp) && tProp.ValueKind == JsonValueKind.String
+            ? tProp.GetString()
+            : null;
+        Guid? assigneeId = root.TryGetProperty("assigneeId", out var aProp) && aProp.ValueKind == JsonValueKind.String
+            && Guid.TryParse(aProp.GetString(), out var parsed)
+            ? parsed
+            : null;
+
+        var isAssignee = assigneeId == user.Id;
+        var isTeamMember = team is not null && user.Teams.Contains(team);
+        if (!isAssignee && !isTeamMember)
+            throw new ApiException(StatusCodes.Status403Forbidden, "คุณไม่มีสิทธิ์ปิดงานนี้ (ทำได้เฉพาะ HR, ทีมเจ้าของงาน หรือผู้รับผิดชอบ)");
+    }
+
+    private static async Task EnsureActionLinkPermissionAsync(Db db, StaffUser user, Guid taskId, CancellationToken ct)
+    {
+        if (user.IsHr) return;
+        var team = await db.ScalarAsync(
+            """
+            select st.code from onboarding.tasks t
+            left join onboarding.support_teams st on st.id = t.owner_team_id
+            where t.id = @id
+            """, ct, ("id", taskId));
+        if (team is null || !user.Teams.Contains(team))
+            throw new ApiException(StatusCodes.Status403Forbidden, "สร้างลิงก์ได้เฉพาะ HR หรือสมาชิกทีมเจ้าของงาน");
     }
 
     private static string? EvidenceJson(JsonElement? evidence) =>

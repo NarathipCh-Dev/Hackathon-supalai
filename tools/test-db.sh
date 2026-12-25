@@ -112,11 +112,33 @@ expect "HR ดูเลขบัตรได้" "$(Q "select onboarding.reveal_
 expect "บันทึก audit" "$(Q "select count(*) from onboarding.audit_logs where action='VIEW_NATIONAL_ID'")" 1
 
 echo "8) JSON สำหรับหน้าเว็บ"
-for q in "api_new_hires(null)" "api_new_hire_detail('$PALM')" "api_team_tasks('IT',false)" "api_my_tasks('$MGR')" "api_dashboard()" "api_portal_home('$PALM')" "api_notifications(5)" "staff_by_email('hr@demo.local')"; do
+for q in "api_new_hires(null)" "api_new_hires(null, '$HR')" "api_new_hire_detail('$PALM')" "api_all_tasks(true)" "api_team_tasks('IT',false)" "api_my_tasks('$MGR')" "api_dashboard()" "api_portal_home('$PALM')" "api_portal_hires()" "api_staff_users()" "api_notifications(5)" "staff_by_email('hr@demo.local')"; do
   out=$(Q "select onboarding.$q")
   echo "$out" | jq -e . >/dev/null && [ "$out" != "null" ] && ok "$q" || bad "$q" "$out"
 done
 expect "detail ไม่มีเลขบัตรเต็ม" "$(Q "select onboarding.api_new_hire_detail('$PALM')::text like '%1100000000001%'")" f
+expect "api_new_hires(MANAGER) เห็นเฉพาะลูกน้องตัวเอง" "$(Q "select jsonb_array_length(onboarding.api_new_hires(null, '$MGR'))")" 1
+expect "api_new_hires(BUDDY) เห็นเฉพาะน้องที่ตัวเองดูแล" "$(Q "select jsonb_array_length(onboarding.api_new_hires(null, '$BUD'))")" 1
+expect "api_all_tasks รวมงาน manager/buddy/new_hire" "$(Q "select count(*) from jsonb_array_elements(onboarding.api_all_tasks(true)) x where x->>'ownerType' in ('manager','buddy','new_hire')")" "$(Q "select count(*) from onboarding.tasks t join onboarding.onboarding_plans p on p.id=t.plan_id and p.status='active' where t.owner_type in ('manager','buddy','new_hire')")"
+
+echo "9) Virtual Clock & Portal Document Loop"
+expect "today() เริ่มต้นตรงกับ current_date" "$(Q "select onboarding.today() = current_date")" t
+expect "advance_demo_clock +7 วัน" "$(Q "select onboarding.advance_demo_clock(7, null, false)->>'isSimulated'")" true
+expect "today() หลังเลื่อน = current_date + 7" "$(Q "select onboarding.today() = current_date + 7")" t
+expect "advance_demo_clock สะสมอีก +3 วัน" "$(Q "select onboarding.advance_demo_clock(3, null, false)->>'today'")" "$(Q "select (current_date + 10)::text")"
+expect "advance_demo_clock reset" "$(Q "select onboarding.advance_demo_clock(null, null, true)->>'isSimulated'")" false
+expect "today() หลังรีเซ็ต = current_date" "$(Q "select onboarding.today() = current_date")" t
+
+expect "portal_submit_document บันทึกลง DB" "$(Q "select onboarding.portal_submit_document('$PALM','ID_CARD','id.jpg','image/jpeg',2048,'{\"confidence\":99.1}'::jsonb)->>'status'")" submitted
+expect "hr_review_document ตีกลับ" "$(Q "select onboarding.hr_review_document('$PALM','ID_CARD','$HR','rejected','ภาพไม่ชัด')->>'status'")" rejected
+expect "portal ส่งใหม่หลังโดนตีกลับ (v2)" "$(Q "select onboarding.portal_submit_document('$PALM','ID_CARD','id_v2.jpg','image/jpeg',4096,'{\"confidence\":99.4}'::jsonb)->>'versionNo'")" 2
+expect "hr_review_document อนุมัติ ID_CARD" "$(Q "select onboarding.hr_review_document('$PALM','ID_CARD','$HR','approved',null)->>'status'")" approved
+for dc in CONTRACT PHOTO HOUSE_REG EDUCATION BANK_BOOK MEDICAL_CERT; do
+  Q "select onboarding.hr_review_document('$PALM','$dc','$HR','waived','ทดสอบ')" >/dev/null
+done
+expect "อนุมัติ/ยกเว้นเอกสารครบปิด NH_UPLOAD_DOCS อัตโนมัติ" "$(Q "select onboarding.hr_review_document('$PALM','TAX_LY01','$HR','waived','ทดสอบครบ')->>'uploadTaskCompleted'")" true
+expect "งาน NH_UPLOAD_DOCS เป็น done" "$(Q "select status from onboarding.tasks where new_hire_id='$PALM' and code='NH_UPLOAD_DOCS'")" done
+expect "detail มี probationReviews & outboxEvents" "$(Q "select (onboarding.api_new_hire_detail('$BEAM') ? 'probationReviews') and (onboarding.api_new_hire_detail('$BEAM') ? 'outboxEvents')")" t
 
 echo; echo "ผ่าน $pass / ไม่ผ่าน $fail"
 $P ${ADMIN_DB:-onboarding} -c "DROP DATABASE IF EXISTS obt"

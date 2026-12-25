@@ -22,7 +22,7 @@ public sealed class DailyJobsWorker(Db db, IConfiguration config, ILogger<DailyJ
                 if (now.Hour >= runHour && lastRun != today)
                 {
                     // รันซ้ำได้ปลอดภัย: การแจ้งเตือนมี dedupe_key ในฐานข้อมูล
-                    var result = await db.ScalarAsync("select onboarding.run_daily_jobs(@today)", ct, ("today", today));
+                    var result = await db.ScalarAsync("select onboarding.run_daily_jobs(onboarding.today())", ct);
                     log.LogInformation("Daily jobs {Date}: {Result}", today, result);
                     lastRun = today;
                 }

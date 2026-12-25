@@ -939,6 +939,15 @@ BEGIN
   END LOOP;
 END $$;
 
+-- ฟังก์ชันวันที่จำลอง (อ่านจาก app_settings.demo_today; ถ้าไม่ตั้งค่าจะใช้วันปัจจุบัน)
+CREATE OR REPLACE FUNCTION onboarding.today() RETURNS date
+LANGUAGE sql STABLE AS $$
+  SELECT coalesce(
+    NULLIF(trim((SELECT value #>> '{}' FROM onboarding.app_settings WHERE key = 'demo_today')), '')::date,
+    current_date
+  );
+$$;
+
 -- =====================================================================
 -- 18. View สำหรับแดชบอร์ด
 -- =====================================================================
@@ -957,16 +966,16 @@ LEFT JOIN tasks t ON t.plan_id = p.id
 WHERE h.deleted_at IS NULL
 GROUP BY h.id, h.start_date;
 
--- งานเลยกำหนด
+-- งานเลยกำหนด (ใช้วันที่จาก onboarding.today())
 CREATE VIEW v_overdue_tasks AS
-SELECT t.*, (current_date - t.due_date) AS days_overdue
+SELECT t.*, (onboarding.today() - t.due_date) AS days_overdue
 FROM tasks t
-WHERE t.status IN ('pending','in_progress','blocked') AND t.due_date < current_date;
+WHERE t.status IN ('pending','in_progress','blocked') AND t.due_date < onboarding.today();
 
--- ภาพรวมรายคนสำหรับหน้า HR
+-- ภาพรวมรายคนสำหรับหน้า HR (ใช้วันที่จาก onboarding.today())
 CREATE VIEW v_new_hire_overview AS
 SELECT h.id, h.nickname, h.first_name_th, h.last_name_th, h.employment_type, h.work_mode, h.status,
-       h.start_date, (current_date - h.start_date) AS day_no,
+       h.start_date, (onboarding.today() - h.start_date) AS day_no,
        r.readiness_pct,
        (SELECT count(*) FROM new_hire_documents d WHERE d.new_hire_id = h.id AND d.status IN ('approved','waived')) AS docs_ok,
        (SELECT count(*) FROM new_hire_documents d WHERE d.new_hire_id = h.id) AS docs_total,
