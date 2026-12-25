@@ -6,11 +6,9 @@ import {
   Box,
   Button,
   ButtonBase,
-  Checkbox,
   Chip,
   Dialog,
   Divider,
-  FormControlLabel,
   Grid,
   Grow,
   IconButton,
@@ -49,13 +47,17 @@ import {
   hireExtras,
   isOpenTask,
   isReviewTask,
+  linkButtonLabel,
+  needsHr,
   readinessText,
   summaryFromDetail,
   taskOwnerLabel,
   withRealReadiness,
+  withReviewNotices,
 } from "@/lib/taskAccess";
 import { pollWhileVisible, readView, saveView } from "@/lib/viewState";
 import {
+  DB_VERSION,
   DEMO_PERSONAS,
   EMPLOYMENT_LABELS,
   STATUS_LABELS,
@@ -63,6 +65,7 @@ import {
   WORKMODE_LABELS,
   type DashboardData,
   type DemoPersona,
+  type HireFocus,
   type NewHireSummary,
   type NotificationItem,
   type OnboardingTask,
@@ -76,7 +79,15 @@ import {
   MonochromeBarChart,
 } from "@/components/TalmoCharts";
 import { NewHireDetailModal } from "@/components/NewHireDetailModal";
+import { TaskDoneNote } from "@/components/TaskDoneNote";
+import {
+  DEFAULT_TASK_FILTER,
+  TaskFilters,
+  filterTasks,
+  type TaskFilter,
+} from "@/components/TaskFilters";
 import { TaskIssueNote } from "@/components/TaskIssueNote";
+import { HireStatusChip, PassedBanner } from "@/components/HireStatusChip";
 import { HireAttention } from "@/components/HireAttention";
 import { ImportHireModal } from "@/components/ImportHireModal";
 import {
@@ -84,9 +95,12 @@ import {
   CompleteTaskModal,
 } from "@/components/TaskActionModal";
 import { MobilePortalView } from "@/components/MobilePortalView";
-import { NotificationsView } from "@/components/NotificationsView";
+import { NotificationsView, formatNotification } from "@/components/NotificationsView";
 
 type ReportMetricTab = "readiness" | "tasks" | "ontime" | "plan119";
+
+/** เรื่องที่คนอื่นส่งมาให้ทำต่อ */
+const POPUP_TEMPLATES = ["REVIEW_SUBMITTED", "DOC_SUBMITTED", "TASK_ISSUE"];
 
 const VIEW_KEY = "c2c-onboarding:view";
 const TABS: ActiveTab[] = ["overview", "new-hires", "tasks", "notifications", "portal"];
@@ -95,7 +109,7 @@ interface SavedView {
   tab: ActiveTab;
   persona: string;
   team: string;
-  includeDone: boolean;
+  taskFilter: TaskFilter;
   metric: ReportMetricTab;
   weeks: 6 | 12;
   hireId: string | null;
@@ -125,7 +139,7 @@ export default function OnboardingApp() {
   const [reportMetric, setReportMetric] = useState<ReportMetricTab>("readiness");
   const [weeksSpan, setWeeksSpan] = useState<6 | 12>(12);
   const [selectedTeam, setSelectedTeam] = useState<string>("MY");
-  const [includeDoneTasks, setIncludeDoneTasks] = useState(false);
+  const [taskFilter, setTaskFilter] = useState<TaskFilter>(DEFAULT_TASK_FILTER);
 
   // Backend data
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
@@ -135,15 +149,18 @@ export default function OnboardingApp() {
     Record<string, OnboardingTask[]>
   >({});
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  // รายการแจ้งเตือนชุดนี้เป็นของบัญชีไหน (ตอนเพิ่งสลับบัญชี ข้อมูลเก่ายังค้างอยู่ครู่หนึ่ง)
+  const [notificationsOwner, setNotificationsOwner] = useState("");
   const [simulating, setSimulating] = useState(false);
   // วันที่จำลองล่าสุด นับจากวันนี้ (กดข้ามซ้ำแล้วเดินหน้าต่อ)
   const [simDays, setSimDays] = useState(0);
   const [backendError, setBackendError] = useState<string | null>(null);
+  const [dbOutdated, setDbOutdated] = useState(false);
 
   // Modals & MUI Snackbar Toast
   const [selectedHireId, setSelectedHireId] = useState<string | null>(null);
   // เปิดรายละเอียดตรงแท็บที่เกี่ยวข้อง (จากแจ้งเตือนหรือป้ายบนการ์ด)
-  const [focusTab, setFocusTab] = useState<{ tab: "tasks" | "documents" } | null>(null);
+  const [focusTab, setFocusTab] = useState<{ tab: HireFocus } | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [completingTask, setCompletingTask] = useState<OnboardingTask | null>(
     null
@@ -166,7 +183,7 @@ export default function OnboardingApp() {
     if (persona) setCurrentPersona(persona);
     if (v.tab && TABS.includes(v.tab)) setActiveTab(v.tab);
     if (v.team) setSelectedTeam(v.team);
-    if (typeof v.includeDone === "boolean") setIncludeDoneTasks(v.includeDone);
+    if (v.taskFilter) setTaskFilter({ ...DEFAULT_TASK_FILTER, ...v.taskFilter });
     if (v.metric) setReportMetric(v.metric);
     if (v.weeks === 6 || v.weeks === 12) setWeeksSpan(v.weeks);
     if (v.hireId) setSelectedHireId(v.hireId);
@@ -182,7 +199,7 @@ export default function OnboardingApp() {
       tab: activeTab,
       persona: currentPersona.email,
       team: selectedTeam,
-      includeDone: includeDoneTasks,
+      taskFilter,
       metric: reportMetric,
       weeks: weeksSpan,
       hireId: selectedHireId,
@@ -195,7 +212,7 @@ export default function OnboardingApp() {
     activeTab,
     currentPersona.email,
     selectedTeam,
-    includeDoneTasks,
+    taskFilter,
     reportMetric,
     weeksSpan,
     selectedHireId,
@@ -241,7 +258,7 @@ export default function OnboardingApp() {
           // ฟังก์ชันในฐานข้อมูลรุ่นเก่าไม่ส่งรหัสพนักงานกับจำนวนงานมาในรายชื่อ: เติมจากรายละเอียดรายคน
           const fullHires = await Promise.all(
             (hires ?? []).map(async (h) => {
-              if (h.employeeId && h.day1Open) return h;
+              if (h.employeeId && h.reviewPending !== undefined) return h;
               const d = await api.getNewHireDetail(persona.email, h.id);
               return { ...h, employeeId: d.employeeId, ...hireExtras(d) };
             })
@@ -250,7 +267,9 @@ export default function OnboardingApp() {
           setMyTasks(myT);
           setDashboard(dash);
           setNewHires(fullHires.map(withRealReadiness));
-          setNotifications(notifs ?? []);
+          setNotifications(withReviewNotices(notifs ?? [], fullHires));
+          setDbOutdated((hires ?? []).some((h) => (h.dbVersion ?? 0) < DB_VERSION));
+          setNotificationsOwner(persona.email);
           const nextMap: Record<string, OnboardingTask[]> = {};
           TEAM_CODES.forEach((tc, idx) => {
             nextMap[tc.code] = teamLists[idx] ?? [];
@@ -287,6 +306,7 @@ export default function OnboardingApp() {
           // ข้อมูลชุดนี้เป็นของ HR เท่านั้น ห้ามค้างจากบัญชีก่อนหน้า
           setDashboard(null);
           setNotifications(notifs ?? []);
+          setNotificationsOwner(persona.email);
         }
         setBackendError(null);
       } catch (err) {
@@ -307,9 +327,14 @@ export default function OnboardingApp() {
     (msg: string, patch: TaskPatch) => {
       const apply = (t: OnboardingTask) =>
         t.id === patch.taskId
-          ? { ...t, status: patch.status, openIssue: patch.openIssue }
+          ? {
+              ...t,
+              status: patch.status,
+              openIssue: patch.openIssue,
+              completedAt: patch.status === "done" ? new Date().toISOString() : t.completedAt,
+            }
           : t;
-      setMyTasks((prev) => prev.map(apply).filter(isOpenTask));
+      setMyTasks((prev) => prev.map(apply));
       setTeamTasksMap((prev) =>
         Object.fromEntries(
           Object.entries(prev).map(([k, list]) => [k, list.map(apply)])
@@ -367,6 +392,13 @@ export default function OnboardingApp() {
     } catch (err) {
       showToast((err as Error).message);
     }
+  }
+
+  /** ข้ามไปวันที่กำหนด (วันที่จำลองไม่ย้อนกลับ) */
+  function handleJumpToDate(iso: string) {
+    const base = confirmedCount === 0 ? 0 : simDays;
+    const days = Math.round((Date.parse(iso) - Date.parse(addDaysIso(0))) / 86_400_000);
+    return handleRunDailyJobs(Math.max(days - base, 0));
   }
 
   async function handleRunDailyJobs(step = 10) {
@@ -437,6 +469,12 @@ export default function OnboardingApp() {
     () => newHires.filter((h) => h.status === "pending_confirmation").length,
     [newHires]
   );
+  // หน้าพนักงานใหม่: คนที่รอ HR จัดการขึ้นก่อน คนที่ผ่านทดลองงานแล้วอยู่ท้าย
+  const hiresInOrder = useMemo(() => {
+    const rank = (h: NewHireSummary) =>
+      currentPersona.isHr && needsHr(h) ? 0 : h.status === "passed" ? 2 : 1;
+    return [...newHires].sort((a, b) => rank(a) - rank(b));
+  }, [newHires, currentPersona.isHr]);
   const confirmedCount = useMemo(
     () => newHires.filter((h) => h.status !== "pending_confirmation").length,
     [newHires]
@@ -653,21 +691,43 @@ export default function OnboardingApp() {
 
   const todoCount = useMemo(() => countTodo(notifications), [notifications]);
 
-  const openHire = useCallback((hireId: string, tab: "tasks" | "documents") => {
+  // มีคนส่งเรื่องมาให้ระหว่างเปิดหน้าไหนอยู่ก็ตาม: เด้งบอกบนจอ
+  const knownTodo = useRef<{ email: string; ids: Set<string> } | null>(null);
+  useEffect(() => {
+    if (notificationsOwner !== currentPersona.email) return;
+    const incoming = notifications.filter(
+      (n) => n.mine && n.open && POPUP_TEMPLATES.includes(n.template)
+    );
+    const known = knownTodo.current;
+    knownTodo.current = {
+      email: currentPersona.email,
+      ids: new Set(incoming.map((n) => n.id)),
+    };
+    if (known?.email !== currentPersona.email) return; // โหลดครั้งแรกของบัญชีนี้
+    const fresh = incoming.filter((n) => !known.ids.has(n.id));
+    if (fresh.length === 0) return;
+    const view = formatNotification(fresh[0]);
+    showToast(
+      fresh.length === 1
+        ? `${view.badge} · ${view.title}`
+        : `มีเรื่องใหม่รอคุณ ${fresh.length} เรื่อง ดูที่เมนูแจ้งเตือน`
+    );
+  }, [notifications, notificationsOwner, currentPersona.email, showToast]);
+
+  const openHire = useCallback((hireId: string, tab: HireFocus) => {
     setFocusTab({ tab });
     setSelectedHireId(hireId);
   }, []);
 
-  const displayedTasks = useMemo(() => {
-    const raw =
-      selectedTeam === "MY"
-        ? myTasks
-        : selectedTeam === "ALL"
-        ? allTeamTasks
-        : teamTasksMap[selectedTeam] ?? [];
-    if (includeDoneTasks) return raw;
-    return raw.filter((t) => t.status !== "done" && t.status !== "skipped");
-  }, [selectedTeam, myTasks, allTeamTasks, teamTasksMap, includeDoneTasks]);
+  const scopeTasks =
+    selectedTeam === "MY"
+      ? myTasks
+      : selectedTeam === "ALL"
+      ? allTeamTasks
+      : teamTasksMap[selectedTeam] ?? [];
+  const displayedTasks = filterTasks(scopeTasks, taskFilter);
+  // ตัวเลขบนปุ่มฝ่าย = จำนวนที่จะเห็นเมื่อกด ตามตัวกรองที่เลือกอยู่
+  const countShown = (list: OnboardingTask[]) => filterTasks(list, taskFilter).length;
 
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -723,7 +783,7 @@ export default function OnboardingApp() {
         onSelectPersona={handleSelectPersona}
         newHires={newHires}
         onSelectHire={setSelectedHireId}
-        pendingCount={pendingCount}
+        hrWaitingCount={currentPersona.isHr ? newHires.filter(needsHr).length : 0}
         openTaskCount={openTaskCount}
         notifCount={todoCount}
         avgReadiness={avgReadiness}
@@ -758,6 +818,13 @@ export default function OnboardingApp() {
             pb: 12,
           }}
         >
+          {dbOutdated && currentPersona.isHr && (
+            <Alert severity="warning" sx={{ mb: 2.5, borderRadius: "18px" }}>
+              ฐานข้อมูลยังเป็นรุ่นเก่า บางอย่างจึงยังไม่ทำงาน เปิด Git Bash ที่โฟลเดอร์โปรเจกต์แล้วรัน{" "}
+              <code>docker compose up -d --build</code> (ข้อมูลไม่หาย)
+            </Alert>
+          )}
+
           {backendError && (
             <Alert
               severity="error"
@@ -1069,11 +1136,7 @@ export default function OnboardingApp() {
                             <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
                               {h.name}
                             </Typography>
-                            <Chip
-                              size="small"
-                              label={STATUS_LABELS[h.status] ?? h.status}
-                              sx={{ height: 22, fontSize: 11 }}
-                            />
+                            <HireStatusChip status={h.status} dark={isDark} />
                             {h.isUrgent && (
                               <Chip
                                 size="small"
@@ -1201,7 +1264,7 @@ export default function OnboardingApp() {
               </Stack>
 
               <Grid container spacing={2}>
-                {newHires.map((h) => (
+                {hiresInOrder.map((h) => (
                   <Grid size={{ xs: 12, md: 6, xl: 4 }} key={h.id}>
                     <Paper
                       variant="outlined"
@@ -1210,6 +1273,10 @@ export default function OnboardingApp() {
                         p: 2.75,
                         borderRadius: "20px",
                         cursor: "pointer",
+                        ...(h.status === "passed" && {
+                          borderColor: isDark ? "rgba(110,190,140,0.45)" : "#A9D3B6",
+                          borderWidth: 2,
+                        }),
                         transition: "transform 200ms ease, border-color 200ms ease",
                         "&:hover": {
                           transform: "translateY(-2px)",
@@ -1226,15 +1293,7 @@ export default function OnboardingApp() {
                             {h.position || "—"} · {h.orgUnit || "—"}
                           </Typography>
                         </Box>
-                        <Chip
-                          size="small"
-                          label={STATUS_LABELS[h.status] ?? h.status}
-                          sx={{
-                            bgcolor: isDark ? "#D4AF37" : "#0D2545",
-                            color: isDark ? "#08182E" : "#F0D588",
-                            fontSize: 11,
-                          }}
-                        />
+                        <HireStatusChip status={h.status} dark={isDark} />
                       </Stack>
 
                       <Stack direction="row" flexWrap="wrap" gap={0.75} sx={{ mt: 2 }}>
@@ -1243,29 +1302,39 @@ export default function OnboardingApp() {
                         <Chip size="small" label={`เริ่ม ${formatThaiDate(h.startDate)}`} sx={{ fontSize: 11 }} />
                       </Stack>
 
-                      <Box sx={{ mt: 2 }}>
-                        <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.5, fontSize: 11.5 }}>
-                          <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>ความพร้อมวันแรก</Typography>
-                          <Typography className="tabular-nums" sx={{ fontSize: 11.5, fontWeight: 600 }}>
-                            {readinessText(h)}
-                          </Typography>
-                        </Stack>
-                        <LinearProgress
-                          variant="determinate"
-                          value={h.readinessPct ?? 0}
-                          sx={{
-                            height: 6,
-                            borderRadius: 99,
-                            "& .MuiLinearProgress-bar": {
+                      {h.status === "passed" ? (
+                        <Box sx={{ mt: 2 }}>
+                          <PassedBanner
+                            passedAt={h.passedAt}
+                            tasksLeft={(h.tasksTotal ?? 0) - (h.tasksDone ?? 0)}
+                            dark={isDark}
+                          />
+                        </Box>
+                      ) : (
+                        <Box sx={{ mt: 2 }}>
+                          <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.5, fontSize: 11.5 }}>
+                            <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>ความพร้อมวันแรก</Typography>
+                            <Typography className="tabular-nums" sx={{ fontSize: 11.5, fontWeight: 600 }}>
+                              {readinessText(h)}
+                            </Typography>
+                          </Stack>
+                          <LinearProgress
+                            variant="determinate"
+                            value={h.readinessPct ?? 0}
+                            sx={{
+                              height: 6,
                               borderRadius: 99,
-                              background: isDark
-                                ? "linear-gradient(90deg, #C89B3C, #F0D588)"
-                                : "linear-gradient(90deg, #0D2545, #C89B3C)",
-                            },
-                          }}
-                        />
-                        <HireAttention hire={h} onOpen={(tab) => openHire(h.id, tab)} />
-                      </Box>
+                              "& .MuiLinearProgress-bar": {
+                                borderRadius: 99,
+                                background: isDark
+                                  ? "linear-gradient(90deg, #C89B3C, #F0D588)"
+                                  : "linear-gradient(90deg, #0D2545, #C89B3C)",
+                              },
+                            }}
+                          />
+                          <HireAttention hire={h} onOpen={(tab) => openHire(h.id, tab)} />
+                        </Box>
+                      )}
 
                       {currentPersona.isHr && h.status === "pending_confirmation" && (
                         <Button
@@ -1297,23 +1366,9 @@ export default function OnboardingApp() {
                     งานเตรียมความพร้อม
                   </Typography>
                   <Typography sx={{ mt: 0.5, fontSize: 13.5, color: "text.secondary" }}>
-                    มุมมองของ {currentPersona.label} ({currentPersona.roleLabel}) · บังคับลำดับงานและสร้างลิงก์กดทำเสร็จได้
+                    มุมมองของ {currentPersona.label} ({currentPersona.roleLabel})
                   </Typography>
                 </Box>
-
-                <Paper variant="outlined" sx={{ px: 1.5, borderRadius: 9999 }}>
-                  <FormControlLabel
-                    control={
-                      <Checkbox
-                        size="small"
-                        checked={includeDoneTasks}
-                        onChange={(e) => setIncludeDoneTasks(e.target.checked)}
-                      />
-                    }
-                    label={<Typography sx={{ fontSize: 12.5 }}>แสดงงานที่เสร็จแล้ว</Typography>}
-                    sx={{ m: 0 }}
-                  />
-                </Paper>
               </Stack>
 
               <Stack direction="row" flexWrap="wrap" gap={1}>
@@ -1322,7 +1377,7 @@ export default function OnboardingApp() {
                   variant={selectedTeam === "MY" ? "contained" : "outlined"}
                   onClick={() => setSelectedTeam("MY")}
                 >
-                  งานของฉัน ({myTasks.length})
+                  งานของฉัน ({countShown(myTasks)})
                 </Button>
                 {currentPersona.isHr && (
                   <Button
@@ -1330,7 +1385,7 @@ export default function OnboardingApp() {
                     variant={selectedTeam === "ALL" ? "contained" : "outlined"}
                     onClick={() => setSelectedTeam("ALL")}
                   >
-                    ทุกฝ่าย ({allTeamTasks.length})
+                    ทุกฝ่าย ({countShown(allTeamTasks)})
                   </Button>
                 )}
                 {TEAM_CODES.filter(
@@ -1344,15 +1399,22 @@ export default function OnboardingApp() {
                     variant={selectedTeam === tc.code ? "contained" : "outlined"}
                     onClick={() => setSelectedTeam(tc.code)}
                   >
-                    {tc.label} ({(teamTasksMap[tc.code] ?? []).length})
+                    {tc.label} ({countShown(teamTasksMap[tc.code] ?? [])})
                   </Button>
                 ))}
               </Stack>
 
+              <TaskFilters
+                tasks={scopeTasks}
+                hires={newHires}
+                value={taskFilter}
+                onChange={setTaskFilter}
+              />
+
               <Paper variant="outlined" sx={{ borderRadius: "20px", overflow: "hidden" }}>
                 {displayedTasks.length === 0 ? (
                   <Typography sx={{ py: 6, textAlign: "center", fontSize: 13.5, color: "text.secondary" }}>
-                    ไม่มีงานค้างในหมวดนี้
+                    ไม่มีงานที่ตรงกับตัวกรองนี้
                   </Typography>
                 ) : (
                   displayedTasks.map((t, idx) => {
@@ -1407,6 +1469,7 @@ export default function OnboardingApp() {
                               {t.lockReason && ` · ${t.lockReason}`}
                             </Typography>
                             <TaskIssueNote task={t} />
+                            <TaskDoneNote task={t} />
                           </Box>
 
                           {isOpenTask(t) && (
@@ -1418,7 +1481,7 @@ export default function OnboardingApp() {
                                   startIcon={<Link2 size={14} />}
                                   onClick={() => handleGenerateActionLink(t)}
                                 >
-                                  ลิงก์ทำเสร็จ
+                                  {linkButtonLabel(t, currentPersona)}
                                 </Button>
                               )}
                               {isReviewTask(t) && canCompleteTask(t, currentPersona) && (
@@ -1489,6 +1552,7 @@ export default function OnboardingApp() {
         persona={currentPersona}
         taskPatch={taskPatch}
         focusTab={focusTab}
+        onJumpToDate={handleJumpToDate}
         onClose={() => setSelectedHireId(null)}
         onChanged={(msg) => {
           loadAll();
