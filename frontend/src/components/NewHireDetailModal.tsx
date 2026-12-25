@@ -819,7 +819,11 @@ export function NewHireDetailModal({
                   options={[
                     { id: "tasks", label: `งาน (${taskCount.tasksDone}/${taskCount.tasksTotal})` },
                     { id: "milestones", label: `ไทม์ไลน์ (${detail.milestones?.length ?? 0})` },
-                    { id: "documents", label: waitingDocs ? `เอกสาร (รอตรวจ ${waitingDocs})` : `เอกสาร (${detail.documents?.length ?? 0})` },
+                    {
+                      id: "documents",
+                      label: waitingDocs ? `เอกสาร (รอตรวจ ${waitingDocs})` : `เอกสาร (${detail.documents?.length ?? 0})`,
+                      dot: waitingDocs > 0,
+                    },
                     { id: "benefits", label: `สวัสดิการ (${detail.benefits?.length ?? 0})` },
                     { id: "history", label: "ประวัติ" },
                   ]}
