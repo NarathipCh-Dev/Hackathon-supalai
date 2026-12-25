@@ -45,6 +45,7 @@ import { useColorMode } from "@/theme/ThemeRegistry";
 import {
   canCompleteTask,
   canCreateLink,
+  countTasks,
   isOpenTask,
   isReviewTask,
   readinessText,
@@ -233,10 +234,18 @@ export default function OnboardingApp() {
               api.getTeamTasks(persona.email, tc.code, true)
             ),
           ]);
+          // ฟังก์ชันในฐานข้อมูลรุ่นเก่าไม่ส่งรหัสพนักงานกับจำนวนงานมาในรายชื่อ: เติมจากรายละเอียดรายคน
+          const fullHires = await Promise.all(
+            (hires ?? []).map(async (h) => {
+              if (h.employeeId) return h;
+              const d = await api.getNewHireDetail(persona.email, h.id);
+              return { ...h, employeeId: d.employeeId, ...countTasks(d.tasks) };
+            })
+          );
           if (stale()) return;
           setMyTasks(myT);
           setDashboard(dash);
-          setNewHires((hires ?? []).map(withRealReadiness));
+          setNewHires(fullHires.map(withRealReadiness));
           setNotifications(notifs ?? []);
           const nextMap: Record<string, OnboardingTask[]> = {};
           TEAM_CODES.forEach((tc, idx) => {
