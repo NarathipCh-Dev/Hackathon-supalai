@@ -103,7 +103,14 @@ expect_err "IT ตรวจเอกสารไม่ได้" "$(rv ID_CARD $
 expect "HR เปิดไฟล์ได้" "$(Q "select onboarding.open_document_file('$PALM','ID_CARD','$HR','')->>'storageKey'")" key-ID_CARD-1
 expect "บันทึก audit การเปิดไฟล์" "$(Q "select count(*) from onboarding.audit_logs where action='DOWNLOAD_DOCUMENT'")" 1
 expect_err "ให้ส่งใหม่ต้องมีเหตุผล" "$(rv ID_CARD $HR false '')" "ต้องบอกเหตุผล"
+nt(){ Q "select count(*) from jsonb_array_elements(onboarding.api_notifications(500,'$1')) x where $2"; }
+expect "แจ้งเตือนเอกสารเป็นของ HR และยังเปิดอยู่" "$(nt $HR "x->>'template'='DOC_SUBMITTED' and (x->>'mine')::bool and (x->>'open')::bool and x->>'area'='documents' and x->>'newHireId'='$PALM'")" 1
+expect "IT ไม่เห็นแจ้งเตือนของฝ่ายอื่น" "$(nt $IT "not (x->>'mine')::bool")" 0
+[ "$(nt $IT "true")" -gt 0 ] && ok "IT เห็นแจ้งเตือนของทีมตัวเอง" || bad "IT notif" 0
+[ "$(nt $HR "not (x->>'mine')::bool")" -gt 0 ] && ok "HR เห็นของทุกฝ่าย" || bad "HR notif" 0
+expect "รายชื่อบอกงานวันแรกที่ขาด" "$(Q "select jsonb_array_length(x->'day1Open')||'/'||(x->>'docsWaiting') from jsonb_array_elements(onboarding.api_new_hires(null)) x where x->>'id'='$PALM'")" "2/1"
 expect "ให้ส่งใหม่" "$(Q "$(rv ID_CARD $HR false 'ภาพไม่ชัด')->>'status'")" rejected
+expect "ตรวจแล้วแจ้งเตือนปิดเอง" "$(nt $HR "x->>'template'='DOC_SUBMITTED' and (x->>'open')::bool")" 0
 expect "น้องเห็นเหตุผล" "$(Q "select x->>'rejectReason' from jsonb_array_elements(onboarding.api_portal_home('$PALM')->'documents') x where x->>'code'='ID_CARD'")" "ภาพไม่ชัด"
 expect "ส่งใหม่เป็นรุ่นที่ 2" "$(Q "$(sd ID_CARD 2)->>'version'")" 2
 for c in CONTRACT PHOTO HOUSE_REG EDUCATION BANK_BOOK MEDICAL_CERT TAX_LY01; do Q "$(sd $c 1)" >/dev/null; Q "$(rv $c $HR true '')" >/dev/null; done

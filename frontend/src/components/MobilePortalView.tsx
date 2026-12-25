@@ -45,7 +45,6 @@ import { api, formatThaiDate } from "@/lib/api";
 import { downloadBlankDocumentForm } from "@/lib/blankFormDownload";
 import {
   BENEFIT_STATUS_LABELS,
-  DOC_STATUS_LABELS,
   EMPLOYMENT_LABELS,
   STATUS_LABELS,
   WORKMODE_LABELS,
@@ -56,6 +55,7 @@ import { useLiquidIndicator } from "@/lib/useLiquidIndicator";
 import { pollWhileVisible, readView, saveView } from "@/lib/viewState";
 import { PortalAiBuddy, type PortalTabId } from "./PortalAiBuddy";
 import { PortalDocOcrModal } from "./PortalDocOcrModal";
+import { DocStatusChip } from "./DocStatusChip";
 import { PortalQrCard } from "./PortalQrCard";
 
 const DEMO_HIRES = [
@@ -912,21 +912,7 @@ export function MobilePortalView({
                               </Typography>
                             ) : null}
                           </Box>
-                          <Chip
-                            size="small"
-                            label={DOC_STATUS_LABELS[d.status] ?? d.status}
-                            sx={{
-                              height: 24,
-                              fontSize: 11,
-                              flexShrink: 0,
-                              bgcolor: ok ? "#0D2545" : "rgba(212,175,55,0.18)",
-                              color: ok
-                                ? "#F0D588"
-                                : lightPhone
-                                ? "#8C6D23"
-                                : "#F0D588",
-                            }}
-                          />
+                          <DocStatusChip status={d.status} dark={!lightPhone} />
                         </Stack>
 
                         <Stack

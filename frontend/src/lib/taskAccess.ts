@@ -3,6 +3,7 @@ import {
   type DemoPersona,
   type NewHireDetail,
   type NewHireSummary,
+  type NotificationItem,
   type OnboardingTask,
 } from "./types";
 
@@ -49,6 +50,43 @@ export function countTasks(tasks: OnboardingTask[] | null) {
   return { tasksDone: list.filter((t) => !isOpenTask(t)).length, tasksTotal: list.length };
 }
 
+/** ตัวเลขประกอบการ์ดพนักงาน คำนวณจากรายละเอียดรายคน */
+export function hireExtras(d: NewHireDetail) {
+  const open = (d.tasks ?? []).filter(isOpenTask);
+  return {
+    ...countTasks(d.tasks),
+    day1Open: open
+      .filter((t) => t.blocksDay1)
+      .map((t) => ({ title: t.title, ownerType: t.ownerType, team: t.team })),
+    docsWaiting: (d.documents ?? []).filter((x) =>
+      ["submitted", "under_review"].includes(x.status)
+    ).length,
+    issues: open.filter((t) => t.status === "blocked").length,
+  };
+}
+
+/** เช่น "IT 2 · ธุรการ 2 · หัวหน้า 1" */
+export function day1OwnersText(day1Open: NonNullable<NewHireSummary["day1Open"]>): string {
+  const counts = new Map<string, number>();
+  for (const t of day1Open) {
+    const owner =
+      t.ownerType === "team"
+        ? TEAM_CODES.find((tc) => tc.code === t.team)?.label ?? t.team ?? "ทีมสนับสนุน"
+        : t.ownerType === "manager"
+        ? "หัวหน้า"
+        : t.ownerType === "buddy"
+        ? "Buddy"
+        : "HR";
+    counts.set(owner, (counts.get(owner) ?? 0) + 1);
+  }
+  return [...counts].map(([owner, n]) => `${owner} ${n}`).join(" · ");
+}
+
+/** เรื่องที่ฉันต้องทำ: ส่งถึงฉันและยังไม่เสร็จ (เรื่องเดียวเตือนหลายครั้งนับครั้งเดียว) */
+export function countTodo(list: NotificationItem[]): number {
+  return new Set(list.filter((n) => n.mine && n.open).map((n) => n.ref ?? n.id)).size;
+}
+
 /** ป้ายบอกว่างานเป็นของใคร เช่น "IT", "หัวหน้า · พี่วิชัย (หัวหน้าไซต์)" */
 export function taskOwnerLabel(t: OnboardingTask): string {
   if (t.ownerType === "team")
@@ -75,7 +113,7 @@ export function summaryFromDetail(d: NewHireDetail): NewHireSummary {
     orgUnit: d.orgUnit,
     manager: d.manager,
     readinessPct: d.readiness?.pct ?? null,
-    ...countTasks(d.tasks),
+    ...hireExtras(d),
     docsOk: docs.filter((x) => ["verified", "approved", "waived"].includes(x.status)).length,
     docsTotal: docs.length,
     overdueTasks: (d.tasks ?? []).filter((t) => t.daysOverdue > 0).length,

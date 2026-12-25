@@ -5,16 +5,17 @@ import {
   Alert,
   Box,
   Button,
-  Chip,
   Divider,
   Paper,
   Stack,
   TextField,
   Typography,
+  useTheme,
 } from "@mui/material";
 import { Eye, FileText } from "lucide-react";
 import { api, formatThaiDate } from "@/lib/api";
-import { DOC_STATUS_LABELS, type NewHireDetail } from "@/lib/types";
+import { DocStatusChip } from "@/components/DocStatusChip";
+import type { NewHireDetail } from "@/lib/types";
 
 interface Props {
   detail: NewHireDetail;
@@ -25,6 +26,7 @@ interface Props {
 
 /** รายการเอกสารของน้องใหม่ HR เปิดไฟล์ดู แล้วกดผ่านหรือให้ส่งใหม่ */
 export function DocumentReviewList({ detail, demoUser, isHr, onReviewed }: Props) {
+  const isDark = useTheme().palette.mode === "dark";
   const [preview, setPreview] = useState<{ code: string; url: string; type: string } | null>(null);
   const [rejecting, setRejecting] = useState<string | null>(null);
   const [reason, setReason] = useState("");
@@ -101,12 +103,7 @@ export function DocumentReviewList({ detail, demoUser, isHr, onReviewed }: Props
                       </Typography>
                     </Box>
                   </Stack>
-                  <Chip
-                    size="small"
-                    color={waiting ? "secondary" : "default"}
-                    label={DOC_STATUS_LABELS[d.status] ?? d.status}
-                    sx={{ fontSize: 11, flexShrink: 0 }}
-                  />
+                  <DocStatusChip status={d.status} dark={isDark} />
                 </Stack>
 
                 {isHr && d.fileName && (

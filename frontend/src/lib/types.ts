@@ -38,6 +38,10 @@ export interface NewHireSummary {
   /** งานทั้งแผน 119 วัน (ข้ามงานนับว่าเสร็จ) */
   tasksDone?: number;
   tasksTotal?: number;
+  /** งาน "สำคัญวันแรก" ที่ยังไม่เสร็จ */
+  day1Open?: Array<{ title: string; ownerType: string; team: string | null }>;
+  docsWaiting?: number;
+  issues?: number;
   docsOk: number;
   docsTotal: number;
   overdueTasks: number;
@@ -198,6 +202,15 @@ export interface NotificationItem {
   payload: Record<string, unknown> | null;
   createdAt: string;
   sentAt: string | null;
+  /** ส่งถึงฉันหรือทีมฉัน */
+  mine?: boolean;
+  /** เรื่องนี้ยังไม่เสร็จ */
+  open?: boolean;
+  newHireId?: string | null;
+  newHireName?: string | null;
+  area?: "documents" | "tasks" | null;
+  /** เรื่องเดียวกันมีค่าเดียวกัน */
+  ref?: string;
 }
 
 export interface DemoPersona {

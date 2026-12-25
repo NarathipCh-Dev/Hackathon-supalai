@@ -45,7 +45,8 @@ import { useColorMode } from "@/theme/ThemeRegistry";
 import {
   canCompleteTask,
   canCreateLink,
-  countTasks,
+  countTodo,
+  hireExtras,
   isOpenTask,
   isReviewTask,
   readinessText,
@@ -76,6 +77,7 @@ import {
 } from "@/components/TalmoCharts";
 import { NewHireDetailModal } from "@/components/NewHireDetailModal";
 import { TaskIssueNote } from "@/components/TaskIssueNote";
+import { HireAttention } from "@/components/HireAttention";
 import { ImportHireModal } from "@/components/ImportHireModal";
 import {
   ActionLinkResultModal,
@@ -140,6 +142,8 @@ export default function OnboardingApp() {
 
   // Modals & MUI Snackbar Toast
   const [selectedHireId, setSelectedHireId] = useState<string | null>(null);
+  // เปิดรายละเอียดตรงแท็บที่เกี่ยวข้อง (จากแจ้งเตือนหรือป้ายบนการ์ด)
+  const [focusTab, setFocusTab] = useState<{ tab: "tasks" | "documents" } | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [completingTask, setCompletingTask] = useState<OnboardingTask | null>(
     null
@@ -237,9 +241,9 @@ export default function OnboardingApp() {
           // ฟังก์ชันในฐานข้อมูลรุ่นเก่าไม่ส่งรหัสพนักงานกับจำนวนงานมาในรายชื่อ: เติมจากรายละเอียดรายคน
           const fullHires = await Promise.all(
             (hires ?? []).map(async (h) => {
-              if (h.employeeId) return h;
+              if (h.employeeId && h.day1Open) return h;
               const d = await api.getNewHireDetail(persona.email, h.id);
-              return { ...h, employeeId: d.employeeId, ...countTasks(d.tasks) };
+              return { ...h, employeeId: d.employeeId, ...hireExtras(d) };
             })
           );
           if (stale()) return;
@@ -267,9 +271,11 @@ export default function OnboardingApp() {
               t.newHireId ? [t.newHireId] : []
             )
           );
-          const details = await Promise.all(
-            [...hireIds].map((id) => api.getNewHireDetail(persona.email, id))
-          );
+          const [notifs, ...details] = await Promise.all([
+            // backend รุ่นเก่าให้เฉพาะ HR ดูแจ้งเตือน
+            api.getNotifications(persona.email, 200).catch(() => []),
+            ...[...hireIds].map((id) => api.getNewHireDetail(persona.email, id)),
+          ]);
           if (stale()) return;
           setMyTasks(myT);
           setTeamTasksMap(nextMap);
@@ -280,7 +286,7 @@ export default function OnboardingApp() {
           );
           // ข้อมูลชุดนี้เป็นของ HR เท่านั้น ห้ามค้างจากบัญชีก่อนหน้า
           setDashboard(null);
-          setNotifications([]);
+          setNotifications(notifs ?? []);
         }
         setBackendError(null);
       } catch (err) {
@@ -322,7 +328,7 @@ export default function OnboardingApp() {
       if (!p.isHr) {
         setSelectedTeam(p.defaultTeam ?? "MY");
         setActiveTab((prev) =>
-          prev === "overview" || prev === "notifications" ? "tasks" : prev
+          prev === "overview" ? "tasks" : prev
         );
       } else {
         setSelectedTeam("IT");
@@ -645,6 +651,13 @@ export default function OnboardingApp() {
     notifications.length,
   ]);
 
+  const todoCount = useMemo(() => countTodo(notifications), [notifications]);
+
+  const openHire = useCallback((hireId: string, tab: "tasks" | "documents") => {
+    setFocusTab({ tab });
+    setSelectedHireId(hireId);
+  }, []);
+
   const displayedTasks = useMemo(() => {
     const raw =
       selectedTeam === "MY"
@@ -712,7 +725,7 @@ export default function OnboardingApp() {
         onSelectHire={setSelectedHireId}
         pendingCount={pendingCount}
         openTaskCount={openTaskCount}
-        notifCount={notifications.length}
+        notifCount={todoCount}
         avgReadiness={avgReadiness}
         onOpenSearch={handleOpenSearch}
         onOpenImportModal={handleOpenImport}
@@ -726,7 +739,7 @@ export default function OnboardingApp() {
       >
         <MobileTopBar
           onSelectTab={setActiveTab}
-          notifCount={notifications.length}
+          notifCount={todoCount}
           currentPersona={currentPersona}
           onSelectPersona={handleSelectPersona}
           onOpenSearch={handleOpenSearch}
@@ -968,7 +981,7 @@ export default function OnboardingApp() {
                       ความคืบหน้าพนักงานใหม่รายคน
                     </Typography>
                     <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-                      พร้อมวันแรก นับเฉพาะงานที่ติดป้าย "สำคัญวันแรก" · งานทั้งแผน นับครบ 119 วัน
+                      พร้อมวันแรก = งานของ IT ธุรการ และหัวหน้าที่ติดป้าย "สำคัญวันแรก" (ไม่รวมเอกสารของน้อง)
                     </Typography>
                   </Box>
                   <Stack direction="row" spacing={1}>
@@ -1125,11 +1138,7 @@ export default function OnboardingApp() {
                               },
                             }}
                           />
-                          {Boolean(h.tasksTotal) && (
-                            <Typography className="tabular-nums" sx={{ mt: 0.5, fontSize: 11, color: "text.secondary" }}>
-                              งานทั้งแผน {h.tasksDone}/{h.tasksTotal}
-                            </Typography>
-                          )}
+                          <HireAttention hire={h} onOpen={(tab) => openHire(h.id, tab)} />
                         </Box>
 
                         <Stack
@@ -1255,11 +1264,7 @@ export default function OnboardingApp() {
                             },
                           }}
                         />
-                        {Boolean(h.tasksTotal) && (
-                          <Typography className="tabular-nums" sx={{ mt: 0.5, fontSize: 11, color: "text.secondary" }}>
-                            งานทั้งแผน {h.tasksDone}/{h.tasksTotal}
-                          </Typography>
-                        )}
+                        <HireAttention hire={h} onOpen={(tab) => openHire(h.id, tab)} />
                       </Box>
 
                       {currentPersona.isHr && h.status === "pending_confirmation" && (
@@ -1461,6 +1466,7 @@ export default function OnboardingApp() {
             <Box key="tab-notifs" className="animate-view-enter">
               <NotificationsView
                 notifications={notifications}
+                onOpenHire={openHire}
                 isHr={Boolean(currentPersona.isHr)}
                 simulating={simulating}
                 onRunDailyJobs={() => handleRunDailyJobs(10)}
@@ -1482,6 +1488,7 @@ export default function OnboardingApp() {
         hireId={selectedHireId}
         persona={currentPersona}
         taskPatch={taskPatch}
+        focusTab={focusTab}
         onClose={() => setSelectedHireId(null)}
         onChanged={(msg) => {
           loadAll();
