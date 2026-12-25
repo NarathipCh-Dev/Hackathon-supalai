@@ -617,6 +617,24 @@ LANGUAGE sql STABLE AS $$
          END;
 $$;
 
+-- งานที่ยังกดทำเสร็จไม่ได้ (คืนเหตุผลให้หน้าเว็บแสดง, null = กดได้)
+--   ประเมินทดลองงาน -> ต้องส่งแบบประเมิน แล้วปิดเองเมื่อ HR ยืนยันผล
+--   Check-in / สรุปฝึกงาน -> ทำได้หลังน้องเริ่มงาน
+CREATE OR REPLACE FUNCTION onboarding.task_lock_reason(t onboarding.tasks) RETURNS text
+LANGUAGE sql STABLE AS $$
+  SELECT CASE
+           WHEN t.status NOT IN ('pending', 'in_progress', 'blocked') THEN NULL
+           WHEN (t.code LIKE 'MGR_PROBATION_REVIEW%' OR t.code LIKE 'MGR_CHECKIN_%'
+                 OR t.code IN ('BUDDY_WEEK1', 'MGR_INTERN_SUMMARY'))
+                AND h.status IN ('pending_confirmation', 'preboarding') THEN 'ทำได้หลังน้องเริ่มงาน'
+           WHEN t.code LIKE 'MGR_PROBATION_REVIEW%' THEN
+             CASE WHEN EXISTS (SELECT 1 FROM onboarding.probation_reviews r
+                                WHERE r.new_hire_id = h.id AND r.status = 'submitted')
+                  THEN 'ส่งผลแล้ว รอ HR ยืนยัน' ELSE 'ต้องส่งแบบประเมิน 4 ด้าน' END
+         END
+  FROM onboarding.new_hires h WHERE h.id = t.new_hire_id;
+$$;
+
 -- ---------------------------------------------------------------------
 -- งาน: ทำเสร็จ / ข้าม / แจ้งปัญหา
 -- ---------------------------------------------------------------------
@@ -637,6 +655,9 @@ BEGIN
   END IF;
   IF t.status IN ('skipped', 'cancelled') THEN
     RAISE EXCEPTION 'งานนี้ถูก % แล้ว', t.status USING ERRCODE = 'OB409';
+  END IF;
+  IF onboarding.task_lock_reason(t) IS NOT NULL THEN
+    RAISE EXCEPTION 'ยังปิดงานนี้ไม่ได้: %', onboarding.task_lock_reason(t) USING ERRCODE = 'OB422';
   END IF;
 
   SELECT string_agg(x.title_th, ', ') INTO v_wait
@@ -737,6 +758,9 @@ DECLARE
 BEGIN
   SELECT * INTO t FROM onboarding.tasks WHERE id = p_task;
   IF NOT FOUND THEN RAISE EXCEPTION 'ไม่พบงาน' USING ERRCODE = 'OB404'; END IF;
+  IF onboarding.task_lock_reason(t) IS NOT NULL THEN
+    RAISE EXCEPTION 'ยังสร้างลิงก์ไม่ได้: %', onboarding.task_lock_reason(t) USING ERRCODE = 'OB422';
+  END IF;
   IF NOT onboarding.can_complete_task(t, p_user) THEN
     IF NOT onboarding.is_hr(p_user) THEN
       RAISE EXCEPTION 'สร้างลิงก์ได้เฉพาะงานในหน้าที่ของคุณ' USING ERRCODE = 'OB403';
@@ -806,8 +830,9 @@ BEGIN
   IF h.status NOT IN ('onboarding', 'probation_extended') OR h.probation_days IS NULL THEN
     RAISE EXCEPTION 'คนนี้ยังไม่อยู่ในช่วงทดลองงาน' USING ERRCODE = 'OB409';
   END IF;
+  -- หัวหน้าประเมิน HR ยืนยัน (คนละคนกัน) · HR ประเมินเองได้เฉพาะคนที่ยังไม่มีหัวหน้า
   IF h.manager_user_id IS DISTINCT FROM p_reviewer
-     AND NOT EXISTS (SELECT 1 FROM onboarding.user_roles WHERE user_id = p_reviewer AND role_code IN ('HR', 'HR_ADMIN') AND revoked_at IS NULL) THEN
+     AND NOT (h.manager_user_id IS NULL AND onboarding.is_hr(p_reviewer)) THEN
     RAISE EXCEPTION 'ผู้ประเมินต้องเป็นหัวหน้าของพนักงานคนนี้' USING ERRCODE = 'OB403';
   END IF;
   IF EXISTS (SELECT 1 FROM onboarding.probation_reviews WHERE new_hire_id = p_hire AND status = 'submitted') THEN
@@ -1109,6 +1134,7 @@ LANGUAGE sql STABLE AS $$
     'id', t.id, 'code', t.code, 'title', t.title_th, 'status', t.status,
     'ownerType', t.owner_type, 'team', (SELECT code FROM onboarding.support_teams WHERE id = t.owner_team_id),
     'assignee', (SELECT display_name FROM onboarding.staff_users WHERE id = coalesce(onboarding.task_owner_user(t), t.assignee_user_id)),
+    'lockReason', onboarding.task_lock_reason(t),
     'ownerEmail', (SELECT email FROM onboarding.staff_users WHERE id = onboarding.task_owner_user(t)),
     'dueDate', t.due_date, 'daysOverdue', CASE WHEN t.status IN ('pending','in_progress','blocked') AND t.due_date < current_date
                                                THEN current_date - t.due_date ELSE 0 END,
@@ -1155,6 +1181,13 @@ LANGUAGE sql STABLE AS $$
     'startDate', h.start_date, 'probationEndDate', h.probation_end_date, 'isUrgent', h.is_urgent_plan,
     'readiness', (SELECT jsonb_build_object('pct', r.readiness_pct, 'done', r.done_items, 'total', r.total_items)
                   FROM onboarding.v_day1_readiness r WHERE r.new_hire_id = h.id),
+    'pendingReview', (SELECT jsonb_build_object('id', r.id, 'outcome', r.outcome, 'comment', r.manager_comment,
+                               'extendUntil', r.extend_until, 'extensionGoals', r.extension_goals, 'failReason', r.fail_reason,
+                               'reviewer', (SELECT display_name FROM onboarding.staff_users WHERE id = r.reviewer_user_id),
+                               'scores', (SELECT jsonb_agg(jsonb_build_object('name', c.name_th, 'score', s.score) ORDER BY c.sort_order)
+                                          FROM onboarding.review_scores s JOIN onboarding.review_criteria c ON c.id = s.criterion_id
+                                          WHERE s.review_id = r.id))
+                      FROM onboarding.probation_reviews r WHERE r.new_hire_id = h.id AND r.status = 'submitted'),
     'milestones', (SELECT jsonb_agg(jsonb_build_object('code', pm.code, 'name', pm.name_th, 'dueDate', pm.due_date,
                                                        'reachedAt', pm.reached_at) ORDER BY pm.sort_order)
                    FROM onboarding.plan_milestones pm JOIN onboarding.onboarding_plans p ON p.id = pm.plan_id

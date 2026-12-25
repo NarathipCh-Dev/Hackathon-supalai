@@ -25,8 +25,23 @@ export function canCompleteTask(t: OnboardingTask, persona: DemoPersona): boolea
 
 /** สร้างลิงก์ทำเสร็จได้: HR (ส่งให้ผู้รับผิดชอบ) หรือฝ่ายสนับสนุนที่เป็นเจ้าของงาน */
 export function canCreateLink(t: OnboardingTask, persona: DemoPersona): boolean {
+  if (t.lockReason) return false;
   return Boolean(persona.isHr) || (t.ownerType === "team" && canCompleteTask(t, persona));
 }
+
+/** งานประเมินทดลองงาน: ปิดด้วยการส่งแบบประเมิน ไม่ใช่ปุ่มทำเสร็จ */
+export const isReviewTask = (t: OnboardingTask) =>
+  Boolean(t.code?.startsWith("MGR_PROBATION_REVIEW"));
+
+const PLAN_STATUSES = ["preboarding", "onboarding", "probation_extended", "passed"];
+
+/** ความพร้อมวันแรก: null = ยังไม่มีแผน (ฐานข้อมูลนับเป็น 100 เพราะไม่มีงานให้ค้าง) */
+export function withRealReadiness(h: NewHireSummary): NewHireSummary {
+  return PLAN_STATUSES.includes(h.status) ? h : { ...h, readinessPct: null };
+}
+
+export const readinessText = (h: NewHireSummary) =>
+  h.readinessPct === null ? "ยังไม่มีแผน" : `${h.readinessPct}%`;
 
 /** ป้ายบอกว่างานเป็นของใคร เช่น "IT", "หัวหน้า · พี่วิชัย (หัวหน้าไซต์)" */
 export function taskOwnerLabel(t: OnboardingTask): string {

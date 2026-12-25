@@ -30,6 +30,7 @@ import {
   ArrowUpRight,
   Check,
 } from "lucide-react";
+import { readinessText } from "@/lib/taskAccess";
 import { DEMO_PERSONAS, type DemoPersona, type NewHireSummary } from "@/lib/types";
 import { useLiquidIndicator } from "@/lib/useLiquidIndicator";
 
@@ -164,7 +165,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
       id: "role-it",
       persona: DEMO_PERSONAS[1],
       title: "ทีม IT & อุปกรณ์",
-      subtitle: `${openTaskCount} งานเปิดอยู่`,
+      subtitle: "สลับเป็นบัญชีพี่เอ็ม",
       gradient: "linear-gradient(135deg, #2B5FA3, #1B4278 55%, #0E274A)",
       isSpotlight: false,
     },
@@ -463,7 +464,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                       className="tabular-nums"
                       sx={{ fontSize: 11, fontWeight: 600, color: "#F0D588" }}
                     >
-                      {h.readinessPct ?? 0}%
+                      {readinessText(h)}
                     </Typography>
                   </ButtonBase>
                 );

@@ -78,6 +78,8 @@ expect "ปิดงานจากลิงก์" "$(Q "select onboarding.use_
 expect_err "ลิงก์ใช้ซ้ำไม่ได้" "select onboarding.use_action_link('$TOKEN','complete','{\"serial\":\"Y\"}',null)" "ถูกใช้ไปแล้ว"
 expect "ลิงก์ผิดไม่พบ" "$($P obt -c "select onboarding.use_action_link('nope','view',null,null)" 2>&1 | grep -c 'ลิงก์ไม่ถูกต้อง')" 1
 expect "เก็บแค่ hash ของ token" "$(Q "select count(*) from onboarding.action_links where token_hash='$TOKEN'")" 0
+expect_err "Check-in ก่อนเริ่มงานไม่ได้" "select onboarding.complete_task('$(task $BEAM MGR_CHECKIN_30)','$MSITE','web','{\"note\":\"x\"}')" "หลังน้องเริ่มงาน"
+expect_err "สร้างลิงก์งานที่ยังล็อกไม่ได้" "select onboarding.create_action_link('$(task $BEAM MGR_CHECKIN_30)','$HR','complete')" "ยังสร้างลิงก์ไม่ได้"
 BADGE=$(task $PALM GA_BADGE)
 Q "select onboarding.report_task_issue('$BADGE','$HR','เครื่องพิมพ์บัตรเสีย')" >/dev/null
 expect "HR แจ้งปัญหา -> แจ้งทีมเจ้าของงานด้วย" "$(Q "select count(*) from onboarding.notifications n join onboarding.support_teams s on s.id=n.recipient_team_id where n.related_task_id='$BADGE' and n.template_code='TASK_ISSUE' and s.code='GA'")" 1
@@ -113,10 +115,14 @@ N=$(Q "select jsonb_array_length(onboarding.claim_notifications(500))")
 
 echo "6) ประเมินทดลองงาน + ส่งกลับ Manpower"
 MSITE=$(Q "select id from onboarding.staff_users where email='manager.site@demo.local'")
+expect "เริ่มงานแล้ว Check-in ได้" "$(Q "select onboarding.complete_task('$(task $BEAM MGR_CHECKIN_30)','$MSITE','web','{\"note\":\"ปรับตัวได้ดี\"}')->>'status'")" done
+expect_err "ปิดงานประเมินโดยไม่ให้คะแนนไม่ได้" "select onboarding.complete_task('$(task $BEAM MGR_PROBATION_REVIEW)','$MSITE','web',null)" "ต้องส่งแบบประเมิน"
+expect_err "HR ประเมินแทนหัวหน้าไม่ได้" "select onboarding.submit_probation_review('$BEAM','$HR','pass','{\"GOALS\":4,\"LEARNING\":4,\"TEAMWORK\":4,\"DISCIPLINE\":4}','ok',null,null,null)" "ผู้ประเมินต้องเป็นหัวหน้า"
 expect_err "คะแนนต้องครบ 4 ด้าน" "select onboarding.submit_probation_review('$BEAM','$MSITE','pass','{\"GOALS\":4}','ok',null,null,null)" "ยังไม่ได้ให้คะแนน"
 expect_err "คนอื่นประเมินไม่ได้" "select onboarding.submit_probation_review('$BEAM','$IT','pass','{\"GOALS\":4,\"LEARNING\":4,\"TEAMWORK\":4,\"DISCIPLINE\":4}','ok',null,null,null)" "ผู้ประเมินต้องเป็นหัวหน้า"
 expect_err "ขยายต้องมีวันและเป้าหมาย" "select onboarding.submit_probation_review('$BEAM','$MSITE','extend','{\"GOALS\":3,\"LEARNING\":3,\"TEAMWORK\":3,\"DISCIPLINE\":3}','',null,null,null)" "check constraint"
 REV=$(Q "select onboarding.submit_probation_review('$BEAM','$MSITE','pass','{\"GOALS\":5,\"LEARNING\":4,\"TEAMWORK\":4,\"DISCIPLINE\":5}','ทำงานดี',null,null,null)")
+expect "HR เห็นผลที่รอยืนยัน" "$(Q "select onboarding.api_new_hire_detail('$BEAM')->'pendingReview'->>'id'")" "$REV"
 expect "HR ยืนยันผ่าน" "$(Q "select onboarding.hr_confirm_probation('$REV','$HR','ok')->>'outboxEvent'")" probation.passed
 expect "สถานะ passed" "$(Q "select status from onboarding.new_hires where id='$BEAM'")" passed
 expect "งานประเมินปิดแล้ว" "$(Q "select status from onboarding.tasks where new_hire_id='$BEAM' and code='MGR_PROBATION_REVIEW'")" done

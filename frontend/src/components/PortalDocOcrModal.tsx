@@ -130,7 +130,7 @@ function buildRealisticOcrFields(
       { label: "ชื่อเอกสาร", value: docName },
       { label: "ชื่อเจ้าของเอกสาร", value: employeeName },
       { label: "ความครบถ้วนของเอกสาร", value: "อ่านข้อความชัดเจน 100%" },
-      { label: "การตรวจสอบเบื้องต้น", value: "ผ่านเกณฑ์ Mistral OCR อัตโนมัติ" },
+      { label: "การตรวจสอบเบื้องต้น", value: "ผ่าน (ผลจำลอง)" },
     ],
   };
 }
@@ -290,7 +290,7 @@ export function PortalDocOcrModal({
                 {docName}
               </Typography>
               <Typography sx={{ fontSize: 10.5, color: "#E6C567" }}>
-                อัปโหลด & ตรวจเอกสารอัตโนมัติ (Mistral OCR)
+                อัปโหลด & ตรวจเอกสาร (OCR จำลอง)
               </Typography>
             </Box>
           </Stack>
@@ -453,7 +453,7 @@ export function PortalDocOcrModal({
               <Box sx={{ width: "100%" }}>
                 <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.75 }}>
                   <Typography sx={{ fontSize: 12.5, fontWeight: 700, color: strongColor }}>
-                    กำลังอ่านข้อมูลด้วย Mistral OCR...
+                    กำลังจำลองการอ่านเอกสาร...
                   </Typography>
                   <Typography className="tabular-nums" sx={{ fontSize: 12, fontWeight: 700, color: "#C89B3C" }}>
                     {scanProgress}%

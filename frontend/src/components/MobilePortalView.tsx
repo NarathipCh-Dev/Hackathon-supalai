@@ -831,7 +831,7 @@ export function MobilePortalView({ standalone = false }: MobilePortalViewProps) 
                   <Chip
                     size="small"
                     icon={<ScanLine size={13} />}
-                    label="Mistral OCR"
+                    label="OCR จำลอง"
                     sx={{
                       height: 24,
                       fontSize: 10.5,
@@ -856,7 +856,7 @@ export function MobilePortalView({ standalone = false }: MobilePortalViewProps) 
                             </Typography>
                             {ocrRecord ? (
                               <Typography sx={{ mt: 0.25, fontSize: 11, color: lightPhone ? "#9A7422" : "#F0D588" }}>
-                                สแกน OCR ผ่าน ({ocrRecord.confidence}%) · {ocrRecord.fileName}
+                                OCR จำลอง ({ocrRecord.confidence}%) · {ocrRecord.fileName}
                               </Typography>
                             ) : d.dueDate ? (
                               <Typography sx={{ mt: 0.25, fontSize: 11.5, color: mutedColor }}>
@@ -1114,7 +1114,7 @@ export function MobilePortalView({ standalone = false }: MobilePortalViewProps) 
         onNavigateTab={(nextTab) => setTab(nextTab)}
       />
 
-      {/* In-Phone Document Upload & Mistral OCR Scanner Sheet */}
+      {/* In-Phone Document Upload & OCR Scanner Sheet */}
       <PortalDocOcrModal
         open={Boolean(ocrDocName)}
         docName={ocrDocName}
