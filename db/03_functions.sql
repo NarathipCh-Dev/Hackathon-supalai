@@ -1114,6 +1114,95 @@ BEGIN
   RETURN v;
 END $$;
 
+-- ---------------------------------------------------------------------
+-- เอกสารพนักงานใหม่: ส่ง -> HR ตรวจ (ผ่าน / ให้ส่งใหม่) ; ครบทุกใบแล้วปิดงาน "อัปโหลดเอกสาร" ให้เอง
+-- ---------------------------------------------------------------------
+INSERT INTO onboarding.notification_templates (code, channel, subject_th, body_th) VALUES
+ ('DOC_SUBMITTED', 'portal', 'มีเอกสารรอตรวจ: {{document}}', '{{newHire}} ส่ง {{document}} แล้ว')
+ON CONFLICT (code) DO NOTHING;
+
+CREATE OR REPLACE FUNCTION onboarding.submit_document(p_hire uuid, p_code text, p_key text, p_name text, p_mime text,
+                                                      p_size bigint, p_sha text) RETURNS jsonb
+LANGUAGE plpgsql AS $$
+DECLARE
+  d      onboarding.new_hire_documents%ROWTYPE;
+  v_name text;
+  v_ver  int;
+BEGIN
+  SELECT x.* INTO d FROM onboarding.new_hire_documents x JOIN onboarding.document_types dt ON dt.id = x.document_type_id
+   WHERE x.new_hire_id = p_hire AND dt.code = p_code FOR UPDATE OF x;
+  IF NOT FOUND THEN RAISE EXCEPTION 'ไม่พบรายการเอกสารนี้' USING ERRCODE = 'OB404'; END IF;
+  IF d.status IN ('approved', 'waived') THEN
+    RAISE EXCEPTION 'เอกสารนี้ตรวจผ่านแล้ว ไม่ต้องส่งซ้ำ' USING ERRCODE = 'OB409';
+  END IF;
+  SELECT name_th INTO v_name FROM onboarding.document_types WHERE id = d.document_type_id;
+  SELECT coalesce(max(version_no), 0) + 1 INTO v_ver FROM onboarding.document_files WHERE new_hire_document_id = d.id;
+
+  UPDATE onboarding.document_files SET is_current = false WHERE new_hire_document_id = d.id AND is_current;
+  INSERT INTO onboarding.document_files (new_hire_document_id, version_no, storage_key, original_name, mime_type, size_bytes, sha256)
+  VALUES (d.id, v_ver, p_key, p_name, p_mime, p_size, p_sha);
+  UPDATE onboarding.new_hire_documents
+     SET status = 'submitted', submitted_at = now(), reviewed_by = NULL, reviewed_at = NULL, reject_reason = NULL, updated_at = now()
+   WHERE id = d.id;
+
+  PERFORM onboarding.queue_notification('DOC_SUBMITTED', 'portal', h.hr_owner_user_id, NULL, NULL, NULL,
+            jsonb_build_object('document', v_name, 'newHire', onboarding.hire_display_name(p_hire)),
+            'doc:' || d.id || ':' || v_ver)
+  FROM onboarding.new_hires h WHERE h.id = p_hire;
+  RETURN jsonb_build_object('code', p_code, 'status', 'submitted', 'version', v_ver);
+END $$;
+
+-- เปิดไฟล์: เฉพาะ HR และบันทึกว่าใครเปิดเมื่อไร (PDPA)
+CREATE OR REPLACE FUNCTION onboarding.open_document_file(p_hire uuid, p_code text, p_by uuid, p_ip text) RETURNS jsonb
+LANGUAGE plpgsql AS $$
+DECLARE f onboarding.document_files%ROWTYPE;
+BEGIN
+  IF NOT onboarding.is_hr(p_by) THEN RAISE EXCEPTION 'เฉพาะ HR เปิดดูเอกสารได้' USING ERRCODE = 'OB403'; END IF;
+  SELECT x.* INTO f FROM onboarding.document_files x
+    JOIN onboarding.new_hire_documents d ON d.id = x.new_hire_document_id
+    JOIN onboarding.document_types dt ON dt.id = d.document_type_id
+   WHERE d.new_hire_id = p_hire AND dt.code = p_code AND x.is_current AND x.deleted_at IS NULL;
+  IF NOT FOUND THEN RAISE EXCEPTION 'ยังไม่มีไฟล์เอกสารนี้' USING ERRCODE = 'OB404'; END IF;
+  INSERT INTO onboarding.audit_logs (actor_type, actor_id, action, entity_type, entity_id, ip)
+  VALUES ('staff', p_by, 'DOWNLOAD_DOCUMENT', 'document_file', f.id::text, nullif(p_ip, '')::inet);
+  RETURN jsonb_build_object('storageKey', f.storage_key, 'originalName', f.original_name, 'mimeType', f.mime_type);
+END $$;
+
+CREATE OR REPLACE FUNCTION onboarding.review_document(p_hire uuid, p_code text, p_by uuid, p_approve boolean, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql AS $$
+DECLARE
+  d      onboarding.new_hire_documents%ROWTYPE;
+  v_left int;
+  v_task uuid;
+BEGIN
+  IF NOT onboarding.is_hr(p_by) THEN RAISE EXCEPTION 'เฉพาะ HR ตรวจเอกสารได้' USING ERRCODE = 'OB403'; END IF;
+  SELECT x.* INTO d FROM onboarding.new_hire_documents x JOIN onboarding.document_types dt ON dt.id = x.document_type_id
+   WHERE x.new_hire_id = p_hire AND dt.code = p_code FOR UPDATE OF x;
+  IF NOT FOUND THEN RAISE EXCEPTION 'ไม่พบรายการเอกสารนี้' USING ERRCODE = 'OB404'; END IF;
+  IF d.status NOT IN ('submitted', 'under_review') THEN
+    RAISE EXCEPTION 'เอกสารนี้ไม่ได้รอตรวจ' USING ERRCODE = 'OB409';
+  END IF;
+  IF NOT p_approve AND coalesce(trim(p_reason), '') = '' THEN
+    RAISE EXCEPTION 'ต้องบอกเหตุผลที่ให้ส่งใหม่' USING ERRCODE = 'OB400';
+  END IF;
+
+  UPDATE onboarding.new_hire_documents
+     SET status = CASE WHEN p_approve THEN 'approved' ELSE 'rejected' END,
+         reject_reason = CASE WHEN p_approve THEN NULL ELSE trim(p_reason) END,
+         reviewed_by = p_by, reviewed_at = now(), updated_at = now()
+   WHERE id = d.id;
+
+  SELECT count(*) INTO v_left FROM onboarding.new_hire_documents
+   WHERE new_hire_id = p_hire AND status NOT IN ('approved', 'waived');
+  IF v_left = 0 THEN
+    SELECT t.id INTO v_task FROM onboarding.tasks t JOIN onboarding.onboarding_plans p ON p.id = t.plan_id AND p.status = 'active'
+     WHERE t.new_hire_id = p_hire AND t.code = 'NH_UPLOAD_DOCS' AND t.status IN ('pending', 'in_progress', 'blocked');
+    IF v_task IS NOT NULL THEN PERFORM onboarding.complete_task(v_task, p_by, 'web', NULL); END IF;
+  END IF;
+  RETURN jsonb_build_object('code', p_code, 'status', CASE WHEN p_approve THEN 'approved' ELSE 'rejected' END,
+                            'remaining', v_left, 'taskClosed', v_task IS NOT NULL);
+END $$;
+
 CREATE OR REPLACE FUNCTION onboarding.staff_by_email(p_email text) RETURNS jsonb
 LANGUAGE sql STABLE AS $$
   SELECT jsonb_build_object('id', u.id, 'email', u.email, 'name', u.display_name,
@@ -1201,8 +1290,10 @@ LANGUAGE sql STABLE AS $$
               FROM onboarding.tasks t JOIN onboarding.onboarding_plans p ON p.id = t.plan_id
               WHERE t.new_hire_id = h.id AND p.status IN ('active','closed')),
     'documents', (SELECT jsonb_agg(jsonb_build_object('code', dt.code, 'name', dt.name_th, 'status', d.status,
-                                                      'dueDate', d.due_date, 'rejectReason', d.reject_reason) ORDER BY dt.sort_order)
+                                                      'dueDate', d.due_date, 'rejectReason', d.reject_reason,
+                                                      'submittedAt', d.submitted_at, 'fileName', f.original_name) ORDER BY dt.sort_order)
                   FROM onboarding.new_hire_documents d JOIN onboarding.document_types dt ON dt.id = d.document_type_id
+                  LEFT JOIN onboarding.document_files f ON f.new_hire_document_id = d.id AND f.is_current AND f.deleted_at IS NULL
                   WHERE d.new_hire_id = h.id),
     'benefits', (SELECT jsonb_agg(jsonb_build_object('code', bt.code, 'name', bt.name_th, 'status', nb.status,
                                                      'eligibleDate', nb.eligible_date) ORDER BY bt.code)
@@ -1288,9 +1379,10 @@ LANGUAGE sql STABLE AS $$
     'preparedForYou', (SELECT jsonb_agg(jsonb_build_object('title', t.title_th, 'done', t.status = 'done') ORDER BY t.due_date)
                        FROM onboarding.tasks t JOIN onboarding.onboarding_plans p ON p.id = t.plan_id AND p.status = 'active'
                        WHERE t.new_hire_id = h.id AND t.blocks_day1),
-    'documents', (SELECT jsonb_agg(jsonb_build_object('name', dt.name_th, 'status', d.status, 'dueDate', d.due_date,
-                                                      'rejectReason', d.reject_reason) ORDER BY dt.sort_order)
+    'documents', (SELECT jsonb_agg(jsonb_build_object('code', dt.code, 'name', dt.name_th, 'status', d.status, 'dueDate', d.due_date,
+                                                      'rejectReason', d.reject_reason, 'fileName', f.original_name) ORDER BY dt.sort_order)
                   FROM onboarding.new_hire_documents d JOIN onboarding.document_types dt ON dt.id = d.document_type_id
+                  LEFT JOIN onboarding.document_files f ON f.new_hire_document_id = d.id AND f.is_current AND f.deleted_at IS NULL
                   WHERE d.new_hire_id = h.id),
     'benefits', (SELECT jsonb_agg(jsonb_build_object('name', bt.name_th, 'status', nb.status, 'eligibleDate', nb.eligible_date,
                                                      'note', CASE WHEN nb.eligible_date IS NULL AND nb.status = 'pending' THEN 'ใช้ได้หลังผ่านทดลองงาน' END)

@@ -36,15 +36,18 @@ export interface OcrSubmissionRecord {
   fields: OcrExtractedField[];
 }
 
+const ACCEPTED = ["image/jpeg", "image/png", "application/pdf"];
+const MAX_BYTES = 10 * 1024 * 1024;
+
 interface PortalDocOcrModalProps {
   open: boolean;
   docName: string | null;
   employeeName: string;
-  existingRecord?: OcrSubmissionRecord | null;
   lightPhone: boolean;
   standalone?: boolean;
   onClose: () => void;
-  onConfirmUpload: (record: OcrSubmissionRecord) => void;
+  /** ส่งไฟล์จริงไปที่ HR (โยน error ถ้าไม่สำเร็จ) */
+  onSubmitFile: (docName: string, file: File) => Promise<void>;
 }
 
 function buildRealisticOcrFields(
@@ -139,11 +142,10 @@ export function PortalDocOcrModal({
   open,
   docName,
   employeeName,
-  existingRecord,
   lightPhone,
   standalone = false,
   onClose,
-  onConfirmUpload,
+  onSubmitFile,
 }: PortalDocOcrModalProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [stage, setStage] = useState<"pick" | "scanning" | "result">("pick");
@@ -151,21 +153,20 @@ export function PortalDocOcrModal({
   const [previewFileName, setPreviewFileName] = useState("");
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [draftRecord, setDraftRecord] = useState<OcrSubmissionRecord | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open || !docName) return;
-    if (existingRecord) {
-      setDraftRecord(existingRecord);
-      setPreviewFileName(existingRecord.fileName);
-      setStage("result");
-    } else {
-      setStage("pick");
-      setScanProgress(0);
-      setPreviewFileName("");
-      setPreviewUrl(null);
-      setDraftRecord(null);
-    }
-  }, [open, docName, existingRecord]);
+    setStage("pick");
+    setScanProgress(0);
+    setPreviewFileName("");
+    setPreviewUrl(null);
+    setDraftRecord(null);
+    setFile(null);
+    setError(null);
+  }, [open, docName]);
 
   useEffect(() => {
     return () => {
@@ -208,15 +209,71 @@ export function PortalDocOcrModal({
   }
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const url = file.type.startsWith("image/") ? URL.createObjectURL(file) : null;
-    startOcrScan(file.name, url);
+    const picked = e.target.files?.[0];
+    e.target.value = ""; // เลือกไฟล์เดิมซ้ำได้
+    if (picked) acceptFile(picked);
   }
 
+  function acceptFile(picked: File) {
+    if (!ACCEPTED.includes(picked.type)) {
+      setError("รองรับเฉพาะไฟล์ JPG, PNG และ PDF");
+      return;
+    }
+    if (picked.size > MAX_BYTES) {
+      setError("ไฟล์ใหญ่เกิน 10 MB");
+      return;
+    }
+    setError(null);
+    setFile(picked);
+    startOcrScan(
+      picked.name,
+      picked.type.startsWith("image/") ? URL.createObjectURL(picked) : null
+    );
+  }
+
+  /** สร้างรูปที่เขียนว่า "เอกสารตัวอย่าง" ไว้สาธิตโดยไม่ต้องใช้เอกสารจริง */
   function handleDemoScan() {
-    const safeName = `${docName!.replace(/\s+/g, "_").slice(0, 22)}_demo.jpg`;
-    startOcrScan(safeName, null);
+    const canvas = document.createElement("canvas");
+    canvas.width = 900;
+    canvas.height = 600;
+    const c = canvas.getContext("2d");
+    if (!c) return;
+    c.fillStyle = "#F6F4EF";
+    c.fillRect(0, 0, 900, 600);
+    c.strokeStyle = "#C89B3C";
+    c.lineWidth = 6;
+    c.strokeRect(24, 24, 852, 552);
+    c.textAlign = "center";
+    c.fillStyle = "#0D2545";
+    c.font = "bold 52px sans-serif";
+    c.fillText("เอกสารตัวอย่าง", 450, 220);
+    c.font = "32px sans-serif";
+    c.fillText(docName!, 450, 300, 800);
+    c.fillText(employeeName, 450, 360, 800);
+    c.fillStyle = "#637082";
+    c.font = "24px sans-serif";
+    c.fillText("ใช้สาธิตระบบเท่านั้น ไม่ใช่เอกสารจริง", 450, 450);
+    canvas.toBlob(
+      (blob) =>
+        blob &&
+        acceptFile(new File([blob], `ตัวอย่าง-${docName}.jpg`, { type: "image/jpeg" })),
+      "image/jpeg",
+      0.9
+    );
+  }
+
+  async function handleSubmit() {
+    if (!file || !docName) return;
+    setSending(true);
+    setError(null);
+    try {
+      await onSubmitFile(docName, file);
+      onClose();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setSending(false);
+    }
   }
 
   const sheetBg = lightPhone ? "#F8F6F1" : "#081222";
@@ -314,11 +371,16 @@ export function PortalDocOcrModal({
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/*,.pdf"
-            capture="environment"
+            accept={ACCEPTED.join(",")}
             style={{ display: "none" }}
             onChange={handleFileChange}
           />
+
+          {error && (
+            <Typography role="alert" sx={{ mb: 1.5, fontSize: 12.5, fontWeight: 600, color: "#E11D48" }}>
+              {error}
+            </Typography>
+          )}
 
           {/* STAGE 1: PICK FILE OR DEMO */}
           {stage === "pick" && (
@@ -357,7 +419,7 @@ export function PortalDocOcrModal({
                   ถ่ายรูป หรือ เลือกไฟล์เอกสาร
                 </Typography>
                 <Typography sx={{ fontSize: 11.5, color: mutedColor }}>
-                  รองรับ JPG, PNG, PDF · ระบบจะอ่านข้อมูลและปิดบังข้อมูลอ่อนไหวอัตโนมัติ
+                  รองรับ JPG, PNG, PDF ไม่เกิน 10 MB
                 </Typography>
               </ButtonBase>
 
@@ -376,7 +438,7 @@ export function PortalDocOcrModal({
                   },
                 }}
               >
-                ใช้เอกสารตัวอย่างเพื่อทดสอบสแกน OCR
+                ใช้เอกสารตัวอย่าง (สำหรับสาธิต)
               </Button>
 
               <Stack
@@ -391,7 +453,7 @@ export function PortalDocOcrModal({
               >
                 <ShieldCheck size={16} color="#C89B3C" />
                 <Typography sx={{ fontSize: 11, color: mutedColor }}>
-                  ข้อมูลถูกเข้ารหัสตามมาตรฐาน PDPA ของ บมจ. ศุภาลัย
+                  เปิดดูได้เฉพาะ HR และระบบบันทึกทุกครั้งที่มีการเปิด (PDPA)
                 </Typography>
               </Stack>
             </Stack>
@@ -501,7 +563,7 @@ export function PortalDocOcrModal({
                   <CheckCircle2 size={18} color="#C89B3C" />
                   <Box>
                     <Typography sx={{ fontSize: 12.5, fontWeight: 700, color: strongColor }}>
-                      ตรวจเอกสารผ่านเบื้องต้นแล้ว
+                      พร้อมส่งให้ HR ตรวจ
                     </Typography>
                     <Typography sx={{ fontSize: 11, color: mutedColor }}>
                       ไฟล์: {draftRecord.fileName}
@@ -511,7 +573,7 @@ export function PortalDocOcrModal({
                 <Chip
                   size="small"
                   className="tabular-nums"
-                  label={`ความแม่นยำ ${draftRecord.confidence}%`}
+                  label="ผลอ่านจำลอง"
                   sx={{
                     height: 22,
                     fontSize: 10.5,
@@ -534,7 +596,7 @@ export function PortalDocOcrModal({
                 }}
               >
                 <Typography sx={{ fontSize: 11.5, fontWeight: 700, color: "#C89B3C" }}>
-                  ข้อมูลที่อ่านได้จากเอกสาร (OCR)
+                  ตัวอย่างข้อมูลที่ OCR จะอ่านได้ (จำลอง ไม่ได้อ่านจากไฟล์จริง)
                 </Typography>
                 {draftRecord.fields.map((f) => (
                   <Box
@@ -564,16 +626,14 @@ export function PortalDocOcrModal({
                   onClick={() => setStage("pick")}
                   sx={{ flexShrink: 0, fontSize: 12 }}
                 >
-                  สแกนใหม่
+                  เลือกใหม่
                 </Button>
                 <Button
                   fullWidth
                   variant="contained"
                   startIcon={<CheckCircle2 size={15} />}
-                  onClick={() => {
-                    onConfirmUpload(draftRecord);
-                    onClose();
-                  }}
+                  disabled={sending || !file}
+                  onClick={handleSubmit}
                   sx={{
                     fontSize: 12.5,
                     background: "linear-gradient(90deg, #E6C567, #C89B3C)",
@@ -584,7 +644,7 @@ export function PortalDocOcrModal({
                     },
                   }}
                 >
-                  {existingRecord ? "ปิดหน้าต่าง" : "ยืนยันส่งเอกสารให้ HR"}
+                  {sending ? "กำลังส่ง..." : "ยืนยันส่งเอกสารให้ HR"}
                 </Button>
               </Stack>
             </Stack>

@@ -18,7 +18,7 @@ public static class PortalEndpoints
         });
     }
 
-    private static async Task<Guid> RequireNewHireAsync(HttpContext ctx, Db db, IConfiguration config, CancellationToken ct)
+    internal static async Task<Guid> RequireNewHireAsync(HttpContext ctx, Db db, IConfiguration config, CancellationToken ct)
     {
         if (!(config["Auth:Mode"] ?? "Demo").Equals("Demo", StringComparison.OrdinalIgnoreCase))
             throw new ApiException(StatusCodes.Status501NotImplemented, "ยังไม่ได้เปิดการเข้าสู่ระบบด้วย OTP");

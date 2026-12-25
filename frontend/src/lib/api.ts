@@ -112,6 +112,32 @@ export const api = {
       demoUser,
     }),
 
+  /** เปิดไฟล์เอกสาร (เฉพาะ HR, ระบบบันทึก audit) คืน blob URL กับชนิดไฟล์ */
+  openDocument: async (demoUser: string, hireId: string, code: string) => {
+    const res = await fetch(
+      `${API_BASE}/new-hires/${hireId}/documents/${encodeURIComponent(code)}/file`,
+      { headers: { "X-Demo-User": demoUser }, cache: "no-store" }
+    );
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      throw new ApiClientError(data?.error || "เปิดไฟล์ไม่สำเร็จ", res.status, data?.code);
+    }
+    const blob = await res.blob();
+    return { url: URL.createObjectURL(blob), type: blob.type };
+  },
+
+  reviewDocument: (
+    demoUser: string,
+    hireId: string,
+    code: string,
+    approve: boolean,
+    reason?: string
+  ) =>
+    request<{ status: string; remaining: number; taskClosed: boolean }>(
+      `/new-hires/${hireId}/documents/${encodeURIComponent(code)}/review`,
+      { method: "POST", demoUser, body: { approve, reason } }
+    ),
+
   submitProbationReview: (
     demoUser: string,
     id: string,

@@ -26,7 +26,6 @@ import {
   CalendarClock,
   CheckCircle2,
   Clock,
-  FileText,
   Gift,
   Sparkles,
   Link2,
@@ -34,11 +33,11 @@ import {
   UserCheck,
 } from "lucide-react";
 import { api, formatThaiDate } from "@/lib/api";
+import { DocumentReviewList } from "@/components/DocumentReviewList";
 import { TaskIssueNote } from "@/components/TaskIssueNote";
 import { LiquidSegmentedControl } from "@/components/LiquidSegmentedControl";
 import {
   BENEFIT_STATUS_LABELS,
-  DOC_STATUS_LABELS,
   EMPLOYMENT_LABELS,
   STATUS_LABELS,
   WORKMODE_LABELS,
@@ -304,6 +303,9 @@ export function NewHireDetailModal({
   }
 
   const taskCount = countTasks(detail?.tasks ?? null);
+  const waitingDocs = (detail?.documents ?? []).filter((d) =>
+    ["submitted", "under_review"].includes(d.status)
+  ).length;
   const inProbation =
     detail !== null && ["onboarding", "probation_extended"].includes(detail.status);
   const canReview =
@@ -754,7 +756,7 @@ export function NewHireDetailModal({
                   options={[
                     { id: "tasks", label: `งาน (${taskCount.tasksDone}/${taskCount.tasksTotal})` },
                     { id: "milestones", label: `ไทม์ไลน์ (${detail.milestones?.length ?? 0})` },
-                    { id: "documents", label: `เอกสาร (${detail.documents?.length ?? 0})` },
+                    { id: "documents", label: waitingDocs ? `เอกสาร (รอตรวจ ${waitingDocs})` : `เอกสาร (${detail.documents?.length ?? 0})` },
                     { id: "benefits", label: `สวัสดิการ (${detail.benefits?.length ?? 0})` },
                     { id: "history", label: "ประวัติ" },
                   ]}
@@ -883,30 +885,16 @@ export function NewHireDetailModal({
               )}
 
               {subTab === "documents" && (
-                <Paper variant="outlined" sx={{ borderRadius: "18px", overflow: "hidden" }} className="animate-view-enter">
-                  {detail.documents?.length ? (
-                    detail.documents.map((d, idx) => (
-                      <React.Fragment key={d.code}>
-                        {idx > 0 && <Divider />}
-                        <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ px: 2.25, py: 1.75 }}>
-                          <Stack direction="row" alignItems="center" spacing={1.25}>
-                            <FileText size={16} color="#94A3B8" />
-                            <Typography sx={{ fontSize: 13.5, fontWeight: 500 }}>{d.name}</Typography>
-                          </Stack>
-                          <Chip
-                            size="small"
-                            label={DOC_STATUS_LABELS[d.status] ?? d.status}
-                            sx={{ fontSize: 11 }}
-                          />
-                        </Stack>
-                      </React.Fragment>
-                    ))
-                  ) : (
-                    <Typography sx={{ p: 3, textAlign: "center", fontSize: 13, color: "text.secondary" }}>
-                      ยังไม่มีรายการเอกสาร
-                    </Typography>
-                  )}
-                </Paper>
+                <DocumentReviewList
+                  key={detail.id}
+                  detail={detail}
+                  demoUser={demoUser}
+                  isHr={isHr}
+                  onReviewed={(msg) => {
+                    refreshDetail().catch(() => {});
+                    onChanged(msg);
+                  }}
+                />
               )}
 
               {subTab === "benefits" && (

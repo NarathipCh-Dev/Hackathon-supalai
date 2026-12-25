@@ -37,7 +37,6 @@ import {
   Moon,
   AlertCircle,
   CheckCheck,
-  ShieldCheck,
   ScanLine,
   Bot,
   Download,
@@ -56,10 +55,7 @@ import {
 import { useLiquidIndicator } from "@/lib/useLiquidIndicator";
 import { pollWhileVisible, readView, saveView } from "@/lib/viewState";
 import { PortalAiBuddy, type PortalTabId } from "./PortalAiBuddy";
-import {
-  PortalDocOcrModal,
-  type OcrSubmissionRecord,
-} from "./PortalDocOcrModal";
+import { PortalDocOcrModal } from "./PortalDocOcrModal";
 import { PortalQrCard } from "./PortalQrCard";
 
 const DEMO_HIRES = [
@@ -77,6 +73,10 @@ interface MobilePortalViewProps {
   /** รายชื่อจริงในระบบ (หลังบ้านส่งมา) ไม่มี = ใช้ 3 คนตัวอย่าง */
   hires?: NewHireSummary[];
 }
+
+const isApproved = (status: string) => ["approved", "waived"].includes(status);
+const isSent = (status: string) =>
+  isApproved(status) || ["submitted", "under_review"].includes(status);
 
 const PORTAL_STATUSES = [
   "pending_confirmation",
@@ -108,9 +108,6 @@ export function MobilePortalView({
   const [aiOpen, setAiOpen] = useState(false);
   const [ocrDocName, setOcrDocName] = useState<string | null>(null);
   const [downloadedNotice, setDownloadedNotice] = useState<string | null>(null);
-  const [uploadedDocs, setUploadedDocs] = useState<
-    Record<string, OcrSubmissionRecord>
-  >({});
 
   // Support deep-link ?emp=EMP-DEMO-000X when scanning QR code on real phone
   useEffect(() => {
@@ -187,6 +184,26 @@ export function MobilePortalView({
     }
   }
 
+  async function submitFile(docName: string, file: File) {
+    const code = data?.documents?.find((d) => d.name === docName)?.code;
+    if (!code) throw new Error("Backend ยังเป็นรุ่นเก่า รัน docker compose up -d --build ก่อน");
+    const res = await fetch(
+      `/api/portal-document?emp=${encodeURIComponent(employeeId)}&code=${encodeURIComponent(code)}`,
+      {
+        method: "POST",
+        headers: { "X-File-Name": encodeURIComponent(file.name) },
+        body: file,
+      }
+    );
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { error?: string } | null;
+      throw new Error(body?.error ?? "ส่งเอกสารไม่สำเร็จ");
+    }
+    await loadPortal(employeeId, true);
+    setDownloadedNotice(`ส่ง "${docName}" ให้ HR แล้ว`);
+    window.setTimeout(() => setDownloadedNotice(null), 2800);
+  }
+
   const hireOptions = useMemo(() => {
     const live = (hires ?? []).filter(
       (h) => h.employeeId && PORTAL_STATUSES.includes(h.status)
@@ -215,16 +232,9 @@ export function MobilePortalView({
   const readyPct =
     preparedTotal > 0 ? Math.round((preparedDone / preparedTotal) * 100) : 0;
 
-  const uploadedForCurrentCount = Object.keys(uploadedDocs).filter((k) =>
-    k.startsWith(`${employeeId}::`)
-  ).length;
 
-  const docsDone =
-    data?.documents?.filter(
-      (d) =>
-        ["verified", "approved", "waived"].includes(d.status) ||
-        Boolean(uploadedDocs[`${employeeId}::${d.name}`])
-    ).length ?? 0;
+  // ส่งแล้ว (รอ HR ตรวจ) หรือตรวจผ่านแล้ว
+  const docsDone = data?.documents?.filter((d) => isSent(d.status)).length ?? 0;
   const docsTotal = data?.documents?.length ?? 0;
 
   const activeHireMeta =
@@ -861,7 +871,7 @@ export function MobilePortalView({
                       เอกสารที่ต้องเตรียมส่ง
                     </Typography>
                     <Typography sx={{ fontSize: 12, color: mutedColor }}>
-                      ตรวจผ่าน/สแกนแล้ว {docsDone} จาก {docsTotal} รายการ
+                      ส่งแล้ว {docsDone} จาก {docsTotal} รายการ
                     </Typography>
                   </Box>
                   <Chip
@@ -879,10 +889,8 @@ export function MobilePortalView({
                 </Stack>
                 <Stack spacing={1.25}>
                   {data.documents?.map((d, i) => {
-                    const ocrRecord = uploadedDocs[`${employeeId}::${d.name}`];
-                    const ok =
-                      ["verified", "approved", "waived"].includes(d.status) ||
-                      Boolean(ocrRecord);
+                    const ok = isApproved(d.status);
+                    const sent = isSent(d.status);
                     return (
                       <Box key={i} sx={{ p: 1.75, borderRadius: "16px", bgcolor: softTileBg }}>
                         <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
@@ -890,9 +898,13 @@ export function MobilePortalView({
                             <Typography sx={{ fontSize: 13.5, fontWeight: 600, color: strongColor }}>
                               {d.name}
                             </Typography>
-                            {ocrRecord ? (
-                              <Typography sx={{ mt: 0.25, fontSize: 11, color: lightPhone ? "#9A7422" : "#F0D588" }}>
-                                OCR จำลอง ({ocrRecord.confidence}%) · {ocrRecord.fileName}
+                            {d.status === "rejected" && d.rejectReason ? (
+                              <Typography sx={{ mt: 0.25, fontSize: 11.5, fontWeight: 600, color: "#E11D48" }}>
+                                HR ให้ส่งใหม่: {d.rejectReason}
+                              </Typography>
+                            ) : d.fileName ? (
+                              <Typography noWrap sx={{ mt: 0.25, fontSize: 11, color: mutedColor }}>
+                                {d.fileName}
                               </Typography>
                             ) : d.dueDate ? (
                               <Typography sx={{ mt: 0.25, fontSize: 11.5, color: mutedColor }}>
@@ -902,11 +914,7 @@ export function MobilePortalView({
                           </Box>
                           <Chip
                             size="small"
-                            label={
-                              ocrRecord
-                                ? "OCR ผ่านแล้ว"
-                                : DOC_STATUS_LABELS[d.status] ?? d.status
-                            }
+                            label={DOC_STATUS_LABELS[d.status] ?? d.status}
                             sx={{
                               height: 24,
                               fontSize: 11,
@@ -970,44 +978,39 @@ export function MobilePortalView({
                             <span>โหลดเอกสารเปล่า</span>
                           </ButtonBase>
 
-                          <ButtonBase
-                            onClick={() => setOcrDocName(d.name)}
-                            sx={{
-                              px: 1.35,
-                              py: 0.65,
-                              borderRadius: 9999,
-                              fontSize: 11,
-                              fontWeight: 700,
-                              fontFamily: "inherit",
-                              display: "inline-flex",
-                              alignItems: "center",
-                              gap: 0.55,
-                              flexShrink: 0,
-                              ...(ocrRecord
-                                ? {
-                                    bgcolor: lightPhone
-                                      ? "rgba(13,37,69,0.08)"
-                                      : "rgba(255,255,255,0.1)",
-                                    color: strongColor,
-                                  }
-                                : {
-                                    background: "linear-gradient(90deg, #E6C567, #C89B3C)",
-                                    color: "#08182E",
-                                  }),
-                            }}
-                          >
-                            {ocrRecord ? (
-                              <>
-                                <ShieldCheck size={12.5} />
-                                <span>ดูผลตรวจ OCR</span>
-                              </>
-                            ) : (
-                              <>
-                                <ScanLine size={12.5} />
-                                <span>อัปโหลด / สแกน OCR</span>
-                              </>
-                            )}
-                          </ButtonBase>
+                          {!ok && (
+                            <ButtonBase
+                              onClick={() => setOcrDocName(d.name)}
+                              sx={{
+                                px: 1.35,
+                                py: 0.65,
+                                borderRadius: 9999,
+                                fontSize: 11,
+                                fontWeight: 700,
+                                fontFamily: "inherit",
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 0.55,
+                                flexShrink: 0,
+                                ...(sent
+                                  ? {
+                                      bgcolor: lightPhone
+                                        ? "rgba(13,37,69,0.08)"
+                                        : "rgba(255,255,255,0.1)",
+                                      color: strongColor,
+                                    }
+                                  : {
+                                      background: "linear-gradient(90deg, #E6C567, #C89B3C)",
+                                      color: "#08182E",
+                                    }),
+                              }}
+                            >
+                              <ScanLine size={12.5} />
+                              <span>
+                                {d.status === "not_submitted" ? "อัปโหลดเอกสาร" : "ส่งใหม่"}
+                              </span>
+                            </ButtonBase>
+                          )}
                         </Stack>
                       </Box>
                     );
@@ -1146,7 +1149,7 @@ export function MobilePortalView({
         data={data}
         lightPhone={lightPhone}
         standalone={standalone}
-        uploadedDocsCount={uploadedForCurrentCount}
+        uploadedDocsCount={docsDone - (data?.documents?.filter((d) => isApproved(d.status)).length ?? 0)}
         onNavigateTab={(nextTab) => setTab(nextTab)}
       />
 
@@ -1155,18 +1158,10 @@ export function MobilePortalView({
         open={Boolean(ocrDocName)}
         docName={ocrDocName}
         employeeName={data?.name ?? activeHireMeta.short}
-        existingRecord={
-          ocrDocName ? uploadedDocs[`${employeeId}::${ocrDocName}`] ?? null : null
-        }
         lightPhone={lightPhone}
         standalone={standalone}
         onClose={() => setOcrDocName(null)}
-        onConfirmUpload={(record) => {
-          setUploadedDocs((prev) => ({
-            ...prev,
-            [`${employeeId}::${record.docName}`]: record,
-          }));
-        }}
+        onSubmitFile={submitFile}
       />
 
       {/* Thumb-Friendly Bottom 4-Tab Bar with Liquid Water-Flow Pill */}
@@ -1394,9 +1389,7 @@ export function MobilePortalView({
             onOpenDocsDemo={() => {
               setTab("docs");
               const firstPending = data?.documents?.find(
-                (d) =>
-                  !["verified", "approved", "waived"].includes(d.status) &&
-                  !uploadedDocs[`${employeeId}::${d.name}`]
+                (d) => !isSent(d.status)
               );
               if (firstPending) {
                 setOcrDocName(firstPending.name);
