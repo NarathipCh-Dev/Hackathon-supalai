@@ -63,7 +63,7 @@ import {
   type OnboardingTask,
 } from "@/lib/types";
 import { GlassSidebar, type ActiveTab } from "@/components/GlassSidebar";
-import { TopPillBar } from "@/components/TopPillBar";
+import { MobileTopBar } from "@/components/MobileTopBar";
 import { LiquidSegmentedControl } from "@/components/LiquidSegmentedControl";
 import {
   AnimatedNumber,
@@ -93,6 +93,7 @@ interface SavedView {
   metric: ReportMetricTab;
   weeks: 6 | 12;
   hireId: string | null;
+  sidebar: boolean;
 }
 
 /** งานที่เพิ่งปิด/แจ้งปัญหา ใช้อัปเดตหน้าจอทันทีโดยไม่ต้องรอโหลดใหม่ */
@@ -158,6 +159,8 @@ export default function OnboardingApp() {
     if (v.metric) setReportMetric(v.metric);
     if (v.weeks === 6 || v.weeks === 12) setWeeksSpan(v.weeks);
     if (v.hireId) setSelectedHireId(v.hireId);
+    // จอแคบเริ่มแบบย่อ จะได้มีที่ให้เนื้อหา
+    setSidebarExpanded(v.sidebar ?? window.innerWidth >= 1200);
     setRestored(true);
   }, []);
 
@@ -171,6 +174,7 @@ export default function OnboardingApp() {
       metric: reportMetric,
       weeks: weeksSpan,
       hireId: selectedHireId,
+      sidebar: sidebarExpanded,
     };
     saveView(VIEW_KEY, view);
   }, [
@@ -182,6 +186,7 @@ export default function OnboardingApp() {
     reportMetric,
     weeksSpan,
     selectedHireId,
+    sidebarExpanded,
   ]);
 
   const showToast = useCallback((msg: string) => setToast(msg), []);
@@ -194,7 +199,6 @@ export default function OnboardingApp() {
         setSearchOpen((v) => !v);
       } else if (e.key === "Escape") {
         setSearchOpen(false);
-        setSidebarExpanded(false);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -680,10 +684,8 @@ export default function OnboardingApp() {
           sidebarExpanded ? "is-expanded" : "is-collapsed"
         }`}
       >
-        <TopPillBar
-          activeTab={activeTab}
+        <MobileTopBar
           onSelectTab={setActiveTab}
-          openTaskCount={openTaskCount}
           notifCount={notifications.length}
           currentPersona={currentPersona}
           onSelectPersona={handleSelectPersona}
@@ -691,7 +693,6 @@ export default function OnboardingApp() {
           onOpenImportModal={handleOpenImport}
           darkMode={darkMode}
           onToggleDarkMode={toggleDarkMode}
-          sidebarExpanded={sidebarExpanded}
         />
 
         <Box
