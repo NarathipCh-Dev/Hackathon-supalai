@@ -25,7 +25,7 @@ import {
   type PortalHomeData,
 } from "@/lib/types";
 
-export type PortalTabId = "home" | "day1" | "docs" | "benefits";
+export type PortalTabId = "home" | "calendar" | "day1" | "docs" | "benefits";
 
 interface ChatMessage {
   id: string;
@@ -187,11 +187,11 @@ function generateBuddyReply(
     };
   }
 
-  // 6. Probation / 119 days / Timeline
-  if (/ทดลองงาน|ผ่านโปร|119|ไทม์ไลน์|ประเมิน|timeline|probation/.test(q)) {
+  // 6. Probation / 119 days / Timeline / Calendar
+  if (/ทดลองงาน|ผ่านโปร|119|ไทม์ไลน์|ประเมิน|timeline|probation|ปฏิทิน|เดดไลน์|กำหนดการ|วันหมดโปร/.test(q)) {
     const milestones = (data.timeline ?? []).slice(0, 5);
     const lines = [
-      `เส้นทาง Onboarding 119 วันของคุณ${firstName} (เริ่มงาน ${formatThaiDate(data.startDate)}):`,
+      `กำหนดการและเส้นทาง 119 วันของคุณ${firstName} (เริ่มงาน ${formatThaiDate(data.startDate)}):`,
       ...(milestones.length > 0
         ? milestones.map(
             (m) => `${m.done ? "✓" : "•"} ${m.name} (${formatThaiDate(m.dueDate)})`
@@ -200,7 +200,7 @@ function generateBuddyReply(
     ];
     return {
       text: lines.join("\n"),
-      action: { label: "ดูไทม์ไลน์ 119 วัน", tab: "day1" },
+      action: { label: "เปิดปฏิทินกำหนดการ", tab: "calendar" },
     };
   }
 

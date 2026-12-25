@@ -34,8 +34,13 @@ import {
 } from "lucide-react";
 import { api, formatThaiDate } from "@/lib/api";
 import { DocumentReviewList } from "@/components/DocumentReviewList";
+import { GlassDatePicker } from "@/components/GlassDatePicker";
 import { TaskIssueNote } from "@/components/TaskIssueNote";
 import { LiquidSegmentedControl } from "@/components/LiquidSegmentedControl";
+import {
+  PerformanceRadarChart,
+  type RadarAxisItem,
+} from "@/components/PerformanceRadarChart";
 import {
   BENEFIT_STATUS_LABELS,
   EMPLOYMENT_LABELS,
@@ -66,7 +71,27 @@ const SCORE_LABELS = {
   LEARNING: "เรียนรู้ระบบงาน",
   TEAMWORK: "ทำงานกับทีม",
   DISCIPLINE: "วินัย/การมาทำงาน",
+  COMMUNICATION: "การสื่อสาร",
+  PROBLEM_SOLVING: "การแก้ปัญหา",
 } as const;
+
+const SCORE_SHORT_LABELS: Record<keyof typeof SCORE_LABELS, string> = {
+  GOALS: "ผลงานตามเป้า",
+  LEARNING: "เรียนรู้ระบบงาน",
+  TEAMWORK: "ทำงานกับทีม",
+  DISCIPLINE: "วินัย/มาทำงาน",
+  COMMUNICATION: "การสื่อสาร",
+  PROBLEM_SOLVING: "การแก้ปัญหา",
+};
+
+const SCORE_HINTS: Record<keyof typeof SCORE_LABELS, string> = {
+  GOALS: "ส่งมอบงานได้ตามเป้าหมายและคุณภาพที่กำหนด",
+  LEARNING: "เข้าใจระบบ เครื่องมือ และขั้นตอนการทำงานของทีม",
+  TEAMWORK: "ร่วมมือ ช่วยเหลือ และปรับตัวเข้ากับเพื่อนร่วมงาน",
+  DISCIPLINE: "ตรงต่อเวลา ความรับผิดชอบ และการมาทำงาน",
+  COMMUNICATION: "สื่อสารชัดเจน รายงานความคืบหน้าและประสานงานได้ดี",
+  PROBLEM_SOLVING: "คิดวิเคราะห์ รับมือและแก้ไขปัญหาเฉพาะหน้าได้",
+};
 
 interface Props {
   hireId: string | null;
@@ -103,7 +128,7 @@ export function NewHireDetailModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [subTab, setSubTab] = useState<
-    "tasks" | "milestones" | "documents" | "benefits" | "history"
+    "tasks" | "stats" | "milestones" | "documents" | "benefits" | "history"
   >("tasks");
 
   const [revealedId, setRevealedId] = useState<string | null>(null);
@@ -120,6 +145,8 @@ export function NewHireDetailModal({
     LEARNING: 4,
     TEAMWORK: 5,
     DISCIPLINE: 5,
+    COMMUNICATION: 4,
+    PROBLEM_SOLVING: 4,
   });
   const [probationComment, setProbationComment] = useState(
     "ปรับตัวได้ดี ทำงานร่วมกับทีมได้ราบรื่น ผ่านเกณฑ์ทดลองงาน"
@@ -284,6 +311,7 @@ export function NewHireDetailModal({
       });
       onChanged("ส่งผลประเมินให้ HR ยืนยันแล้ว");
       setProbationOpen(false);
+      setSubTab("stats");
       await refresh();
     } catch (err) {
       setError((err as Error).message);
@@ -326,6 +354,38 @@ export function NewHireDetailModal({
         (t) => isReviewTask(t) && isOpenTask(t) && canCompleteTask(t, persona)
       )
     );
+
+  const activeReview = detail?.latestReview ?? detail?.pendingReview ?? null;
+
+  function buildRadarAxes(
+    overrideScores?: Record<keyof typeof SCORE_LABELS, number>
+  ): RadarAxisItem[] {
+    const keys = Object.keys(SCORE_LABELS) as Array<keyof typeof SCORE_LABELS>;
+    return keys.map((code) => {
+      if (overrideScores) {
+        return {
+          key: code,
+          label: SCORE_SHORT_LABELS[code],
+          value: Number(overrideScores[code]) || 0,
+          evaluated: true,
+          caption: SCORE_HINTS[code],
+        };
+      }
+      const found = activeReview?.scores?.find(
+        (s) => s.code === code || s.name === SCORE_LABELS[code]
+      );
+      return {
+        key: code,
+        label: SCORE_SHORT_LABELS[code],
+        value: found ? Number(found.score) || 0 : 0,
+        evaluated: Boolean(found),
+        caption: SCORE_HINTS[code],
+      };
+    });
+  }
+
+  const savedRadarAxes = buildRadarAxes();
+  const draftRadarAxes = buildRadarAxes(scores);
 
   return (
     <Drawer
@@ -671,13 +731,13 @@ export function NewHireDetailModal({
                   </Typography>
                   <Grid container spacing={1.5}>
                     <Grid size={{ xs: 12, sm: 6 }}>
-                      <TextField
-                        type="date"
+                      <GlassDatePicker
+                        label="วันเริ่มงานใหม่"
                         required
                         fullWidth
                         size="small"
                         value={newStartDate}
-                        onChange={(e) => setNewStartDate(e.target.value)}
+                        onChange={setNewStartDate}
                       />
                     </Grid>
                     <Grid size={{ xs: 12, sm: 6 }}>
@@ -712,45 +772,66 @@ export function NewHireDetailModal({
                   <Typography sx={{ fontSize: 13.5, fontWeight: 600, mb: 1.5 }}>
                     ประเมินทดลองงาน (คะแนน 1-5) · HR จะยืนยันผลอีกครั้ง
                   </Typography>
-                  <Stack direction="row" spacing={1} sx={{ mb: 1.5 }}>
-                    {(["pass", "extend", "fail"] as const).map((o) => (
-                      <Button
-                        key={o}
-                        size="small"
-                        variant={outcome === o ? "contained" : "outlined"}
-                        onClick={() => setOutcome(o)}
-                      >
-                        {o === "pass" ? "ผ่านทดลองงาน" : o === "extend" ? "ขยายเวลา" : "ไม่ผ่าน"}
-                      </Button>
-                    ))}
-                  </Stack>
-                  <Grid container spacing={1.25} sx={{ mb: 1.5 }}>
-                    {(Object.keys(scores) as Array<keyof typeof scores>).map((k) => (
-                      <Grid size={{ xs: 6, sm: 3 }} key={k}>
-                        <TextField
-                          type="number"
-                          label={SCORE_LABELS[k]}
+                  <Box
+                    sx={{
+                      mb: 1.75,
+                      p: 1.75,
+                      borderRadius: "16px",
+                      bgcolor: isDark
+                        ? "rgba(255,255,255,0.03)"
+                        : "rgba(13,37,69,0.03)",
+                      border: "1px solid",
+                      borderColor: "divider",
+                    }}
+                  >
+                    <PerformanceRadarChart
+                      compact
+                      axes={draftRadarAxes}
+                      title="ให้คะแนนประสิทธิภาพการทำงาน 6 ด้าน"
+                      subtitle="ลากหรือคลิกบนแถบคะแนน (1–5) ด้านขวา กราฟจะขยับตามทันที"
+                      onChangeScore={(key, val) =>
+                        setScores((prev) => ({
+                          ...prev,
+                          [key]: Math.max(1, Math.min(5, val)),
+                        }))
+                      }
+                    />
+                  </Box>
+                  <TextField
+                    multiline
+                    rows={2}
+                    fullWidth
+                    size="small"
+                    label="ความเห็นของหัวหน้า"
+                    sx={{ mb: 1.75 }}
+                    value={probationComment}
+                    onChange={(e) => setProbationComment(e.target.value)}
+                  />
+                  <Box sx={{ mb: 1.5 }}>
+                    <Typography sx={{ fontSize: 12, fontWeight: 600, color: "text.secondary", mb: 1 }}>
+                      สรุปผลการประเมินทดลองงาน
+                    </Typography>
+                    <Stack direction="row" flexWrap="wrap" gap={1}>
+                      {(["pass", "extend", "fail"] as const).map((o) => (
+                        <Button
+                          key={o}
                           size="small"
-                          fullWidth
-                          slotProps={{ htmlInput: { min: 1, max: 5 } }}
-                          value={scores[k]}
-                          onChange={(e) =>
-                            setScores({ ...scores, [k]: Number(e.target.value) })
-                          }
-                        />
-                      </Grid>
-                    ))}
-                  </Grid>
+                          variant={outcome === o ? "contained" : "outlined"}
+                          onClick={() => setOutcome(o)}
+                        >
+                          {o === "pass" ? "ผ่านทดลองงาน" : o === "extend" ? "ขยายเวลา" : "ไม่ผ่าน"}
+                        </Button>
+                      ))}
+                    </Stack>
+                  </Box>
                   {outcome === "extend" && (
                     <Stack direction={{ xs: "column", sm: "row" }} spacing={1.25} sx={{ mb: 1.5 }}>
-                      <TextField
-                        type="date"
+                      <GlassDatePicker
                         required
                         size="small"
                         label="ขยายถึงวันที่"
-                        slotProps={{ inputLabel: { shrink: true } }}
                         value={extendUntil}
-                        onChange={(e) => setExtendUntil(e.target.value)}
+                        onChange={setExtendUntil}
                       />
                       <TextField
                         required
@@ -773,15 +854,6 @@ export function NewHireDetailModal({
                       onChange={(e) => setFailReason(e.target.value)}
                     />
                   )}
-                  <TextField
-                    multiline
-                    rows={2}
-                    fullWidth
-                    size="small"
-                    label="ความเห็นของหัวหน้า"
-                    value={probationComment}
-                    onChange={(e) => setProbationComment(e.target.value)}
-                  />
                   <Stack direction="row" justifyContent="flex-end" spacing={1} sx={{ mt: 1.5 }}>
                     <Button size="small" onClick={() => setProbationOpen(false)}>
                       ยกเลิก
@@ -801,6 +873,7 @@ export function NewHireDetailModal({
                   rebindKey={`${detail.id}-${Boolean(hireId)}`}
                   options={[
                     { id: "tasks", label: `งาน (${taskCount.tasksDone}/${taskCount.tasksTotal})` },
+                    { id: "stats", label: activeReview ? "สถิติ ★" : "สถิติ" },
                     { id: "milestones", label: `ไทม์ไลน์ (${detail.milestones?.length ?? 0})` },
                     { id: "documents", label: waitingDocs ? `เอกสาร (รอตรวจ ${waitingDocs})` : `เอกสาร (${detail.documents?.length ?? 0})` },
                     { id: "benefits", label: `สวัสดิการ (${detail.benefits?.length ?? 0})` },
@@ -810,6 +883,111 @@ export function NewHireDetailModal({
               </Box>
 
               {/* Sub-tab Content */}
+              {subTab === "stats" && (
+                <Stack spacing={1.75} className="animate-view-enter">
+                  <Paper variant="outlined" sx={{ p: 2.5, borderRadius: "20px" }}>
+                    <PerformanceRadarChart
+                      axes={savedRadarAxes}
+                      title={`ประสิทธิภาพการทำงาน · ${detail.name}`}
+                      subtitle={
+                        activeReview
+                          ? `ผลประเมินประสิทธิภาพการทำงาน 6 ด้าน โดย ${activeReview.reviewer ?? "หัวหน้างาน"}`
+                          : "กราฟเรดาร์ 6 ด้านวัดประสิทธิภาพการทำงานของพนักงาน (ชี้ที่จุดเพื่อดูคะแนน)"
+                      }
+                    />
+                  </Paper>
+
+                  {activeReview ? (
+                    <Paper
+                      variant="outlined"
+                      sx={{
+                        p: 2,
+                        borderRadius: "18px",
+                        borderColor:
+                          activeReview.status === "hr_confirmed"
+                            ? "rgba(212,175,55,0.45)"
+                            : "divider",
+                      }}
+                    >
+                      <Stack
+                        direction="row"
+                        alignItems="center"
+                        justifyContent="space-between"
+                        flexWrap="wrap"
+                        gap={1}
+                      >
+                        <Typography sx={{ fontSize: 13.5, fontWeight: 700 }}>
+                          สรุปผลประเมิน: {OUTCOME_LABELS[activeReview.outcome]}
+                        </Typography>
+                        <Chip
+                          size="small"
+                          label={
+                            activeReview.status === "hr_confirmed"
+                              ? "HR ยืนยันผลแล้ว"
+                              : "รอ HR ยืนยัน"
+                          }
+                          sx={{
+                            height: 22,
+                            fontSize: 11,
+                            bgcolor:
+                              activeReview.status === "hr_confirmed"
+                                ? "#0D2545"
+                                : "rgba(212,175,55,0.18)",
+                            color:
+                              activeReview.status === "hr_confirmed"
+                                ? "#F0D588"
+                                : isDark
+                                ? "#F0D588"
+                                : "#8C6D23",
+                          }}
+                        />
+                      </Stack>
+                      <Typography sx={{ mt: 0.5, fontSize: 12, color: "text.secondary" }}>
+                        ประเมินโดย {activeReview.reviewer ?? "หัวหน้างาน"}
+                        {activeReview.submittedAt
+                          ? ` · ส่งผล ${formatThaiDate(activeReview.submittedAt)}`
+                          : ""}
+                      </Typography>
+                      {activeReview.comment && (
+                        <Typography sx={{ mt: 1, fontSize: 13 }}>
+                          &ldquo;{activeReview.comment}&rdquo;
+                        </Typography>
+                      )}
+                    </Paper>
+                  ) : (
+                    <Paper variant="outlined" sx={{ p: 2, borderRadius: "18px" }}>
+                      <Stack
+                        direction={{ xs: "column", sm: "row" }}
+                        alignItems={{ sm: "center" }}
+                        justifyContent="space-between"
+                        spacing={1.5}
+                      >
+                        <Box>
+                          <Typography sx={{ fontSize: 13, fontWeight: 600 }}>
+                            ยังไม่มีคะแนนประเมินประสิทธิภาพการทำงาน 6 ด้าน
+                          </Typography>
+                          <Typography sx={{ mt: 0.25, fontSize: 12, color: "text.secondary" }}>
+                            เมื่อหัวหน้างานส่งแบบประเมินทดลองงาน 6 ด้าน (ผลงาน, เรียนรู้, ทีมเวิร์ก, วินัย, สื่อสาร, แก้ปัญหา) กราฟเรดาร์จะแสดงผลอัตโนมัติ
+                          </Typography>
+                        </Box>
+                        {canReview && (
+                          <Button
+                            size="small"
+                            variant="contained"
+                            color="secondary"
+                            startIcon={<Award size={14} />}
+                            onClick={() => setProbationOpen(true)}
+                            sx={{ flexShrink: 0 }}
+                          >
+                            เปิดฟอร์มประเมิน
+                          </Button>
+                        )}
+                      </Stack>
+                    </Paper>
+                  )}
+                </Stack>
+              )}
+
               {subTab === "tasks" && (
                 <Stack spacing={1} className="animate-view-enter">
                   {detail.tasks && detail.tasks.length > 0 ? (

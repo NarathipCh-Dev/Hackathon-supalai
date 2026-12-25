@@ -16,6 +16,16 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+button,
+input,
+textarea,
+select,
+optgroup,
+kbd,
+svg {
+  font-family: inherit;
+}
+
 ::selection {
   background: rgba(212, 175, 55, 0.28);
   color: #0d2545;
@@ -141,18 +151,37 @@ html.theme-transitioning *::after {
     inset 0 1px 0 rgba(240, 213, 136, 0.26);
 }
 
-/* Ambient Champagne Gold + Royal Navy Mist */
+/* Ambient Champagne Gold + Royal Sapphire Glass Aura */
 .ambient-aura {
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background: radial-gradient(
-    ellipse 44% 40% at 8% 46%,
-    rgba(212, 175, 55, 0.11),
-    rgba(13, 37, 69, 0.05) 45%,
-    transparent 70%
-  );
+  background:
+    radial-gradient(
+      ellipse 46% 42% at 14% 44%,
+      rgba(212, 175, 55, 0.24) 0%,
+      rgba(240, 213, 136, 0.12) 40%,
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 52% 48% at 86% 14%,
+      rgba(29, 78, 148, 0.19) 0%,
+      rgba(96, 152, 224, 0.09) 46%,
+      transparent 74%
+    ),
+    radial-gradient(
+      ellipse 48% 44% at 62% 88%,
+      rgba(13, 37, 69, 0.13) 0%,
+      rgba(147, 185, 228, 0.13) 44%,
+      transparent 74%
+    ),
+    radial-gradient(
+      ellipse 40% 36% at 28% 8%,
+      rgba(255, 255, 255, 0.85) 0%,
+      transparent 70%
+    ),
+    linear-gradient(135deg, #eef3f9 0%, #e6edf6 48%, #eeeae0 100%);
 }
 
 .dark .ambient-aura {

@@ -23,7 +23,12 @@ import {
   Check,
 } from "lucide-react";
 import type { ActiveTab } from "./GlassSidebar";
-import { DEMO_PERSONAS, type DemoPersona } from "@/lib/types";
+import {
+  DEMO_PERSONAS,
+  buildNewHirePersonas,
+  type DemoPersona,
+  type NewHireSummary,
+} from "@/lib/types";
 
 const PERSONA_GRADIENTS: Record<string, string> = {
   HR: "linear-gradient(135deg, #E6C567, #B8892B)",
@@ -43,6 +48,7 @@ interface MobileTopBarProps {
   onSelectTab: (tab: ActiveTab) => void;
   notifCount: number;
   currentPersona: DemoPersona;
+  newHires?: NewHireSummary[];
   onSelectPersona: (persona: DemoPersona) => void;
   onOpenSearch: () => void;
   onOpenImportModal: () => void;
@@ -58,6 +64,7 @@ export const MobileTopBar = React.memo(function MobileTopBar({
   onSelectTab,
   notifCount,
   currentPersona,
+  newHires,
   onSelectPersona,
   onOpenSearch,
   onOpenImportModal,
@@ -67,15 +74,17 @@ export const MobileTopBar = React.memo(function MobileTopBar({
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
+  const newHirePersonas = buildNewHirePersonas(newHires);
 
   const surfacePill = {
-    bgcolor: isDark ? "rgba(14, 26, 43, 0.96)" : "#FFFFFF",
+    bgcolor: isDark ? "rgba(14, 26, 43, 0.96)" : "rgba(255, 255, 255, 0.72)",
+    backdropFilter: isDark ? undefined : "blur(14px)",
     border: isDark
       ? "1px solid rgba(212, 175, 55, 0.16)"
-      : "1px solid rgba(13, 37, 69, 0.08)",
+      : "1px solid rgba(255, 255, 255, 0.88)",
     boxShadow: isDark
       ? "0 4px 14px -4px rgba(0,0,0,0.42)"
-      : "0 2px 12px -4px rgba(13, 37, 69, 0.07)",
+      : "0 4px 16px -4px rgba(13, 37, 69, 0.1), 0 0 0 1px rgba(13, 37, 69, 0.05)",
   };
 
   return (
@@ -92,7 +101,7 @@ export const MobileTopBar = React.memo(function MobileTopBar({
         pb: 1.5,
         background: isDark
           ? "linear-gradient(180deg, #060C16 74%, rgba(6, 12, 22, 0.85) 92%, rgba(6, 12, 22, 0) 100%)"
-          : "linear-gradient(180deg, #F2F0EB 74%, rgba(242, 240, 235, 0.88) 92%, rgba(242, 240, 235, 0) 100%)",
+          : "linear-gradient(180deg, rgba(238, 243, 249, 0.92) 74%, rgba(238, 243, 249, 0.72) 92%, rgba(238, 243, 249, 0) 100%)",
       }}
     >
       <Box
@@ -342,13 +351,101 @@ export const MobileTopBar = React.memo(function MobileTopBar({
                 fontSize: 10,
                 fontWeight: 700,
                 letterSpacing: "0.08em",
-                textTransform: "uppercase",
-                color: isDark ? "rgba(230, 197, 103, 0.8)" : "#8C6D23",
+                color: isDark ? "rgba(230, 197, 103, 0.85)" : "#8C6D23",
               }}
             >
-              สลับบัญชี Demo (X-Demo-User)
+              พนักงานใหม่ (พอร์ทัลน้องใหม่)
             </Typography>
-            <Stack spacing={0.5} sx={{ maxHeight: 300, overflowY: "auto" }}>
+            <Stack spacing={0.5} sx={{ maxHeight: 360, overflowY: "auto" }}>
+              {newHirePersonas.map((p) => {
+                const active = p.email === currentPersona.email;
+                return (
+                  <ButtonBase
+                    key={p.email}
+                    onClick={() => {
+                      onSelectPersona(p);
+                      setAnchorEl(null);
+                    }}
+                    sx={{
+                      width: "100%",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 1.25,
+                      px: 1.25,
+                      py: 0.9,
+                      borderRadius: "14px",
+                      textAlign: "left",
+                      bgcolor: active
+                        ? isDark
+                          ? "rgba(212, 175, 55, 0.2)"
+                          : "#0D2545"
+                        : "transparent",
+                      color: active
+                        ? isDark
+                          ? "#F5DF99"
+                          : "#FFFFFF"
+                        : "text.primary",
+                      "&:hover": {
+                        bgcolor: active
+                          ? undefined
+                          : isDark
+                          ? "rgba(255,255,255,0.08)"
+                          : "rgba(13, 37, 69, 0.05)",
+                      },
+                    }}
+                  >
+                    <Avatar
+                      variant="rounded"
+                      sx={{
+                        width: 28,
+                        height: 28,
+                        borderRadius: "9px",
+                        fontSize: 10.5,
+                        fontWeight: 700,
+                        background:
+                          "linear-gradient(135deg, #1B4278 0%, #0D2545 55%, #D4AF37 100%)",
+                        color: "#F5DF99",
+                      }}
+                    >
+                      {p.shortCode}
+                    </Avatar>
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography
+                        noWrap
+                        sx={{ fontSize: 12.5, fontWeight: 600, lineHeight: 1.2 }}
+                      >
+                        {p.label}
+                      </Typography>
+                      <Typography
+                        noWrap
+                        sx={{
+                          fontSize: 10.5,
+                          color: active
+                            ? "rgba(240, 213, 136, 0.85)"
+                            : "text.secondary",
+                        }}
+                      >
+                        {p.roleLabel}
+                      </Typography>
+                    </Box>
+                    {active && <Check size={14} color="#D4AF37" />}
+                  </ButtonBase>
+                );
+              })}
+
+              <Typography
+                sx={{
+                  px: 1.25,
+                  pt: 1,
+                  pb: 0.5,
+                  fontSize: 10,
+                  fontWeight: 700,
+                  letterSpacing: "0.08em",
+                  color: "text.secondary",
+                }}
+              >
+                เจ้าหน้าที่ / หัวหน้า / พี่เลี้ยง (หลังบ้าน)
+              </Typography>
               {DEMO_PERSONAS.map((p) => {
                 const active = p.email === currentPersona.email;
                 return (

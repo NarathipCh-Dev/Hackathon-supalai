@@ -193,7 +193,7 @@ export function downloadBlankDocumentForm({
       padding: 24px;
       background: #f2f0eb;
       color: #0d213b;
-      font-family: "IBM Plex Sans Thai", "Sarabun", "Tahoma", -apple-system, sans-serif;
+      font-family: "IBM Plex Sans Thai", "Sarabun", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
     .toolbar {
       max-width: 794px;
