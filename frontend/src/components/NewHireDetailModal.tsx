@@ -50,9 +50,23 @@ import {
   canCompleteTask,
   canCreateLink,
   isOpenTask,
+  isReviewTask,
   taskOwnerLabel,
 } from "@/lib/taskAccess";
 import { pollWhileVisible } from "@/lib/viewState";
+
+const OUTCOME_LABELS = {
+  pass: "ผ่านทดลองงาน",
+  extend: "ขยายเวลาทดลองงาน",
+  fail: "ไม่ผ่านทดลองงาน",
+} as const;
+
+const SCORE_LABELS = {
+  GOALS: "ผลงานตามเป้า",
+  LEARNING: "เรียนรู้ระบบงาน",
+  TEAMWORK: "ทำงานกับทีม",
+  DISCIPLINE: "วินัย/การมาทำงาน",
+} as const;
 
 interface Props {
   hireId: string | null;
@@ -107,6 +121,9 @@ export function NewHireDetailModal({
   const [probationComment, setProbationComment] = useState(
     "ปรับตัวได้ดี ทำงานร่วมกับทีมได้ราบรื่น ผ่านเกณฑ์ทดลองงาน"
   );
+  const [extendUntil, setExtendUntil] = useState("");
+  const [extensionGoals, setExtensionGoals] = useState("");
+  const [failReason, setFailReason] = useState("");
   const [busy, setBusy] = useState(false);
 
   const loadSeq = useRef(0);
@@ -251,23 +268,14 @@ export function NewHireDetailModal({
     if (!detail) return;
     setBusy(true);
     try {
-      const res = await api.submitProbationReview(demoUser, detail.id, {
+      await api.submitProbationReview(demoUser, detail.id, {
         outcome,
         scores,
         comment: probationComment,
+        ...(outcome === "extend" ? { extendUntil, extensionGoals } : {}),
+        ...(outcome === "fail" ? { failReason } : {}),
       });
-      if (isHr) {
-        const confirmed = await api.confirmProbationReview(
-          demoUser,
-          res.reviewId,
-          "HR ยืนยันผลและส่งกลับระบบ Manpower"
-        );
-        onChanged(
-          `ยืนยันผลทดลองงาน (${confirmed.outcome}) และส่ง Outbox (${confirmed.outboxEvent}) เรียบร้อย`
-        );
-      } else {
-        onChanged("ส่งผลประเมินทดลองงานให้ HR ยืนยันเรียบร้อย");
-      }
+      onChanged("ส่งผลประเมินให้ HR ยืนยันแล้ว");
       setProbationOpen(false);
       await refresh();
     } catch (err) {
@@ -276,6 +284,34 @@ export function NewHireDetailModal({
       setBusy(false);
     }
   }
+
+  async function handleConfirmReview() {
+    if (!detail?.pendingReview) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.confirmProbationReview(demoUser, detail.pendingReview.id, "HR ยืนยันผล");
+      await refresh();
+      onChanged(
+        `ยืนยันผล "${OUTCOME_LABELS[detail.pendingReview.outcome]}" ของ ${detail.name} แล้ว · เข้าคิวส่งกลับ Manpower`
+      );
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const inProbation =
+    detail !== null && ["onboarding", "probation_extended"].includes(detail.status);
+  const canReview =
+    inProbation &&
+    !detail?.pendingReview &&
+    Boolean(
+      detail?.tasks?.some(
+        (t) => isReviewTask(t) && isOpenTask(t) && canCompleteTask(t, persona)
+      )
+    );
 
   return (
     <Drawer
@@ -385,10 +421,10 @@ export function NewHireDetailModal({
                       className="tabular-nums"
                       sx={{ mt: 0.5, fontSize: 30, fontWeight: 700, lineHeight: 1.1 }}
                     >
-                      {detail.readiness ? `${detail.readiness.pct}%` : "0%"}
+                      {detail.status === "pending_confirmation" ? "—" : `${detail.readiness?.pct ?? 0}%`}
                     </Typography>
                     <Typography sx={{ mt: 0.75, fontSize: 11.5, color: "#F0D588" }}>
-                      {detail.readiness
+                      {detail.readiness && detail.status !== "pending_confirmation"
                         ? `เสร็จแล้ว ${detail.readiness.done}/${detail.readiness.total} รายการสำคัญ`
                         : "รอ HR ยืนยันสร้างแผน"}
                     </Typography>
@@ -513,18 +549,59 @@ export function NewHireDetailModal({
                     </Button>
                   )}
 
-                {["onboarding", "probation_extended"].includes(detail.status) &&
-                  detail.probationEndDate && (
+                {canReview && (
+                  <Button
+                    variant="contained"
+                    color="secondary"
+                    startIcon={<Award size={16} />}
+                    onClick={() => setProbationOpen((v) => !v)}
+                  >
+                    ประเมินทดลองงาน
+                  </Button>
+                )}
+              </Stack>
+
+              {/* ผลที่หัวหน้าส่งแล้ว รอ HR ยืนยัน */}
+              {detail.pendingReview && (
+                <Paper variant="outlined" sx={{ p: 2, borderRadius: "18px", borderColor: "secondary.main" }}>
+                  <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>
+                    ผลประเมิน: {OUTCOME_LABELS[detail.pendingReview.outcome]} · รอ HR ยืนยัน
+                  </Typography>
+                  <Typography sx={{ mt: 0.25, fontSize: 12, color: "text.secondary" }}>
+                    ประเมินโดย {detail.pendingReview.reviewer ?? "—"}
+                    {detail.pendingReview.extendUntil &&
+                      ` · ขยายถึง ${formatThaiDate(detail.pendingReview.extendUntil)}`}
+                  </Typography>
+                  <Stack direction="row" flexWrap="wrap" gap={0.75} sx={{ mt: 1.25 }}>
+                    {detail.pendingReview.scores?.map((s) => (
+                      <Chip key={s.name} size="small" label={`${s.name} ${s.score}/5`} sx={{ fontSize: 11 }} />
+                    ))}
+                  </Stack>
+                  {[
+                    detail.pendingReview.comment,
+                    detail.pendingReview.extensionGoals,
+                    detail.pendingReview.failReason,
+                  ]
+                    .filter(Boolean)
+                    .map((text, i) => (
+                      <Typography key={i} sx={{ mt: 1, fontSize: 12.5 }}>
+                        {text}
+                      </Typography>
+                    ))}
+                  {isHr && (
                     <Button
                       variant="contained"
-                      color="secondary"
-                      startIcon={<Award size={16} />}
-                      onClick={() => setProbationOpen((v) => !v)}
+                      size="small"
+                      sx={{ mt: 1.5 }}
+                      disabled={busy}
+                      startIcon={<UserCheck size={14} />}
+                      onClick={handleConfirmReview}
                     >
-                      ประเมินทดลองงาน
+                      {busy ? "กำลังยืนยัน..." : "ยืนยันผลและส่งกลับ Manpower"}
                     </Button>
                   )}
-              </Stack>
+                </Paper>
+              )}
 
               {/* Reschedule Form */}
               <Collapse in={rescheduleOpen}>
@@ -570,7 +647,7 @@ export function NewHireDetailModal({
               </Collapse>
 
               {/* Probation Review Form */}
-              <Collapse in={probationOpen}>
+              <Collapse in={probationOpen && canReview}>
                 <Paper
                   component="form"
                   onSubmit={handleSubmitProbation}
@@ -578,7 +655,7 @@ export function NewHireDetailModal({
                   sx={{ p: 2, borderRadius: "18px" }}
                 >
                   <Typography sx={{ fontSize: 13.5, fontWeight: 600, mb: 1.5 }}>
-                    ส่งผลประเมินทดลองงาน (ผ่านโปร = ส่งกลับ Manpower ผ่าน Outbox)
+                    ประเมินทดลองงาน (คะแนน 1-5) · HR จะยืนยันผลอีกครั้ง
                   </Typography>
                   <Stack direction="row" spacing={1} sx={{ mb: 1.5 }}>
                     {(["pass", "extend", "fail"] as const).map((o) => (
@@ -597,7 +674,7 @@ export function NewHireDetailModal({
                       <Grid size={{ xs: 6, sm: 3 }} key={k}>
                         <TextField
                           type="number"
-                          label={k}
+                          label={SCORE_LABELS[k]}
                           size="small"
                           fullWidth
                           slotProps={{ htmlInput: { min: 1, max: 5 } }}
@@ -609,11 +686,44 @@ export function NewHireDetailModal({
                       </Grid>
                     ))}
                   </Grid>
+                  {outcome === "extend" && (
+                    <Stack direction={{ xs: "column", sm: "row" }} spacing={1.25} sx={{ mb: 1.5 }}>
+                      <TextField
+                        type="date"
+                        required
+                        size="small"
+                        label="ขยายถึงวันที่"
+                        slotProps={{ inputLabel: { shrink: true } }}
+                        value={extendUntil}
+                        onChange={(e) => setExtendUntil(e.target.value)}
+                      />
+                      <TextField
+                        required
+                        fullWidth
+                        size="small"
+                        label="เป้าหมายช่วงที่ขยาย"
+                        value={extensionGoals}
+                        onChange={(e) => setExtensionGoals(e.target.value)}
+                      />
+                    </Stack>
+                  )}
+                  {outcome === "fail" && (
+                    <TextField
+                      required
+                      fullWidth
+                      size="small"
+                      label="เหตุผลที่ไม่ผ่าน"
+                      sx={{ mb: 1.5 }}
+                      value={failReason}
+                      onChange={(e) => setFailReason(e.target.value)}
+                    />
+                  )}
                   <TextField
                     multiline
                     rows={2}
                     fullWidth
                     size="small"
+                    label="ความเห็นของหัวหน้า"
                     value={probationComment}
                     onChange={(e) => setProbationComment(e.target.value)}
                   />
@@ -622,7 +732,7 @@ export function NewHireDetailModal({
                       ยกเลิก
                     </Button>
                     <Button type="submit" size="small" variant="contained" disabled={busy}>
-                      {isHr ? "ส่งและยืนยันผลทันที" : "ส่งผลประเมิน"}
+                      ส่งผลให้ HR ยืนยัน
                     </Button>
                   </Stack>
                 </Paper>
@@ -699,6 +809,7 @@ export function NewHireDetailModal({
                             กำหนดส่ง {formatThaiDate(t.dueDate)}
                             {t.daysOverdue > 0 && ` · เกิน ${t.daysOverdue} วัน`}
                             {t.waitingFor && t.waitingFor.length > 0 && ` · รอ: ${t.waitingFor.join(", ")}`}
+                            {t.lockReason && ` · ${t.lockReason}`}
                           </Typography>
                           <TaskIssueNote task={t} />
                         </Box>
@@ -716,7 +827,7 @@ export function NewHireDetailModal({
                                 </IconButton>
                               </Tooltip>
                             )}
-                            {canCompleteTask(t, persona) && (
+                            {canCompleteTask(t, persona) && !t.lockReason && (
                               <Button
                                 size="small"
                                 variant="contained"

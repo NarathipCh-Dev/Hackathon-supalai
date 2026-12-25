@@ -46,8 +46,11 @@ import {
   canCompleteTask,
   canCreateLink,
   isOpenTask,
+  isReviewTask,
+  readinessText,
   summaryFromDetail,
   taskOwnerLabel,
+  withRealReadiness,
 } from "@/lib/taskAccess";
 import { pollWhileVisible, readView, saveView } from "@/lib/viewState";
 import {
@@ -94,6 +97,7 @@ interface SavedView {
   weeks: 6 | 12;
   hireId: string | null;
   sidebar: boolean;
+  simDays: number;
 }
 
 /** งานที่เพิ่งปิด/แจ้งปัญหา ใช้อัปเดตหน้าจอทันทีโดยไม่ต้องรอโหลดใหม่ */
@@ -129,6 +133,8 @@ export default function OnboardingApp() {
   >({});
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [simulating, setSimulating] = useState(false);
+  // วันที่จำลองล่าสุด นับจากวันนี้ (กดข้ามซ้ำแล้วเดินหน้าต่อ)
+  const [simDays, setSimDays] = useState(0);
   const [backendError, setBackendError] = useState<string | null>(null);
 
   // Modals & MUI Snackbar Toast
@@ -160,6 +166,7 @@ export default function OnboardingApp() {
     if (v.weeks === 6 || v.weeks === 12) setWeeksSpan(v.weeks);
     if (v.hireId) setSelectedHireId(v.hireId);
     // จอแคบเริ่มแบบย่อ จะได้มีที่ให้เนื้อหา
+    if (typeof v.simDays === "number") setSimDays(v.simDays);
     setSidebarExpanded(v.sidebar ?? window.innerWidth >= 1200);
     setRestored(true);
   }, []);
@@ -175,6 +182,7 @@ export default function OnboardingApp() {
       weeks: weeksSpan,
       hireId: selectedHireId,
       sidebar: sidebarExpanded,
+      simDays,
     };
     saveView(VIEW_KEY, view);
   }, [
@@ -187,6 +195,7 @@ export default function OnboardingApp() {
     weeksSpan,
     selectedHireId,
     sidebarExpanded,
+    simDays,
   ]);
 
   const showToast = useCallback((msg: string) => setToast(msg), []);
@@ -219,7 +228,7 @@ export default function OnboardingApp() {
           const [dash, hires, notifs, ...teamLists] = await Promise.all([
             api.getDashboard(persona.email),
             api.getNewHires(persona.email),
-            api.getNotifications(persona.email, 50),
+            api.getNotifications(persona.email, 200),
             ...TEAM_CODES.map((tc) =>
               api.getTeamTasks(persona.email, tc.code, true)
             ),
@@ -227,7 +236,7 @@ export default function OnboardingApp() {
           if (stale()) return;
           setMyTasks(myT);
           setDashboard(dash);
-          setNewHires(hires ?? []);
+          setNewHires((hires ?? []).map(withRealReadiness));
           setNotifications(notifs ?? []);
           const nextMap: Record<string, OnboardingTask[]> = {};
           TEAM_CODES.forEach((tc, idx) => {
@@ -257,7 +266,7 @@ export default function OnboardingApp() {
           setTeamTasksMap(nextMap);
           setNewHires(
             details
-              .map(summaryFromDetail)
+              .map((d) => withRealReadiness(summaryFromDetail(d)))
               .sort((a, b) => a.startDate.localeCompare(b.startDate))
           );
           // ข้อมูลชุดนี้เป็นของ HR เท่านั้น ห้ามค้างจากบัญชีก่อนหน้า
@@ -345,14 +354,17 @@ export default function OnboardingApp() {
     }
   }
 
-  async function handleRunDailyJobs(daysForward = 10) {
+  async function handleRunDailyJobs(step = 10) {
     setSimulating(true);
     try {
-      const targetDate = addDaysIso(daysForward);
+      // ล้างฐานข้อมูลแล้วเริ่มใหม่ = ยังไม่มีใครมีแผน ให้นับจากวันนี้อีกครั้ง
+      const base = confirmedCount === 0 ? 0 : simDays;
+      const targetDate = addDaysIso(base + step);
       const res = await api.runDailyJobs(currentPersona.email, targetDate);
+      setSimDays(base + step);
       await loadAll();
       showToast(
-        `รันงานรายวัน (${formatThaiDate(targetDate)}): เริ่มงาน ${
+        `จำลองถึงวันที่ ${formatThaiDate(targetDate)}: เริ่มงาน ${
           res.started ?? 0
         } · เตือน ${res.reminders ?? 0} · ยกระดับ ${
           Number(res.escalatedToTeamLead ?? 0) + Number(res.escalatedToHr ?? 0)
@@ -385,7 +397,7 @@ export default function OnboardingApp() {
       WORKMODE_LABELS[h.workMode] ?? h.workMode,
       STATUS_LABELS[h.status] ?? h.status,
       h.startDate,
-      String(h.readinessPct ?? 0),
+      h.readinessPct === null ? "ยังไม่มีแผน" : String(h.readinessPct),
       String(h.overdueTasks ?? 0),
     ]);
     const csv =
@@ -439,12 +451,8 @@ export default function OnboardingApp() {
     ).length;
   }, [allTeamTasks, myTasks, currentPersona.isHr]);
   const totalOverdue = useMemo(
-    () =>
-      Object.values(dashboard?.overdueByTeam ?? {}).reduce(
-        (acc, n) => acc + n,
-        0
-      ),
-    [dashboard]
+    () => allTeamTasks.filter((t) => isOpenTask(t) && t.daysOverdue > 0).length,
+    [allTeamTasks]
   );
   const onTimePct = useMemo(() => {
     const total = allTeamTasks.length;
@@ -453,148 +461,176 @@ export default function OnboardingApp() {
   }, [allTeamTasks.length, totalOverdue]);
 
   const reportView = useMemo(() => {
-    const weekDates12 = [
-      { short: "31", full: "31 ส.ค." },
-      { short: "7", full: "7 ก.ย." },
-      { short: "14", full: "14 ก.ย." },
-      { short: "21", full: "21 ก.ย." },
-      { short: "28", full: "28 ก.ย." },
-      { short: "5", full: "5 ต.ค." },
-      { short: "12", full: "12 ต.ค." },
-      { short: "19", full: "19 ต.ค." },
-      { short: "26", full: "26 ต.ค." },
-      { short: "2", full: "2 พ.ย." },
-      { short: "9", full: "9 พ.ย." },
-      { short: "16", full: "16 พ.ย." },
-    ];
-    const slice = weeksSpan === 6 ? weekDates12.slice(6) : weekDates12;
-    const totalTasks = Math.max(allTeamTasks.length, 10);
-    const liveReadiness = avgReadiness || 74;
+    // ตัวเลขการ์ดและกราฟแท่งคำนวณจากข้อมูลจริงทั้งหมด
+    // กราฟเส้นย้อนหลังเป็นข้อมูลตัวอย่าง (ระบบเพิ่งเริ่มใช้) ยกเว้นจุดสุดท้ายที่เป็นค่าปัจจุบัน
+    const today = new Date();
+    const monday = new Date(today);
+    monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+    const trend = (history: number[], live: number, baseline?: number[]) =>
+      [...history, live]
+        .map((value, i) => {
+          const d = new Date(monday);
+          d.setDate(monday.getDate() - (11 - i) * 7);
+          return {
+            label: d.toLocaleDateString("th-TH", { day: "numeric", month: "short" }),
+            value,
+            ...(baseline ? { baseline: baseline[i] } : {}),
+          };
+        })
+        .slice(-weeksSpan);
+    const SAMPLE = "ข้อมูลตัวอย่าง ยกเว้นจุดสุดท้ายคือค่าปัจจุบัน";
+
+    const planned = newHires.filter((h) => h.readinessPct !== null);
+    const readyCount = planned.filter((h) => h.readinessPct === 100).length;
+    const byTeam = (value: (list: OnboardingTask[]) => number) =>
+      TEAM_CODES.map((tc) => ({
+        key: tc.code,
+        label: tc.label,
+        sublabel: tc.label,
+        value: value(teamTasksMap[tc.code] ?? []),
+      }));
+    const shortName = (name: string) => name.split(" ")[0];
 
     if (reportMetric === "readiness") {
-      const series = [76, 78, 77, 81, 79, 82, 80, 84, 86, 89, 87, liveReadiness];
-      const base = [62, 66, 65, 68, 70, 64, 67, 71, 69, 74, 72, Math.max(40, liveReadiness - 14)];
-      const vals = weeksSpan === 6 ? series.slice(6) : series;
-      const bases = weeksSpan === 6 ? base.slice(6) : base;
       return {
-        heroLabel: "Total · ความพร้อมวันแรกเฉลี่ย",
-        heroValue: liveReadiness,
+        heroLabel: "ความพร้อมวันแรกเฉลี่ย",
+        heroValue: avgReadiness,
         heroSuffix: "%",
-        heroDelta: `+${Math.max(4, Math.round(confirmedCount * 6))}%`,
-        heroFootnote: `เทียบ ${weeksSpan} สัปดาห์ก่อนหน้า`,
-        card2: { label: "สัปดาห์สูงสุด", value: Math.max(...vals), suffix: "%", caption: "สัปดาห์ของ 2 พ.ย." },
+        heroDelta: `มีแผนแล้ว ${planned.length} คน`,
+        heroFootnote: `รอยืนยัน ${pendingCount} คน`,
+        card2: { label: "พร้อมครบ 100%", value: readyCount, suffix: " คน", caption: `จาก ${planned.length} คนที่มีแผน` },
         card3: {
           label: "เริ่มงานใน 14 วัน",
           value: dashboard?.startingIn14Days?.length ?? 0,
           suffix: " คน",
-          caption: `ยังไม่พร้อมวันแรก ${dashboard?.notReadyForDay1 ?? 0} คน`,
+          caption: `ใกล้เริ่มงานแต่ยังไม่พร้อม ${dashboard?.notReadyForDay1 ?? 0} คน`,
         },
         card4: {
-          label: "งานเฉลี่ยต่อคน",
-          value: newHires.length > 0 ? totalTasks / Math.max(confirmedCount, 1) : 18,
+          label: "งานฝ่ายสนับสนุนต่อคน",
+          value: planned.length > 0 ? allTeamTasks.length / planned.length : 0,
           decimals: 1,
           suffix: " งาน",
           caption: "ตามแผน Onboarding 119 วัน",
         },
-        areaTitle: "ความพร้อมวันแรก (Day-1 Readiness)",
-        areaSubtitle: "เส้นทึบ: ความพร้อมรวม · เส้นประ: รายการสำคัญที่ปลดล็อกวันแรก",
+        areaTitle: "แนวโน้มความพร้อมวันแรก",
+        areaSubtitle: SAMPLE,
         areaUnit: "%",
         areaMax: 100,
-        areaPoints: slice.map((w, i) => ({ label: w.full, value: vals[i], baseline: bases[i] })),
-        barTitle: "รายสัปดาห์",
-        barSubtitle: "ชี้ที่แท่งเพื่ออ่านค่าความพร้อม",
+        areaPoints: trend([76, 78, 77, 81, 79, 82, 80, 84, 86, 89, 87], avgReadiness),
+        barTitle: "ความพร้อมรายคน",
+        barSubtitle: "ข้อมูลจริง · ชี้ที่แท่งเพื่ออ่านค่า",
         barUnit: "%",
-        barItems: slice.map((w, i) => ({ key: w.short, label: w.short, sublabel: `สัปดาห์ ${w.full}`, value: vals[i] })),
+        barItems: planned.slice(0, 12).map((h) => ({
+          key: h.id,
+          label: shortName(h.name),
+          sublabel: h.name,
+          value: h.readinessPct ?? 0,
+        })),
       };
     }
 
     if (reportMetric === "tasks") {
-      const series = [18, 22, 19, 25, 21, 24, 22, 26, 28, 31, 27, Math.max(totalTasks, 16)];
-      const base = [14, 17, 15, 20, 18, 19, 17, 21, 23, 25, 22, Math.max(doneTaskCount + 6, 12)];
-      const vals = weeksSpan === 6 ? series.slice(6) : series;
-      const bases = weeksSpan === 6 ? base.slice(6) : base;
+      const open = allTeamTasks.filter(isOpenTask).length;
       return {
-        heroLabel: "Total · งานเตรียมพร้อมทั้งหมด",
+        heroLabel: "งานฝ่ายสนับสนุนทั้งหมด",
         heroValue: allTeamTasks.length,
         heroSuffix: " งาน",
         heroDelta: `เสร็จแล้ว ${doneTaskCount}`,
-        heroFootnote: `ค้างดำเนินการ ${openTaskCount} งาน`,
-        card2: { label: "งานที่เปิดอยู่", value: openTaskCount, suffix: " งาน", caption: "กระจายใน 6 ฝ่ายสนับสนุน" },
-        card3: { label: "ปิดงานแล้ว", value: doneTaskCount, suffix: " งาน", caption: "พร้อมแนบหลักฐานครบถ้วน" },
+        heroFootnote: `ค้างดำเนินการ ${open} งาน`,
+        card2: { label: "งานที่เปิดอยู่", value: open, suffix: " งาน", caption: "รวม 6 ฝ่ายสนับสนุน" },
+        card3: { label: "ปิดงานแล้ว", value: doneTaskCount, suffix: " งาน", caption: "ปิดโดยผู้รับผิดชอบ" },
         card4: {
           label: "งานเกินกำหนด",
           value: totalOverdue,
           suffix: " งาน",
-          caption: totalOverdue === 0 ? "ทุกฝ่ายอยู่ใน SLA" : "ระบบแจ้งเตือนยกระดับแล้ว",
+          caption: totalOverdue === 0 ? "ไม่มีงานเลยกำหนด" : "ระบบแจ้งหัวหน้าฝ่าย แล้วยกระดับถึง HR",
         },
-        areaTitle: "ปริมาณงานเตรียมพร้อมทุกฝ่าย",
-        areaSubtitle: "เส้นทึบ: งานที่จ่ายออก · เส้นประ: งานที่ปิดเสร็จตามกำหนด",
+        areaTitle: "แนวโน้มจำนวนงาน",
+        areaSubtitle: SAMPLE,
         areaUnit: "",
         areaMax: undefined,
-        areaPoints: slice.map((w, i) => ({ label: w.full, value: vals[i], baseline: bases[i] })),
-        barTitle: "รายสัปดาห์",
-        barSubtitle: "ชี้ที่แท่งเพื่ออ่านจำนวนงาน",
+        areaPoints: trend([18, 22, 19, 25, 21, 24, 22, 26, 28, 31, 27], allTeamTasks.length),
+        barTitle: "งานค้างแยกตามฝ่าย",
+        barSubtitle: "ข้อมูลจริง · ชี้ที่แท่งเพื่ออ่านค่า",
         barUnit: " งาน",
-        barItems: slice.map((w, i) => ({ key: w.short, label: w.short, sublabel: `สัปดาห์ ${w.full}`, value: vals[i] })),
+        barItems: byTeam((list) => list.filter(isOpenTask).length),
       };
     }
 
     if (reportMetric === "ontime") {
-      const series = [88, 91, 89, 93, 92, 90, 94, 95, 93, 96, 95, onTimePct];
-      const vals = weeksSpan === 6 ? series.slice(6) : series;
       return {
-        heroLabel: "Total · อัตราปิดงานตรงเวลา",
+        heroLabel: "งานที่ไม่เลยกำหนด",
         heroValue: onTimePct,
         heroSuffix: "%",
-        heroDelta: "+6%",
-        heroFootnote: `เทียบ ${weeksSpan} สัปดาห์ก่อนหน้า`,
-        card2: { label: "สูงสุดในรอบ", value: Math.max(...vals), suffix: "%", caption: "มาตรฐาน SLA องค์กร ≥ 90%" },
-        card3: { label: "แจ้งเตือนที่ส่งแล้ว", value: notifications.length, suffix: " ครั้ง", caption: "เตือนอัตโนมัติก่อนครบ 3 วัน" },
-        card4: { label: "ค้างเกิน SLA", value: totalOverdue, suffix: " งาน", caption: "ยกระดับอัตโนมัติถึงหัวหน้า/HR" },
-        areaTitle: "อัตราการทำงานตรงเวลา (On-time SLA)",
-        areaSubtitle: "วัดจากสัดส่วนงานที่ไม่เกินวันครบกำหนดในทุกฝ่าย",
+        heroDelta: `เลยกำหนด ${totalOverdue}`,
+        heroFootnote: `จาก ${allTeamTasks.length} งานฝ่ายสนับสนุน`,
+        card2: { label: "ปิดงานแล้ว", value: doneTaskCount, suffix: " งาน", caption: `จากทั้งหมด ${allTeamTasks.length} งาน` },
+        card3: { label: "แจ้งเตือนที่สร้างแล้ว", value: notifications.length, suffix: " รายการ", caption: "เตือนอัตโนมัติก่อนครบกำหนด 3 วัน" },
+        card4: { label: "งานเกินกำหนด", value: totalOverdue, suffix: " งาน", caption: "ยกระดับอัตโนมัติถึงหัวหน้า/HR" },
+        areaTitle: "แนวโน้มงานตรงเวลา",
+        areaSubtitle: SAMPLE,
         areaUnit: "%",
         areaMax: 100,
-        areaPoints: slice.map((w, i) => ({ label: w.full, value: vals[i] })),
-        barTitle: "รายสัปดาห์",
-        barSubtitle: "ชี้ที่แท่งเพื่ออ่านค่า SLA",
-        barUnit: "%",
-        barItems: slice.map((w, i) => ({ key: w.short, label: w.short, sublabel: `สัปดาห์ ${w.full}`, value: vals[i] })),
+        areaPoints: trend([88, 91, 89, 93, 92, 90, 94, 95, 93, 96, 95], onTimePct),
+        barTitle: "งานเลยกำหนดแยกตามฝ่าย",
+        barSubtitle: "ข้อมูลจริง · ชี้ที่แท่งเพื่ออ่านค่า",
+        barUnit: " งาน",
+        barItems: byTeam((list) => list.filter((t) => isOpenTask(t) && t.daysOverdue > 0).length),
       };
     }
 
-    const series = [52, 58, 63, 66, 71, 74, 78, 82, 85, 89, 92, Math.max(75, liveReadiness + 12)];
-    const vals = weeksSpan === 6 ? series.slice(6) : series;
+    const progress = planned.map((h) => {
+      const list = allTeamTasks.filter((t) => t.newHireId === h.id);
+      const done = list.filter((t) => t.status === "done" || t.status === "skipped").length;
+      return {
+        key: h.id,
+        label: shortName(h.name),
+        sublabel: h.name,
+        value: list.length ? Math.round((done / list.length) * 100) : 0,
+      };
+    });
+    const avgProgress = progress.length
+      ? Math.round(progress.reduce((sum, x) => sum + x.value, 0) / progress.length)
+      : 0;
     return {
-      heroLabel: "Total · พนักงานในแผน 119 วัน",
+      heroLabel: "พนักงานใหม่ในระบบ",
       heroValue: newHires.length,
       heroSuffix: " คน",
       heroDelta: `รอยืนยัน ${pendingCount}`,
-      heroFootnote: `ยืนยันสร้างแผนแล้ว ${confirmedCount} คน`,
+      heroFootnote: `มีแผนแล้ว ${planned.length} คน`,
       card2: { label: "ใกล้ครบทดลองงาน", value: dashboard?.probationDueIn14Days ?? 0, suffix: " คน", caption: "ภายใน 14 วันข้างหน้า" },
-      card3: { label: "แจ้งเตือนความรู้สึก", value: dashboard?.moodAlerts ?? 0, suffix: " เคส", caption: "ติดตาม Pulse check อัตโนมัติ" },
-      card4: { label: "เชื่อมต่อ Manpower", value: dashboard?.integrationFailures ?? 0, suffix: " err", caption: "Inbox / Outbox ปกติ 100%" },
-      areaTitle: "ความก้าวหน้าแผน 119 วัน (Day 1 → Pass Probation)",
-      areaSubtitle: "ค่าเฉลี่ยความคืบหน้าตั้งแต่ Preboarding จนถึงประเมินผ่านโปร",
+      card3: {
+        label: "ผ่านทดลองงานแล้ว",
+        value: newHires.filter((h) => h.status === "passed").length,
+        suffix: " คน",
+        caption: "ส่งผลกลับ Manpower อัตโนมัติ",
+      },
+      card4: {
+        label: "เชื่อมต่อ Manpower ผิดพลาด",
+        value: dashboard?.integrationFailures ?? 0,
+        suffix: " รายการ",
+        caption: dashboard?.integrationFailures ? "มีรายการที่ต้องตรวจสอบ" : "ไม่มีข้อผิดพลาด",
+      },
+      areaTitle: "แนวโน้มความคืบหน้าแผน 119 วัน",
+      areaSubtitle: SAMPLE,
       areaUnit: "%",
       areaMax: 100,
-      areaPoints: slice.map((w, i) => ({ label: w.full, value: vals[i] })),
-      barTitle: "รายสัปดาห์",
-      barSubtitle: "ชี้ที่แท่งเพื่อดูความคืบหน้า",
+      areaPoints: trend([52, 58, 63, 66, 71, 74, 78, 82, 85, 89, 92], avgProgress),
+      barTitle: "งานที่เสร็จรายคน",
+      barSubtitle: "ข้อมูลจริง (งานฝ่ายสนับสนุน) · ชี้ที่แท่งเพื่ออ่านค่า",
       barUnit: "%",
-      barItems: slice.map((w, i) => ({ key: w.short, label: w.short, sublabel: `สัปดาห์ ${w.full}`, value: vals[i] })),
+      barItems: progress.slice(0, 12),
     };
   }, [
     reportMetric,
     weeksSpan,
     avgReadiness,
-    allTeamTasks.length,
+    allTeamTasks,
+    teamTasksMap,
     doneTaskCount,
-    openTaskCount,
     totalOverdue,
     onTimePct,
-    newHires.length,
-    confirmedCount,
+    newHires,
     pendingCount,
     dashboard,
     notifications.length,
@@ -639,11 +675,6 @@ export default function OnboardingApp() {
   );
   const handleOpenSearch = useCallback(() => setSearchOpen(true), []);
   const handleOpenImport = useCallback(() => setImportOpen(true), []);
-  const handleRunDailyJobs10 = useCallback(
-    () => handleRunDailyJobs(10),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [currentPersona.email]
-  );
 
   return (
     <Box
@@ -819,7 +850,7 @@ export default function OnboardingApp() {
                     <Stack direction="row" alignItems="center" spacing={1} sx={{ mt: 2.5 }}>
                       <Chip
                         size="small"
-                        label={`↗ ${reportView.heroDelta}`}
+                        label={reportView.heroDelta}
                         sx={{
                           height: 22,
                           fontSize: 11.5,
@@ -1064,7 +1095,7 @@ export default function OnboardingApp() {
                               พร้อมวันแรก
                             </Typography>
                             <Typography className="tabular-nums" sx={{ fontSize: 11, fontWeight: 600 }}>
-                              {h.readinessPct ?? 0}%
+                              {readinessText(h)}
                             </Typography>
                           </Stack>
                           <LinearProgress
@@ -1193,7 +1224,7 @@ export default function OnboardingApp() {
                         <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.5, fontSize: 11.5 }}>
                           <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>ความพร้อมวันแรก</Typography>
                           <Typography className="tabular-nums" sx={{ fontSize: 11.5, fontWeight: 600 }}>
-                            {h.readinessPct ?? 0}%
+                            {readinessText(h)}
                           </Typography>
                         </Stack>
                         <LinearProgress
@@ -1349,6 +1380,7 @@ export default function OnboardingApp() {
                               กำหนดส่ง {formatThaiDate(t.dueDate)}
                               {t.daysOverdue > 0 && ` · เกิน ${t.daysOverdue} วัน`}
                               {blocked && ` · รอ: ${t.waitingFor!.join(", ")}`}
+                              {t.lockReason && ` · ${t.lockReason}`}
                             </Typography>
                             <TaskIssueNote task={t} />
                           </Box>
@@ -1365,7 +1397,16 @@ export default function OnboardingApp() {
                                   ลิงก์ทำเสร็จ
                                 </Button>
                               )}
-                              {canCompleteTask(t, currentPersona) ? (
+                              {isReviewTask(t) && canCompleteTask(t, currentPersona) && (
+                                <Button
+                                  size="small"
+                                  variant="contained"
+                                  onClick={() => t.newHireId && setSelectedHireId(t.newHireId)}
+                                >
+                                  เปิดหน้าประเมิน
+                                </Button>
+                              )}
+                              {canCompleteTask(t, currentPersona) && !t.lockReason ? (
                                 <Button
                                   size="small"
                                   variant="contained"
@@ -1374,7 +1415,8 @@ export default function OnboardingApp() {
                                   ปิดงาน / แจ้งปัญหา
                                 </Button>
                               ) : (
-                                currentPersona.isHr && (
+                                (currentPersona.isHr ||
+                                  (canCompleteTask(t, currentPersona) && !isReviewTask(t))) && (
                                   <Button
                                     size="small"
                                     variant="outlined"
@@ -1444,7 +1486,9 @@ export default function OnboardingApp() {
         task={completingTask}
         demoUser={currentPersona.email}
         issueOnly={Boolean(
-          completingTask && !canCompleteTask(completingTask, currentPersona)
+          completingTask &&
+            (Boolean(completingTask.lockReason) ||
+              !canCompleteTask(completingTask, currentPersona))
         )}
         onClose={() => setCompletingTask(null)}
         onDone={handleTaskDone}

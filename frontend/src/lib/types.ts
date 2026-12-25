@@ -60,6 +60,8 @@ export interface OnboardingTask {
   completedAt: string | null;
   waitingFor: string[] | null;
   openIssue: string | null;
+  /** เหตุผลที่ยังกดทำเสร็จไม่ได้ (null = กดได้) */
+  lockReason?: string | null;
   newHireId?: string;
   newHire?: string;
   startDate?: string;
@@ -92,6 +94,17 @@ export interface NewHireDetail {
     pct: number;
     done: number;
     total: number;
+  } | null;
+  /** ผลประเมินที่หัวหน้าส่งแล้ว รอ HR ยืนยัน */
+  pendingReview?: {
+    id: string;
+    outcome: "pass" | "extend" | "fail";
+    comment: string | null;
+    extendUntil: string | null;
+    extensionGoals: string | null;
+    failReason: string | null;
+    reviewer: string | null;
+    scores: Array<{ name: string; score: number }> | null;
   } | null;
   milestones: Array<{
     code: string;
