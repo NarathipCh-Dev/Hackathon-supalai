@@ -518,7 +518,7 @@ export default function OnboardingApp() {
         areaMax: 100,
         areaPoints: trend([76, 78, 77, 81, 79, 82, 80, 84, 86, 89, 87], avgReadiness),
         barTitle: "ความพร้อมรายคน",
-        barSubtitle: "ข้อมูลจริง · ชี้ที่แท่งเพื่ออ่านค่า",
+        barSubtitle: "ข้อมูลจริง · นับเฉพาะงานสำคัญวันแรก",
         barUnit: "%",
         barItems: planned.slice(0, 12).map((h) => ({
           key: h.id,
@@ -959,7 +959,7 @@ export default function OnboardingApp() {
                       ความคืบหน้าพนักงานใหม่รายคน
                     </Typography>
                     <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-                      เปรียบเทียบความพร้อมวันแรกกับกำหนดเริ่มงาน · รายการที่มีงานค้างจะแสดงจุดสีแดง
+                      พร้อมวันแรก นับเฉพาะงานที่ติดป้าย "สำคัญวันแรก" · งานทั้งแผน นับครบ 119 วัน
                     </Typography>
                   </Box>
                   <Stack direction="row" spacing={1}>
@@ -1116,6 +1116,11 @@ export default function OnboardingApp() {
                               },
                             }}
                           />
+                          {Boolean(h.tasksTotal) && (
+                            <Typography className="tabular-nums" sx={{ mt: 0.5, fontSize: 11, color: "text.secondary" }}>
+                              งานทั้งแผน {h.tasksDone}/{h.tasksTotal}
+                            </Typography>
+                          )}
                         </Box>
 
                         <Stack
@@ -1241,6 +1246,11 @@ export default function OnboardingApp() {
                             },
                           }}
                         />
+                        {Boolean(h.tasksTotal) && (
+                          <Typography className="tabular-nums" sx={{ mt: 0.5, fontSize: 11, color: "text.secondary" }}>
+                            งานทั้งแผน {h.tasksDone}/{h.tasksTotal}
+                          </Typography>
+                        )}
                       </Box>
 
                       {currentPersona.isHr && h.status === "pending_confirmation" && (

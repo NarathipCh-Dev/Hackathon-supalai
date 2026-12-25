@@ -1153,7 +1153,12 @@ LANGUAGE sql STABLE AS $$
            'id', o.id, 'name', onboarding.hire_display_name(o.id), 'employmentType', o.employment_type,
            'workMode', o.work_mode, 'status', o.status, 'startDate', o.start_date, 'dayNo', o.day_no,
            'position', p.name_th, 'orgUnit', ou.name_th, 'manager', m.display_name,
-           'readinessPct', o.readiness_pct, 'docsOk', o.docs_ok, 'docsTotal', o.docs_total,
+           'readinessPct', o.readiness_pct,
+           'tasksDone', (SELECT count(*) FROM onboarding.tasks t JOIN onboarding.onboarding_plans pl ON pl.id = t.plan_id
+                          WHERE t.new_hire_id = o.id AND pl.status IN ('active', 'closed') AND t.status IN ('done', 'skipped')),
+           'tasksTotal', (SELECT count(*) FROM onboarding.tasks t JOIN onboarding.onboarding_plans pl ON pl.id = t.plan_id
+                           WHERE t.new_hire_id = o.id AND pl.status IN ('active', 'closed') AND t.status <> 'cancelled'),
+           'docsOk', o.docs_ok, 'docsTotal', o.docs_total,
            'overdueTasks', o.overdue_tasks, 'lastMood', o.last_mood, 'moodDropFlag', o.mood_drop_flag,
            'isUrgent', h.is_urgent_plan) ORDER BY o.start_date), '[]'::jsonb)
   FROM onboarding.v_new_hire_overview o
