@@ -76,6 +76,8 @@ interface Props {
     status: "done" | "blocked";
     openIssue: string | null;
   } | null;
+  /** สั่งเปิดแท็บ (เปลี่ยน object ทุกครั้งที่สั่ง) */
+  focusTab: { tab: "tasks" | "documents" } | null;
   onClose: () => void;
   onChanged: (toastMessage: string) => void;
   onOpenTaskComplete: (task: OnboardingTask) => void;
@@ -86,6 +88,7 @@ export function NewHireDetailModal({
   hireId,
   persona,
   taskPatch,
+  focusTab,
   onClose,
   onChanged,
   onOpenTaskComplete,
@@ -127,6 +130,10 @@ export function NewHireDetailModal({
   const [busy, setBusy] = useState(false);
 
   const loadSeq = useRef(0);
+
+  useEffect(() => {
+    if (focusTab) setSubTab(focusTab.tab);
+  }, [focusTab]);
 
   useEffect(() => {
     if (!hireId) return;
@@ -303,6 +310,9 @@ export function NewHireDetailModal({
   }
 
   const taskCount = countTasks(detail?.tasks ?? null);
+  const day1Tasks = (detail?.tasks ?? []).filter(
+    (t) => t.blocksDay1 && !["cancelled", "skipped"].includes(t.status)
+  );
   const waitingDocs = (detail?.documents ?? []).filter((d) =>
     ["submitted", "under_review"].includes(d.status)
   ).length;
@@ -471,6 +481,42 @@ export function NewHireDetailModal({
                   </Paper>
                 </Grid>
               </Grid>
+
+              {/* งานที่ต้องเสร็จก่อนวันแรก: ที่มาของ % ความพร้อม */}
+              {day1Tasks.length > 0 && (
+                <Paper variant="outlined" sx={{ p: 2, borderRadius: "18px" }}>
+                  <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>
+                    ต้องเสร็จก่อนวันแรก ({day1Tasks.filter((t) => t.status === "done").length}/
+                    {day1Tasks.length})
+                  </Typography>
+                  <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>
+                    หลอดความพร้อมนับเฉพาะงานเหล่านี้ เอกสารของน้องนับอยู่ในงานทั้งแผน
+                  </Typography>
+                  <Stack spacing={0.75} sx={{ mt: 1.25 }}>
+                    {day1Tasks.map((t) => (
+                      <Stack key={t.id} direction="row" alignItems="center" spacing={1}>
+                        {t.status === "done" ? (
+                          <CheckCircle2 size={15} color="#C89B3C" style={{ flexShrink: 0 }} />
+                        ) : (
+                          <Clock size={15} color="#94A3B8" style={{ flexShrink: 0 }} />
+                        )}
+                        <Typography
+                          sx={{
+                            flex: 1,
+                            fontSize: 12.5,
+                            color: t.status === "done" ? "text.secondary" : "text.primary",
+                          }}
+                        >
+                          {t.title}
+                        </Typography>
+                        <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>
+                          {taskOwnerLabel(t)}
+                        </Typography>
+                      </Stack>
+                    ))}
+                  </Stack>
+                </Paper>
+              )}
 
               {/* PDPA Card */}
               <Paper

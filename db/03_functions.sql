@@ -1247,6 +1247,16 @@ LANGUAGE sql STABLE AS $$
                           WHERE t.new_hire_id = o.id AND pl.status IN ('active', 'closed') AND t.status IN ('done', 'skipped')),
            'tasksTotal', (SELECT count(*) FROM onboarding.tasks t JOIN onboarding.onboarding_plans pl ON pl.id = t.plan_id
                            WHERE t.new_hire_id = o.id AND pl.status IN ('active', 'closed') AND t.status <> 'cancelled'),
+           -- งานที่ยังขาดของ "ความพร้อมวันแรก" + เรื่องที่ HR ต้องดู ของแต่ละคน
+           'day1Open', (SELECT coalesce(jsonb_agg(jsonb_build_object('title', t.title_th, 'ownerType', t.owner_type, 'team', st.code)
+                                                  ORDER BY t.due_date), '[]'::jsonb)
+                        FROM onboarding.tasks t JOIN onboarding.onboarding_plans pl ON pl.id = t.plan_id AND pl.status = 'active'
+                        LEFT JOIN onboarding.support_teams st ON st.id = t.owner_team_id
+                        WHERE t.new_hire_id = o.id AND t.blocks_day1 AND t.status IN ('pending', 'in_progress', 'blocked')),
+           'docsWaiting', (SELECT count(*) FROM onboarding.new_hire_documents d
+                            WHERE d.new_hire_id = o.id AND d.status IN ('submitted', 'under_review')),
+           'issues', (SELECT count(*) FROM onboarding.tasks t JOIN onboarding.onboarding_plans pl ON pl.id = t.plan_id AND pl.status = 'active'
+                       WHERE t.new_hire_id = o.id AND t.status = 'blocked'),
            'docsOk', o.docs_ok, 'docsTotal', o.docs_total,
            'overdueTasks', o.overdue_tasks, 'lastMood', o.last_mood, 'moodDropFlag', o.mood_drop_flag,
            'isUrgent', h.is_urgent_plan) ORDER BY o.start_date), '[]'::jsonb)
@@ -1391,6 +1401,51 @@ LANGUAGE sql STABLE AS $$
                  WHERE nb.new_hire_id = h.id AND nb.status <> 'not_eligible'))
   FROM onboarding.new_hires h
   WHERE h.id = p_hire AND h.deleted_at IS NULL;
+$$;
+
+-- แจ้งเตือนของผู้ใช้คนหนึ่ง (HR เห็นของทุกฝ่าย, คนอื่นเห็นเฉพาะของตัวเอง/ทีมตัวเอง)
+--   mine = ส่งถึงฉันหรือทีมฉัน, open = เรื่องนั้นยังไม่เสร็จ, ref = เรื่องเดียวกันใช้ค่าเดียวกัน (ไว้นับไม่ซ้ำ)
+CREATE OR REPLACE FUNCTION onboarding.api_notifications(p_limit int, p_user uuid) RETURNS jsonb
+LANGUAGE sql STABLE AS $$
+  WITH base AS (
+    SELECT n.*,
+           (n.recipient_user_id = p_user
+            OR n.recipient_team_id IN (SELECT team_id FROM onboarding.support_team_members WHERE user_id = p_user)) IS TRUE AS mine,
+           CASE WHEN n.template_code = 'DOC_SUBMITTED' THEN split_part(n.dedupe_key, ':', 2)::uuid END AS doc_id,
+           CASE WHEN n.dedupe_key LIKE 'started:%' OR n.dedupe_key LIKE 'probation:%'
+                THEN split_part(n.dedupe_key, ':', 2)::uuid END AS hire_id
+    FROM onboarding.notifications n
+    WHERE n.recipient_new_hire_id IS NULL
+  ), rows AS (
+    SELECT b.*, su.display_name AS to_user, st.code AS to_team, dt.code AS doc_code, dt.name_th AS doc_name,
+           coalesce(t.new_hire_id, d.new_hire_id, b.hire_id) AS ref_hire,
+           CASE WHEN t.id IS NOT NULL THEN t.status IN ('pending', 'in_progress', 'blocked')
+                                           AND (b.template_code <> 'TASK_ISSUE' OR t.status = 'blocked')
+                WHEN d.id IS NOT NULL THEN d.status IN ('submitted', 'under_review')
+                                           AND split_part(b.dedupe_key, ':', 3) = f.version_no::text
+                WHEN b.template_code = 'PROBATION_REMINDER' THEN h.status IN ('onboarding', 'probation_extended')
+                ELSE false END AS is_open
+    FROM base b
+    LEFT JOIN onboarding.staff_users su ON su.id = b.recipient_user_id
+    LEFT JOIN onboarding.support_teams st ON st.id = b.recipient_team_id
+    LEFT JOIN onboarding.tasks t ON t.id = b.related_task_id
+    LEFT JOIN onboarding.new_hire_documents d ON d.id = b.doc_id
+    LEFT JOIN onboarding.document_types dt ON dt.id = d.document_type_id
+    LEFT JOIN onboarding.document_files f ON f.new_hire_document_id = d.id AND f.is_current AND f.deleted_at IS NULL
+    LEFT JOIN onboarding.new_hires h ON h.id = b.hire_id
+    WHERE b.mine OR onboarding.is_hr(p_user)
+    -- เรื่องที่ฉันยังต้องทำขึ้นก่อนเสมอ ไม่ให้ตกจาก limit
+    ORDER BY (b.mine AND (t.status IN ('pending', 'in_progress', 'blocked') OR d.status IN ('submitted', 'under_review'))) DESC NULLS LAST,
+             b.created_at DESC
+    LIMIT p_limit)
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+           'id', id, 'template', template_code, 'channel', channel, 'status', status, 'toUser', to_user, 'toTeam', to_team,
+           'payload', payload, 'createdAt', created_at, 'sentAt', sent_at, 'mine', mine, 'open', is_open,
+           'newHireId', ref_hire, 'newHireName', onboarding.hire_display_name(ref_hire),
+           'area', CASE WHEN doc_id IS NOT NULL THEN 'documents' WHEN ref_hire IS NOT NULL THEN 'tasks' END,
+           'ref', coalesce(related_task_id::text, doc_id::text, id::text))
+         ORDER BY created_at DESC), '[]'::jsonb)
+  FROM rows;
 $$;
 
 CREATE OR REPLACE FUNCTION onboarding.api_notifications(p_limit int) RETURNS jsonb

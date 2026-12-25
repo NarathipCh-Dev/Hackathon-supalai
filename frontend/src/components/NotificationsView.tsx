@@ -28,9 +28,11 @@ import {
   Users,
 } from "lucide-react";
 import { formatThaiDate } from "@/lib/api";
+import { countTodo } from "@/lib/taskAccess";
 import type { NotificationItem } from "@/lib/types";
 import { LiquidSegmentedControl } from "@/components/LiquidSegmentedControl";
 
+type Scope = "todo" | "mine" | "all";
 type NotifFilter = "all" | "urgent" | "assigned" | "milestone";
 
 interface FormattedNotif {
@@ -204,6 +206,7 @@ function formatThaiTime(iso: string | null | undefined): string {
 
 interface NotificationsViewProps {
   notifications: NotificationItem[];
+  onOpenHire: (hireId: string, tab: "tasks" | "documents") => void;
   isHr: boolean;
   simulating: boolean;
   onRunDailyJobs: () => void;
@@ -211,6 +214,7 @@ interface NotificationsViewProps {
 
 export const NotificationsView = React.memo(function NotificationsView({
   notifications,
+  onOpenHire,
   isHr,
   simulating,
   onRunDailyJobs,
@@ -220,10 +224,24 @@ export const NotificationsView = React.memo(function NotificationsView({
   const [filter, setFilter] = useState<NotifFilter>("all");
   const [visibleCount, setVisibleCount] = useState(15);
 
-  const formattedList = useMemo(
-    () => notifications.map((raw) => ({ raw, view: formatNotification(raw) })),
-    [notifications]
-  );
+  const [scope, setScope] = useState<Scope>("todo");
+  const todoCount = useMemo(() => countTodo(notifications), [notifications]);
+
+  const formattedList = useMemo(() => {
+    const seen = new Set<string>();
+    return notifications
+      .filter((n) => {
+        if (scope === "all") return true;
+        if (!n.mine) return false;
+        if (scope === "mine") return true;
+        // เรื่องเดียวเตือนหลายครั้ง แสดงครั้งล่าสุดครั้งเดียว
+        const key = n.ref ?? n.id;
+        if (!n.open || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .map((raw) => ({ raw, view: formatNotification(raw) }));
+  }, [notifications, scope]);
 
   const counts = useMemo(() => {
     let urgent = 0;
@@ -264,10 +282,12 @@ export const NotificationsView = React.memo(function NotificationsView({
             variant="h1"
             sx={{ fontSize: 30, color: isDark ? "#FFF" : "#0D2545" }}
           >
-            แจ้งเตือนอัตโนมัติ
+            แจ้งเตือน
           </Typography>
           <Typography sx={{ mt: 0.5, fontSize: 13.5, color: "text.secondary" }}>
-            เตือนก่อนครบกำหนด 3 วัน · เลยกำหนดแจ้งหัวหน้าฝ่าย (L1) · ค้างเกิน 2 วันยกระดับถึง HR (L2)
+            {todoCount > 0
+              ? `มี ${todoCount} เรื่องที่รอคุณจัดการ กดที่รายการเพื่อไปทำได้เลย`
+              : "ไม่มีเรื่องค้างของคุณ"}
           </Typography>
         </Box>
 
@@ -287,6 +307,22 @@ export const NotificationsView = React.memo(function NotificationsView({
 
       <Box>
         <LiquidSegmentedControl
+          value={scope}
+          onChange={(next) => {
+            setScope(next);
+            setVisibleCount(15);
+          }}
+          options={[
+            { id: "todo" as Scope, label: `ต้องทำ (${todoCount})` },
+            { id: "mine" as Scope, label: "ส่งถึงฉันทั้งหมด" },
+            ...(isHr ? [{ id: "all" as Scope, label: "ของทุกฝ่าย" }] : []),
+          ]}
+        />
+      </Box>
+
+      <Box>
+        <LiquidSegmentedControl
+          size="sm"
           value={filter}
           onChange={(next) => {
             setFilter(next);
@@ -319,10 +355,10 @@ export const NotificationsView = React.memo(function NotificationsView({
               <Bell size={22} />
             </Box>
             <Typography sx={{ mt: 1.5, fontSize: 15, fontWeight: 600 }}>
-              ยังไม่มีการแจ้งเตือนในหมวดนี้
+              {scope === "todo" ? "ไม่มีเรื่องค้างในหมวดนี้" : "ยังไม่มีการแจ้งเตือนในหมวดนี้"}
             </Typography>
             <Typography sx={{ mt: 0.5, fontSize: 12.5, color: "text.secondary" }}>
-              ลองกดปุ่ม &ldquo;รันงานรายวัน (+10 วัน)&rdquo; เพื่อจำลองระบบเตือนงานใกล้ครบกำหนดและยกระดับงานค้าง
+              ระบบเตือนก่อนครบกำหนด 3 วัน เลยกำหนดแจ้งหัวหน้าฝ่าย และค้างเกิน 2 วันแจ้ง HR
             </Typography>
           </Stack>
         ) : (
@@ -424,9 +460,20 @@ export const NotificationsView = React.memo(function NotificationsView({
                               <User size={12} color="#C89B3C" style={{ marginLeft: 6 }} />
                             )
                           }
-                          label={`ถึง: ${recipient}`}
+                          label={raw.mine ? `ถึงคุณ (${recipient})` : `ถึง: ${recipient}`}
                           sx={{ height: 24, fontSize: 11.5, fontWeight: 500 }}
                         />
+                        {raw.newHireName && (
+                          <Chip
+                            size="small"
+                            variant="outlined"
+                            label={`พนักงาน: ${raw.newHireName}`}
+                            sx={{ height: 24, fontSize: 11.5, fontWeight: 500 }}
+                          />
+                        )}
+                        {raw.area && raw.open === false && (
+                          <Chip size="small" label="เสร็จแล้ว" sx={{ height: 24, fontSize: 11.5 }} />
+                        )}
                         {view.dueText && (
                           <Chip
                             size="small"
@@ -453,18 +500,31 @@ export const NotificationsView = React.memo(function NotificationsView({
                     </Stack>
                   </Stack>
 
-                  <Typography
-                    className="tabular-nums"
-                    sx={{
-                      flexShrink: 0,
-                      fontSize: 11.5,
-                      color: "text.secondary",
-                      pl: { xs: 7, sm: 0 },
-                      textAlign: { sm: "right" },
-                    }}
+                  <Stack
+                    spacing={1}
+                    alignItems={{ xs: "flex-start", sm: "flex-end" }}
+                    sx={{ flexShrink: 0, pl: { xs: 7, sm: 0 } }}
                   >
-                    {formatThaiTime(raw.createdAt)}
-                  </Typography>
+                    <Typography
+                      className="tabular-nums"
+                      sx={{ fontSize: 11.5, color: "text.secondary" }}
+                    >
+                      {formatThaiTime(raw.createdAt)}
+                    </Typography>
+                    {raw.newHireId && raw.area && (
+                      <Button
+                        size="small"
+                        variant={raw.mine && raw.open ? "contained" : "outlined"}
+                        onClick={() => onOpenHire(raw.newHireId!, raw.area!)}
+                      >
+                        {raw.area === "documents"
+                          ? raw.open
+                            ? "ตรวจเอกสาร"
+                            : "ดูเอกสาร"
+                          : "ดูงาน"}
+                      </Button>
+                    )}
+                  </Stack>
                 </Stack>
               </React.Fragment>
             );
