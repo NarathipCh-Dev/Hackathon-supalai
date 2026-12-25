@@ -23,11 +23,12 @@ import { LiquidSegmentedControl } from "@/components/LiquidSegmentedControl";
 
 interface Props {
   open: boolean;
+  demoUser: string;
   onClose: () => void;
   onImported: (message: string) => void;
 }
 
-export function ImportHireModal({ open, onClose, onImported }: Props) {
+export function ImportHireModal({ open, demoUser, onClose, onImported }: Props) {
   const [mode, setMode] = useState<"samples" | "custom">("samples");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +54,7 @@ export function ImportHireModal({ open, onClose, onImported }: Props) {
     try {
       const res = await fetch("/api/manpower", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Demo-User": demoUser },
         body: JSON.stringify({ mode: "samples" }),
       });
       const data = await res.json();
@@ -83,7 +84,7 @@ export function ImportHireModal({ open, onClose, onImported }: Props) {
       };
       const res = await fetch("/api/manpower", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Demo-User": demoUser },
         body: JSON.stringify({ mode: "custom", payload }),
       });
       const data = await res.json();

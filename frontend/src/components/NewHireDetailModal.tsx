@@ -34,6 +34,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { api, formatThaiDate } from "@/lib/api";
+import { TaskIssueNote } from "@/components/TaskIssueNote";
 import { LiquidSegmentedControl } from "@/components/LiquidSegmentedControl";
 import {
   BENEFIT_STATUS_LABELS,
@@ -56,7 +57,11 @@ import { pollWhileVisible } from "@/lib/viewState";
 interface Props {
   hireId: string | null;
   persona: DemoPersona;
-  taskPatch: { taskId: string; status: "done" | "blocked" } | null;
+  taskPatch: {
+    taskId: string;
+    status: "done" | "blocked";
+    openIssue: string | null;
+  } | null;
   onClose: () => void;
   onChanged: (toastMessage: string) => void;
   onOpenTaskComplete: (task: OnboardingTask) => void;
@@ -166,7 +171,9 @@ export function NewHireDetailModal({
           ...prev,
           tasks:
             prev.tasks?.map((t) =>
-              t.id === taskPatch.taskId ? { ...t, status: taskPatch.status } : t
+              t.id === taskPatch.taskId
+                ? { ...t, status: taskPatch.status, openIssue: taskPatch.openIssue }
+                : t
             ) ?? null,
         }
     );
@@ -693,6 +700,7 @@ export function NewHireDetailModal({
                             {t.daysOverdue > 0 && ` · เกิน ${t.daysOverdue} วัน`}
                             {t.waitingFor && t.waitingFor.length > 0 && ` · รอ: ${t.waitingFor.join(", ")}`}
                           </Typography>
+                          <TaskIssueNote task={t} />
                         </Box>
 
                         {isOpenTask(t) && (

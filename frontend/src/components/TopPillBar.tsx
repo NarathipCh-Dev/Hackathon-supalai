@@ -595,15 +595,17 @@ export const TopPillBar = React.memo(function TopPillBar({
           </Popover>
 
           {/* 5. Primary CTA "+ รับพนักงาน" */}
-          <Button
-            variant="contained"
-            color="primary"
-            startIcon={<Plus size={16} strokeWidth={2.2} />}
-            onClick={onOpenImportModal}
-            sx={{ height: 40, px: 2.25, fontSize: 13, flexShrink: 0 }}
-          >
-            รับพนักงาน
-          </Button>
+          {currentPersona.isHr && (
+            <Button
+              variant="contained"
+              color="primary"
+              startIcon={<Plus size={16} strokeWidth={2.2} />}
+              onClick={onOpenImportModal}
+              sx={{ height: 40, px: 2.25, fontSize: 13, flexShrink: 0 }}
+            >
+              รับพนักงาน
+            </Button>
+          )}
         </Stack>
       </Box>
     </Box>

@@ -736,15 +736,17 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                   สลับทีมด่วน
                 </Typography>
                 <Stack direction="row" spacing={0.25}>
-                  <Tooltip title="รับพนักงานใหม่">
-                    <IconButton
-                      size="small"
-                      onClick={onOpenImportModal}
-                      sx={{ width: 22, height: 22, color: "rgba(255,255,255,0.6)", "&:hover": { color: "#FFF" } }}
-                    >
-                      <Plus size={14} />
-                    </IconButton>
-                  </Tooltip>
+                  {currentPersona.isHr && (
+                    <Tooltip title="รับพนักงานใหม่">
+                      <IconButton
+                        size="small"
+                        onClick={onOpenImportModal}
+                        sx={{ width: 22, height: 22, color: "rgba(255,255,255,0.6)", "&:hover": { color: "#FFF" } }}
+                      >
+                        <Plus size={14} />
+                      </IconButton>
+                    </Tooltip>
+                  )}
                   <IconButton
                     size="small"
                     onClick={() => setRolesFolded((v) => !v)}

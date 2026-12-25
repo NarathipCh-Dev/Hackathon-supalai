@@ -28,7 +28,7 @@ interface CompleteModalProps {
   onClose: () => void;
   onDone: (
     message: string,
-    patch: { taskId: string; status: "done" | "blocked" }
+    patch: { taskId: string; status: "done" | "blocked"; openIssue: string | null }
   ) => void;
 }
 
@@ -91,16 +91,15 @@ export function CompleteTaskModal({
         onDone(`ปิดงาน "${activeTask.title}" เรียบร้อยแล้ว`, {
           taskId: activeTask.id,
           status: "done",
+          openIssue: null,
         });
       } else {
-        await api.reportTaskIssue(
-          demoUser,
-          activeTask.id,
-          issueText.trim() || "ติดปัญหาในการดำเนินการ"
-        );
+        const issue = issueText.trim() || "ติดปัญหาในการดำเนินการ";
+        await api.reportTaskIssue(demoUser, activeTask.id, issue);
         onDone(`แจ้งปัญหาในงาน "${activeTask.title}" แล้ว`, {
           taskId: activeTask.id,
           status: "blocked",
+          openIssue: issue,
         });
       }
       setFieldValue("");
