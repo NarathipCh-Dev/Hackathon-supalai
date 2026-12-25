@@ -27,15 +27,15 @@ import {
   User,
   Users,
 } from "lucide-react";
-import { formatThaiDate } from "@/lib/api";
+import { formatThaiDate, formatThaiDateTime } from "@/lib/api";
 import { countTodo } from "@/lib/taskAccess";
-import type { NotificationItem } from "@/lib/types";
+import type { HireFocus, NotificationItem } from "@/lib/types";
 import { LiquidSegmentedControl } from "@/components/LiquidSegmentedControl";
 
 type Scope = "todo" | "mine" | "all";
 type NotifFilter = "all" | "urgent" | "assigned" | "milestone";
 
-interface FormattedNotif {
+export interface FormattedNotif {
   category: Exclude<NotifFilter, "all">;
   badge: string;
   title: string;
@@ -71,7 +71,7 @@ function str(val: unknown): string {
   return typeof val === "string" || typeof val === "number" ? String(val) : "";
 }
 
-function formatNotification(n: NotificationItem): FormattedNotif {
+export function formatNotification(n: NotificationItem): FormattedNotif {
   const p = n.payload ?? {};
   const task = str(p.task);
   const newHire = str(p.newHire);
@@ -141,6 +141,21 @@ function formatNotification(n: NotificationItem): FormattedNotif {
         tone: "rose",
         icon: MessageSquareWarning,
       };
+    case "REVIEW_SUBMITTED": {
+      const outcome =
+        { pass: "ผ่านทดลองงาน", extend: "ขยายเวลา", fail: "ไม่ผ่าน" }[str(p.outcome)] ?? "";
+      return {
+        category: "milestone",
+        badge: "ผลประเมินรอยืนยัน",
+        title: `ผลทดลองงาน: ${newHire || "พนักงานใหม่"}`,
+        description: `${str(p.reviewer) || "หัวหน้า"} ส่งผลประเมินแล้ว${
+          outcome ? ` (${outcome})` : ""
+        } รอ HR ยืนยันเพื่อส่งกลับ Manpower`,
+        newHire: newHire || undefined,
+        tone: "gold",
+        icon: Award,
+      };
+    }
     case "DOC_SUBMITTED":
       return {
         category: "assigned",
@@ -192,21 +207,12 @@ function formatNotification(n: NotificationItem): FormattedNotif {
   }
 }
 
-function formatThaiTime(iso: string | null | undefined): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  const datePart = formatThaiDate(iso);
-  const timePart = d.toLocaleTimeString("th-TH", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-  return `${datePart} · ${timePart} น.`;
-}
+const urgencyRank = (n: NotificationItem) =>
+  n.area === "review" ? 0 : n.area === "documents" ? 1 : 2;
 
 interface NotificationsViewProps {
   notifications: NotificationItem[];
-  onOpenHire: (hireId: string, tab: "tasks" | "documents") => void;
+  onOpenHire: (hireId: string, tab: HireFocus) => void;
   isHr: boolean;
   simulating: boolean;
   onRunDailyJobs: () => void;
@@ -240,7 +246,11 @@ export const NotificationsView = React.memo(function NotificationsView({
         seen.add(key);
         return true;
       })
-      .map((raw) => ({ raw, view: formatNotification(raw) }));
+      .map((raw) => ({ raw, view: formatNotification(raw) }))
+      .sort((a, b) =>
+        // แท็บต้องทำ: เรื่องที่คนอื่นรอผลจากเราขึ้นก่อนงานทั่วไป
+        scope === "todo" ? urgencyRank(a.raw) - urgencyRank(b.raw) : 0
+      );
   }, [notifications, scope]);
 
   const counts = useMemo(() => {
@@ -509,7 +519,7 @@ export const NotificationsView = React.memo(function NotificationsView({
                       className="tabular-nums"
                       sx={{ fontSize: 11.5, color: "text.secondary" }}
                     >
-                      {formatThaiTime(raw.createdAt)}
+                      {formatThaiDateTime(raw.createdAt)}
                     </Typography>
                     {raw.newHireId && raw.area && (
                       <Button
@@ -517,7 +527,11 @@ export const NotificationsView = React.memo(function NotificationsView({
                         variant={raw.mine && raw.open ? "contained" : "outlined"}
                         onClick={() => onOpenHire(raw.newHireId!, raw.area!)}
                       >
-                        {raw.area === "documents"
+                        {raw.area === "review"
+                          ? raw.open
+                            ? "ยืนยันผล"
+                            : "ดูผล"
+                          : raw.area === "documents"
                           ? raw.open
                             ? "ตรวจเอกสาร"
                             : "ดูเอกสาร"

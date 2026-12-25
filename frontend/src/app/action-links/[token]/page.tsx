@@ -8,6 +8,7 @@ import {
   Box,
   Button,
   Divider,
+  MenuItem,
   Paper,
   Skeleton,
   Stack,
@@ -16,6 +17,14 @@ import {
 } from "@mui/material";
 import { CheckCircle2, Sparkles } from "lucide-react";
 import { api, formatThaiDate } from "@/lib/api";
+import { buildEvidence, evidenceField } from "@/lib/evidence";
+
+const FIELD_SX = {
+  "& .MuiInputBase-root": { color: "#FFF", bgcolor: "rgba(0,0,0,0.25)" },
+  "& .MuiInputLabel-root": { color: "rgba(255,255,255,0.7)" },
+  "& .MuiInputLabel-root.Mui-focused": { color: "#F0D588" },
+  "& .MuiSelect-icon": { color: "rgba(255,255,255,0.7)" },
+};
 
 export default function ActionLinkPublicPage() {
   const params = useParams<{ token: string }>();
@@ -25,8 +34,13 @@ export default function ActionLinkPublicPage() {
     title: string;
     newHire: string;
     dueDate: string;
+    code?: string | null;
     evidenceType?: string;
+    status?: string;
+    usedAt?: string | null;
+    people?: Array<{ id: string; name: string }> | null;
   } | null>(null);
+  const [actorId, setActorId] = useState("");
   const [evidenceText, setEvidenceText] = useState("");
   const [issueText, setIssueText] = useState("");
   const [doneMsg, setDoneMsg] = useState<string | null>(null);
@@ -37,21 +51,26 @@ export default function ActionLinkPublicPage() {
     if (!token) return;
     api
       .getActionLink(token)
-      .then((res) => setInfo(res))
+      .then((res) => {
+        setInfo(res);
+        // ผู้รับผิดชอบคนเดียว ไม่ต้องให้เลือก
+        if (res.people?.length === 1) setActorId(res.people[0].id);
+      })
       .catch((err: Error) => setError(err.message));
   }, [token]);
+
+  const field = evidenceField(info?.code, info?.evidenceType);
+  const actorName = info?.people?.find((x) => x.id === actorId)?.name;
+  const closed = Boolean(
+    info && (info.usedAt || ["done", "skipped", "cancelled"].includes(info.status ?? ""))
+  );
 
   async function handleComplete(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      const evidence = evidenceText.trim()
-        ? info?.evidenceType === "score"
-          ? { score: Number(evidenceText) }
-          : { note: evidenceText.trim(), serial: evidenceText.trim() }
-        : undefined;
-      await api.completeActionLink(token, evidence);
+      await api.completeActionLink(token, actorId || null, buildEvidence(field, evidenceText));
       setDoneMsg("บันทึกงานเสร็จเรียบร้อยแล้ว ขอบคุณครับ!");
     } catch (err) {
       setError((err as Error).message);
@@ -65,7 +84,7 @@ export default function ActionLinkPublicPage() {
     setBusy(true);
     setError(null);
     try {
-      await api.reportActionLinkIssue(token, issueText.trim());
+      await api.reportActionLinkIssue(token, actorId || null, issueText.trim());
       setDoneMsg("แจ้งปัญหาเรียบร้อยแล้ว ทีม HR จะติดตามต่อให้ครับ");
     } catch (err) {
       setError((err as Error).message);
@@ -150,9 +169,13 @@ export default function ActionLinkPublicPage() {
               {doneMsg}
             </Typography>
           </Box>
-        ) : error ? (
+        ) : error && !info ? (
           <Alert severity="error" sx={{ mt: 3, borderRadius: "16px" }}>
             {error}
+          </Alert>
+        ) : info && closed ? (
+          <Alert severity="info" sx={{ mt: 3, borderRadius: "16px" }}>
+            {info.usedAt ? "ลิงก์นี้ถูกใช้ไปแล้ว" : `งาน "${info.title}" ปิดไปแล้ว`} ไม่ต้องทำอะไรเพิ่ม
           </Alert>
         ) : info ? (
           <Box component="form" onSubmit={handleComplete} sx={{ mt: 3 }}>
@@ -183,17 +206,47 @@ export default function ActionLinkPublicPage() {
                 </Typography>
               </Box>
 
+              {error && (
+                <Alert severity="error" sx={{ borderRadius: "14px" }}>
+                  {error}
+                </Alert>
+              )}
+
+              {(info.people?.length ?? 0) > 1 ? (
+                <TextField
+                  select
+                  required
+                  fullWidth
+                  size="small"
+                  label="คุณคือใคร"
+                  value={actorId}
+                  onChange={(e) => setActorId(e.target.value)}
+                  sx={FIELD_SX}
+                >
+                  {info.people!.map((x) => (
+                    <MenuItem key={x.id} value={x.id}>
+                      {x.name}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              ) : (
+                actorName && (
+                  <Typography sx={{ fontSize: 12.5, color: "rgba(255,255,255,0.72)" }}>
+                    ผู้รับผิดชอบ: {actorName}
+                  </Typography>
+                )
+              )}
+
               <TextField
                 fullWidth
                 size="small"
-                label="แนบหลักฐาน (เช่น Serial Number / อีเมล / บันทึก)"
-                placeholder="เช่น PF3X-0001"
+                required={field.required}
+                type={field.type}
+                label={field.label}
+                placeholder={field.placeholder}
                 value={evidenceText}
                 onChange={(e) => setEvidenceText(e.target.value)}
-                sx={{
-                  "& .MuiInputBase-root": { color: "#FFF", bgcolor: "rgba(0,0,0,0.25)" },
-                  "& .MuiInputLabel-root": { color: "rgba(255,255,255,0.7)" },
-                }}
+                sx={FIELD_SX}
               />
 
               <Button
@@ -211,6 +264,9 @@ export default function ActionLinkPublicPage() {
               >
                 {busy ? "กำลังบันทึก..." : "ยืนยันทำเสร็จแล้ว"}
               </Button>
+              <Typography sx={{ fontSize: 11.5, textAlign: "center", color: "rgba(255,255,255,0.6)" }}>
+                ระบบจะบันทึกชื่อ{actorName ? ` ${actorName}` : "คุณ"} และเวลาที่ปิดงาน
+              </Typography>
 
               <Divider sx={{ borderColor: "rgba(255,255,255,0.12)" }} />
 
@@ -229,7 +285,7 @@ export default function ActionLinkPublicPage() {
                   fullWidth
                   variant="contained"
                   color="error"
-                  disabled={busy}
+                  disabled={busy || (Boolean(info.people?.length) && !actorId)}
                   onClick={handleIssue}
                 >
                   ส่งแจ้งปัญหา
