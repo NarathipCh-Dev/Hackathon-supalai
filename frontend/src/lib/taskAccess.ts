@@ -62,6 +62,10 @@ export function hireExtras(d: NewHireDetail) {
       ["submitted", "under_review"].includes(x.status)
     ).length,
     reviewPending: Boolean(d.pendingReview),
+    passedAt:
+      d.status === "passed"
+        ? d.statusHistory?.filter((s) => s.to === "passed").at(-1)?.at ?? null
+        : null,
     issues: open.filter((t) => t.status === "blocked").length,
   };
 }

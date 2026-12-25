@@ -158,6 +158,7 @@ expect "หัวหน้าส่งผล -> HR ได้แจ้งเต�
 expect "การ์ดพนักงานบอกว่าผลรอยืนยัน" "$(Q "select x->>'reviewPending' from jsonb_array_elements(onboarding.api_new_hires(null)) x where x->>'id'='$BEAM'")" true
 expect "หัวหน้าส่งแล้ว งานประเมินไม่ค้างในแจ้งเตือนของหัวหน้า" "$(Q "select count(*) from jsonb_array_elements(onboarding.api_notifications(500,'$MSITE')) x where x->>'ref'='$(task $BEAM MGR_PROBATION_REVIEW)' and (x->>'open')::bool")" 0
 expect "HR ยืนยันผ่าน" "$(Q "select onboarding.hr_confirm_probation('$REV','$HR','ok')->>'outboxEvent'")" probation.passed
+expect "รายชื่อบอกวันที่ผ่านทดลองงาน" "$(Q "select (x->>'passedAt')::timestamptz::date = current_date from jsonb_array_elements(onboarding.api_new_hires(null)) x where x->>'id'='$BEAM'")" t
 expect "ยืนยันแล้วแจ้งเตือนปิดเอง" "$(rn)" 0
 expect "สถานะ passed" "$(Q "select status from onboarding.new_hires where id='$BEAM'")" passed
 expect "งานประเมินปิดแล้ว" "$(Q "select status from onboarding.tasks where new_hire_id='$BEAM' and code='MGR_PROBATION_REVIEW'")" done

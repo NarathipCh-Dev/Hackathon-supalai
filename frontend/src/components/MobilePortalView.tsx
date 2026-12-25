@@ -508,17 +508,34 @@ export function MobilePortalView({
                         className="tabular-nums"
                         sx={{ fontSize: 22, fontWeight: 800, lineHeight: 1, color: "#F5DF99" }}
                       >
-                        {data.daysToStart > 0
+                        {data.status === "passed"
+                          ? "ผ่าน"
+                          : data.daysToStart > 0
                           ? `D-${data.daysToStart}`
                           : data.daysToStart === 0
                           ? "วันนี้!"
                           : `D+${Math.abs(data.daysToStart)}`}
                       </Typography>
                       <Typography sx={{ mt: 0.5, fontSize: 10, color: "rgba(255,255,255,0.75)" }}>
-                        {data.daysToStart > 0 ? `อีก ${data.daysToStart} วัน` : "เริ่มงานแล้ว"}
+                        {data.status === "passed"
+                          ? "ทดลองงาน"
+                          : data.daysToStart > 0
+                          ? `อีก ${data.daysToStart} วัน`
+                          : "เริ่มงานแล้ว"}
                       </Typography>
                     </Box>
                   </Stack>
+
+                  {data.status === "passed" && (
+                    <Box sx={{ mt: 2, p: 1.5, borderRadius: "16px", bgcolor: "#E3F1E7", color: "#2F6B45" }}>
+                      <Typography sx={{ fontSize: 14, fontWeight: 700 }}>
+                        ยินดีด้วย คุณผ่านทดลองงานแล้ว
+                      </Typography>
+                      <Typography sx={{ fontSize: 12 }}>
+                        ดูสวัสดิการที่เริ่มใช้ได้ที่แท็บสิทธิ์
+                      </Typography>
+                    </Box>
+                  )}
 
                   <Box sx={{ mt: 2, p: 1.5, borderRadius: "16px", bgcolor: "rgba(0,0,0,0.25)" }}>
                     <Stack
