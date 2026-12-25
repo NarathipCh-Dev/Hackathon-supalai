@@ -30,6 +30,7 @@ import {
   ArrowUpRight,
   Check,
 } from "lucide-react";
+import { readinessText } from "@/lib/taskAccess";
 import { DEMO_PERSONAS, type DemoPersona, type NewHireSummary } from "@/lib/types";
 import { useLiquidIndicator } from "@/lib/useLiquidIndicator";
 
@@ -46,7 +47,10 @@ const PERSONA_GRADIENTS: Record<string, string> = {
   IL: "linear-gradient(135deg, #22D3EE, #2563EB)",
   GA: "linear-gradient(135deg, #FB923C, #E11D48)",
   MG: "linear-gradient(135deg, #A78BFA, #7C3AED)",
+  MS: "linear-gradient(135deg, #A78BFA, #7C3AED)",
+  MK: "linear-gradient(135deg, #A78BFA, #7C3AED)",
   BD: "linear-gradient(135deg, #FBBF24, #F97316)",
+  TR: "linear-gradient(135deg, #2DD4BF, #0891B2)",
   PR: "linear-gradient(135deg, #F472B6, #C026D3)",
   SF: "linear-gradient(135deg, #A3E635, #059669)",
 };
@@ -161,7 +165,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
       id: "role-it",
       persona: DEMO_PERSONAS[1],
       title: "ทีม IT & อุปกรณ์",
-      subtitle: `${openTaskCount} งานเปิดอยู่`,
+      subtitle: "สลับเป็นบัญชีพี่เอ็ม",
       gradient: "linear-gradient(135deg, #2B5FA3, #1B4278 55%, #0E274A)",
       isSpotlight: false,
     },
@@ -186,7 +190,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
         top: 16,
         bottom: 16,
         zIndex: 40,
-        display: { xs: "none", lg: "flex" },
+        display: { xs: "none", md: "flex" },
         flexDirection: "column",
         width: expanded ? 280 : 64,
         borderRadius: expanded ? "28px" : "32px",
@@ -460,7 +464,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                       className="tabular-nums"
                       sx={{ fontSize: 11, fontWeight: 600, color: "#F0D588" }}
                     >
-                      {h.readinessPct ?? 0}%
+                      {readinessText(h)}
                     </Typography>
                   </ButtonBase>
                 );
@@ -733,15 +737,17 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                   สลับทีมด่วน
                 </Typography>
                 <Stack direction="row" spacing={0.25}>
-                  <Tooltip title="รับพนักงานใหม่">
-                    <IconButton
-                      size="small"
-                      onClick={onOpenImportModal}
-                      sx={{ width: 22, height: 22, color: "rgba(255,255,255,0.6)", "&:hover": { color: "#FFF" } }}
-                    >
-                      <Plus size={14} />
-                    </IconButton>
-                  </Tooltip>
+                  {currentPersona.isHr && (
+                    <Tooltip title="รับพนักงานใหม่">
+                      <IconButton
+                        size="small"
+                        onClick={onOpenImportModal}
+                        sx={{ width: 22, height: 22, color: "rgba(255,255,255,0.6)", "&:hover": { color: "#FFF" } }}
+                      >
+                        <Plus size={14} />
+                      </IconButton>
+                    </Tooltip>
+                  )}
                   <IconButton
                     size="small"
                     onClick={() => setRolesFolded((v) => !v)}

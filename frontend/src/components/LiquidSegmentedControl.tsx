@@ -50,6 +50,9 @@ export function LiquidSegmentedControl<T extends string>({
       sx={{
         display: fullWidth ? "flex" : "inline-flex",
         width: fullWidth ? "100%" : "auto",
+        maxWidth: "100%",
+        overflowX: "auto", // จอมือถือเลื่อนแท็บได้ ไม่ดันหน้ากว้างเกิน
+        scrollbarWidth: "none",
         borderRadius: 9999,
         p: "4px",
         bgcolor: isDark ? "rgba(19, 36, 60, 0.9)" : "rgba(13, 37, 69, 0.055)",

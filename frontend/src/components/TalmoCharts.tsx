@@ -563,7 +563,7 @@ export const MonochromeBarChart = React.memo(function MonochromeBarChart({
           }}
         >
           {items.map((item, idx) => {
-            const pct = Math.max(8, Math.round((item.value / maxVal) * 100));
+            const pct = Math.max(item.value > 0 ? 8 : 1, Math.round((item.value / maxVal) * 100));
             const isHovered = hoveredKey === item.key;
             const isLatest = hoveredKey === null && idx === items.length - 1;
             const isHighlight = isHovered || isLatest;

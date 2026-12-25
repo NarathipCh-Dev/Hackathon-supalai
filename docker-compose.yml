@@ -14,10 +14,23 @@ services:
       - ./db:/docker-entrypoint-initdb.d:ro
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U onboarding -d onboarding"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U onboarding -d onboarding"]   # ผ่าน TCP: พร้อมหลังรัน initdb ครบแล้วเท่านั้น
       interval: 5s
       timeout: 3s
       retries: 20
+
+  # อัปเดตฟังก์ชันในฐานข้อมูลเดิมทุกครั้งที่ docker compose up (ไม่ลบข้อมูล) แล้วจบการทำงานเอง
+  db-functions:
+    image: postgres:16
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    command: ["psql", "-h", "db", "-U", "onboarding", "-d", "onboarding", "-q", "-v", "ON_ERROR_STOP=1", "-f", "/db/03_functions.sql"]
+    volumes:
+      - ./db:/db:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
 
   api:
     build: ./backend/c2c_backend_onboarding
@@ -29,7 +42,10 @@ services:
       Auth__Mode: ${AUTH_MODE:-Demo}
       Manpower__CallbackUrl: ${MANPOWER_CALLBACK_URL:-}
       Manpower__CallbackApiKey: ${MANPOWER_CALLBACK_API_KEY:-}
+      Documents__Root: /data/documents
       TZ: Asia/Bangkok
+    volumes:
+      - documents:/data/documents
     ports:
       - "${API_PORT:-8080}:8080"
     depends_on:
@@ -37,4 +53,5 @@ services:
         condition: service_healthy
 
 volumes:
+  documents:
   pgdata:

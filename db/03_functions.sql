@@ -582,6 +582,60 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------------
+-- ใครปิดงานไหนได้ (กติกาเดียวใช้ทั้ง API, ลิงก์ทำเสร็จ และหน้าเว็บ)
+--   team     -> สมาชิกของทีมนั้น
+--   manager  -> หัวหน้าของน้องคนนั้น
+--   buddy    -> Buddy ของน้องคนนั้น (ยังไม่เลือก Buddy = หัวหน้าทำแทน)
+--   new_hire -> HR ตรวจรับแทน (พอร์ทัลยังไม่มีปุ่มส่งงาน)
+--   hr/system-> HR
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION onboarding.is_hr(p_user uuid) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+  SELECT EXISTS (SELECT 1 FROM onboarding.user_roles
+                  WHERE user_id = p_user AND role_code IN ('HR', 'HR_ADMIN') AND revoked_at IS NULL);
+$$;
+
+-- คนรับผิดชอบรายบุคคลของงานหัวหน้า/Buddy (งานของทีมหรือของ HR คืน null)
+CREATE OR REPLACE FUNCTION onboarding.task_owner_user(t onboarding.tasks) RETURNS uuid
+LANGUAGE sql STABLE AS $$
+  SELECT CASE t.owner_type
+           WHEN 'manager' THEN coalesce(t.assignee_user_id, h.manager_user_id)
+           WHEN 'buddy'   THEN coalesce(t.assignee_user_id, h.buddy_user_id, h.manager_user_id)
+         END
+  FROM onboarding.new_hires h WHERE h.id = t.new_hire_id;
+$$;
+
+CREATE OR REPLACE FUNCTION onboarding.can_complete_task(t onboarding.tasks, p_user uuid) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+  SELECT CASE
+           WHEN t.owner_type = 'team' THEN
+             EXISTS (SELECT 1 FROM onboarding.support_team_members m
+                      WHERE m.team_id = t.owner_team_id AND m.user_id = p_user)
+           WHEN t.owner_type IN ('manager', 'buddy') AND onboarding.task_owner_user(t) IS NOT NULL THEN
+             onboarding.task_owner_user(t) = p_user
+           ELSE onboarding.is_hr(p_user)
+         END;
+$$;
+
+-- งานที่ยังกดทำเสร็จไม่ได้ (คืนเหตุผลให้หน้าเว็บแสดง, null = กดได้)
+--   ประเมินทดลองงาน -> ต้องส่งแบบประเมิน แล้วปิดเองเมื่อ HR ยืนยันผล
+--   Check-in / สรุปฝึกงาน -> ทำได้หลังน้องเริ่มงาน
+CREATE OR REPLACE FUNCTION onboarding.task_lock_reason(t onboarding.tasks) RETURNS text
+LANGUAGE sql STABLE AS $$
+  SELECT CASE
+           WHEN t.status NOT IN ('pending', 'in_progress', 'blocked') THEN NULL
+           WHEN (t.code LIKE 'MGR_PROBATION_REVIEW%' OR t.code LIKE 'MGR_CHECKIN_%'
+                 OR t.code IN ('BUDDY_WEEK1', 'MGR_INTERN_SUMMARY'))
+                AND h.status IN ('pending_confirmation', 'preboarding') THEN 'ทำได้หลังน้องเริ่มงาน'
+           WHEN t.code LIKE 'MGR_PROBATION_REVIEW%' THEN
+             CASE WHEN EXISTS (SELECT 1 FROM onboarding.probation_reviews r
+                                WHERE r.new_hire_id = h.id AND r.status = 'submitted')
+                  THEN 'ส่งผลแล้ว รอ HR ยืนยัน' ELSE 'ต้องส่งแบบประเมิน 4 ด้าน' END
+         END
+  FROM onboarding.new_hires h WHERE h.id = t.new_hire_id;
+$$;
+
+-- ---------------------------------------------------------------------
 -- งาน: ทำเสร็จ / ข้าม / แจ้งปัญหา
 -- ---------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION onboarding.complete_task(p_task uuid, p_by uuid, p_via text, p_evidence jsonb) RETURNS jsonb
@@ -592,11 +646,18 @@ DECLARE
 BEGIN
   SELECT * INTO t FROM onboarding.tasks WHERE id = p_task FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'ไม่พบงาน' USING ERRCODE = 'OB404'; END IF;
+  -- p_by = null คือระบบทำเอง
+  IF p_by IS NOT NULL AND NOT onboarding.can_complete_task(t, p_by) THEN
+    RAISE EXCEPTION 'ปิดงานนี้ไม่ได้ เพราะไม่ใช่งานในหน้าที่ของคุณ' USING ERRCODE = 'OB403';
+  END IF;
   IF t.status = 'done' THEN
     RETURN jsonb_build_object('taskId', t.id, 'status', 'done', 'alreadyDone', true);
   END IF;
   IF t.status IN ('skipped', 'cancelled') THEN
     RAISE EXCEPTION 'งานนี้ถูก % แล้ว', t.status USING ERRCODE = 'OB409';
+  END IF;
+  IF onboarding.task_lock_reason(t) IS NOT NULL THEN
+    RAISE EXCEPTION 'ยังปิดงานนี้ไม่ได้: %', onboarding.task_lock_reason(t) USING ERRCODE = 'OB422';
   END IF;
 
   SELECT string_agg(x.title_th, ', ') INTO v_wait
@@ -662,6 +723,9 @@ BEGIN
   IF coalesce(trim(p_body), '') = '' THEN RAISE EXCEPTION 'ต้องเขียนรายละเอียดปัญหา' USING ERRCODE = 'OB400'; END IF;
   SELECT * INTO t FROM onboarding.tasks WHERE id = p_task FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'ไม่พบงาน' USING ERRCODE = 'OB404'; END IF;
+  IF p_by IS NOT NULL AND NOT onboarding.can_complete_task(t, p_by) AND NOT onboarding.is_hr(p_by) THEN
+    RAISE EXCEPTION 'แจ้งปัญหาได้เฉพาะผู้รับผิดชอบงานหรือ HR' USING ERRCODE = 'OB403';
+  END IF;
   IF t.status NOT IN ('pending', 'in_progress', 'blocked') THEN
     RAISE EXCEPTION 'แจ้งปัญหาได้เฉพาะงานที่ยังเปิดอยู่' USING ERRCODE = 'OB409';
   END IF;
@@ -673,17 +737,43 @@ BEGIN
             jsonb_build_object('task', t.title_th, 'newHire', onboarding.hire_display_name(t.new_hire_id), 'body', p_body),
             'issue:' || p_task || ':' || extract(epoch FROM now())::bigint)
   FROM onboarding.new_hires h WHERE h.id = t.new_hire_id;
+  -- คนอื่น (HR) เป็นคนแจ้ง: บอกเจ้าของงานด้วย เพราะเป็นคนที่ต้องแก้
+  IF p_by IS NOT NULL AND NOT onboarding.can_complete_task(t, p_by) THEN
+    PERFORM onboarding.queue_notification('TASK_ISSUE', 'email', onboarding.task_owner_user(t), t.owner_team_id, NULL, p_task,
+              jsonb_build_object('task', t.title_th, 'newHire', onboarding.hire_display_name(t.new_hire_id), 'body', p_body),
+              'issue-owner:' || p_task || ':' || extract(epoch FROM now())::bigint);
+  END IF;
 END $$;
 
 -- ---------------------------------------------------------------------
 -- ลิงก์ทำงานจากอีเมล/Google Chat (ไม่ต้อง login) — เก็บเฉพาะ hash ของ token
+-- ลิงก์ผูกกับผู้รับผิดชอบงาน: HR สร้างให้ฝ่ายอื่นได้ แต่ระบบบันทึกว่าผู้รับผิดชอบเป็นคนปิด
 -- ---------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION onboarding.create_action_link(p_task uuid, p_user uuid, p_action text) RETURNS text
 LANGUAGE plpgsql AS $$
-DECLARE v_token text := encode(gen_random_bytes(24), 'hex');
+DECLARE
+  v_token text := encode(gen_random_bytes(24), 'hex');
+  t       onboarding.tasks%ROWTYPE;
+  v_owner uuid := p_user;
 BEGIN
+  SELECT * INTO t FROM onboarding.tasks WHERE id = p_task;
+  IF NOT FOUND THEN RAISE EXCEPTION 'ไม่พบงาน' USING ERRCODE = 'OB404'; END IF;
+  IF onboarding.task_lock_reason(t) IS NOT NULL THEN
+    RAISE EXCEPTION 'ยังสร้างลิงก์ไม่ได้: %', onboarding.task_lock_reason(t) USING ERRCODE = 'OB422';
+  END IF;
+  IF NOT onboarding.can_complete_task(t, p_user) THEN
+    IF NOT onboarding.is_hr(p_user) THEN
+      RAISE EXCEPTION 'สร้างลิงก์ได้เฉพาะงานในหน้าที่ของคุณ' USING ERRCODE = 'OB403';
+    END IF;
+    v_owner := coalesce(onboarding.task_owner_user(t),
+                        (SELECT m.user_id FROM onboarding.support_team_members m
+                          WHERE m.team_id = t.owner_team_id ORDER BY m.is_lead DESC, m.user_id LIMIT 1));
+    IF v_owner IS NULL THEN
+      RAISE EXCEPTION 'งานนี้ยังไม่มีผู้รับผิดชอบ' USING ERRCODE = 'OB422';
+    END IF;
+  END IF;
   INSERT INTO onboarding.action_links (token_hash, task_id, user_id, action, expires_at)
-  VALUES (encode(digest(v_token, 'sha256'), 'hex'), p_task, p_user, p_action,
+  VALUES (encode(digest(v_token, 'sha256'), 'hex'), p_task, v_owner, p_action,
           now() + make_interval(hours => onboarding.setting_int('action_link_ttl_hours', 72)));
   RETURN v_token;
 END $$;
@@ -740,8 +830,9 @@ BEGIN
   IF h.status NOT IN ('onboarding', 'probation_extended') OR h.probation_days IS NULL THEN
     RAISE EXCEPTION 'คนนี้ยังไม่อยู่ในช่วงทดลองงาน' USING ERRCODE = 'OB409';
   END IF;
+  -- หัวหน้าประเมิน HR ยืนยัน (คนละคนกัน) · HR ประเมินเองได้เฉพาะคนที่ยังไม่มีหัวหน้า
   IF h.manager_user_id IS DISTINCT FROM p_reviewer
-     AND NOT EXISTS (SELECT 1 FROM onboarding.user_roles WHERE user_id = p_reviewer AND role_code IN ('HR', 'HR_ADMIN') AND revoked_at IS NULL) THEN
+     AND NOT (h.manager_user_id IS NULL AND onboarding.is_hr(p_reviewer)) THEN
     RAISE EXCEPTION 'ผู้ประเมินต้องเป็นหัวหน้าของพนักงานคนนี้' USING ERRCODE = 'OB403';
   END IF;
   IF EXISTS (SELECT 1 FROM onboarding.probation_reviews WHERE new_hire_id = p_hire AND status = 'submitted') THEN
@@ -1023,6 +1114,95 @@ BEGIN
   RETURN v;
 END $$;
 
+-- ---------------------------------------------------------------------
+-- เอกสารพนักงานใหม่: ส่ง -> HR ตรวจ (ผ่าน / ให้ส่งใหม่) ; ครบทุกใบแล้วปิดงาน "อัปโหลดเอกสาร" ให้เอง
+-- ---------------------------------------------------------------------
+INSERT INTO onboarding.notification_templates (code, channel, subject_th, body_th) VALUES
+ ('DOC_SUBMITTED', 'portal', 'มีเอกสารรอตรวจ: {{document}}', '{{newHire}} ส่ง {{document}} แล้ว')
+ON CONFLICT (code) DO NOTHING;
+
+CREATE OR REPLACE FUNCTION onboarding.submit_document(p_hire uuid, p_code text, p_key text, p_name text, p_mime text,
+                                                      p_size bigint, p_sha text) RETURNS jsonb
+LANGUAGE plpgsql AS $$
+DECLARE
+  d      onboarding.new_hire_documents%ROWTYPE;
+  v_name text;
+  v_ver  int;
+BEGIN
+  SELECT x.* INTO d FROM onboarding.new_hire_documents x JOIN onboarding.document_types dt ON dt.id = x.document_type_id
+   WHERE x.new_hire_id = p_hire AND dt.code = p_code FOR UPDATE OF x;
+  IF NOT FOUND THEN RAISE EXCEPTION 'ไม่พบรายการเอกสารนี้' USING ERRCODE = 'OB404'; END IF;
+  IF d.status IN ('approved', 'waived') THEN
+    RAISE EXCEPTION 'เอกสารนี้ตรวจผ่านแล้ว ไม่ต้องส่งซ้ำ' USING ERRCODE = 'OB409';
+  END IF;
+  SELECT name_th INTO v_name FROM onboarding.document_types WHERE id = d.document_type_id;
+  SELECT coalesce(max(version_no), 0) + 1 INTO v_ver FROM onboarding.document_files WHERE new_hire_document_id = d.id;
+
+  UPDATE onboarding.document_files SET is_current = false WHERE new_hire_document_id = d.id AND is_current;
+  INSERT INTO onboarding.document_files (new_hire_document_id, version_no, storage_key, original_name, mime_type, size_bytes, sha256)
+  VALUES (d.id, v_ver, p_key, p_name, p_mime, p_size, p_sha);
+  UPDATE onboarding.new_hire_documents
+     SET status = 'submitted', submitted_at = now(), reviewed_by = NULL, reviewed_at = NULL, reject_reason = NULL, updated_at = now()
+   WHERE id = d.id;
+
+  PERFORM onboarding.queue_notification('DOC_SUBMITTED', 'portal', h.hr_owner_user_id, NULL, NULL, NULL,
+            jsonb_build_object('document', v_name, 'newHire', onboarding.hire_display_name(p_hire)),
+            'doc:' || d.id || ':' || v_ver)
+  FROM onboarding.new_hires h WHERE h.id = p_hire;
+  RETURN jsonb_build_object('code', p_code, 'status', 'submitted', 'version', v_ver);
+END $$;
+
+-- เปิดไฟล์: เฉพาะ HR และบันทึกว่าใครเปิดเมื่อไร (PDPA)
+CREATE OR REPLACE FUNCTION onboarding.open_document_file(p_hire uuid, p_code text, p_by uuid, p_ip text) RETURNS jsonb
+LANGUAGE plpgsql AS $$
+DECLARE f onboarding.document_files%ROWTYPE;
+BEGIN
+  IF NOT onboarding.is_hr(p_by) THEN RAISE EXCEPTION 'เฉพาะ HR เปิดดูเอกสารได้' USING ERRCODE = 'OB403'; END IF;
+  SELECT x.* INTO f FROM onboarding.document_files x
+    JOIN onboarding.new_hire_documents d ON d.id = x.new_hire_document_id
+    JOIN onboarding.document_types dt ON dt.id = d.document_type_id
+   WHERE d.new_hire_id = p_hire AND dt.code = p_code AND x.is_current AND x.deleted_at IS NULL;
+  IF NOT FOUND THEN RAISE EXCEPTION 'ยังไม่มีไฟล์เอกสารนี้' USING ERRCODE = 'OB404'; END IF;
+  INSERT INTO onboarding.audit_logs (actor_type, actor_id, action, entity_type, entity_id, ip)
+  VALUES ('staff', p_by, 'DOWNLOAD_DOCUMENT', 'document_file', f.id::text, nullif(p_ip, '')::inet);
+  RETURN jsonb_build_object('storageKey', f.storage_key, 'originalName', f.original_name, 'mimeType', f.mime_type);
+END $$;
+
+CREATE OR REPLACE FUNCTION onboarding.review_document(p_hire uuid, p_code text, p_by uuid, p_approve boolean, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql AS $$
+DECLARE
+  d      onboarding.new_hire_documents%ROWTYPE;
+  v_left int;
+  v_task uuid;
+BEGIN
+  IF NOT onboarding.is_hr(p_by) THEN RAISE EXCEPTION 'เฉพาะ HR ตรวจเอกสารได้' USING ERRCODE = 'OB403'; END IF;
+  SELECT x.* INTO d FROM onboarding.new_hire_documents x JOIN onboarding.document_types dt ON dt.id = x.document_type_id
+   WHERE x.new_hire_id = p_hire AND dt.code = p_code FOR UPDATE OF x;
+  IF NOT FOUND THEN RAISE EXCEPTION 'ไม่พบรายการเอกสารนี้' USING ERRCODE = 'OB404'; END IF;
+  IF d.status NOT IN ('submitted', 'under_review') THEN
+    RAISE EXCEPTION 'เอกสารนี้ไม่ได้รอตรวจ' USING ERRCODE = 'OB409';
+  END IF;
+  IF NOT p_approve AND coalesce(trim(p_reason), '') = '' THEN
+    RAISE EXCEPTION 'ต้องบอกเหตุผลที่ให้ส่งใหม่' USING ERRCODE = 'OB400';
+  END IF;
+
+  UPDATE onboarding.new_hire_documents
+     SET status = CASE WHEN p_approve THEN 'approved' ELSE 'rejected' END,
+         reject_reason = CASE WHEN p_approve THEN NULL ELSE trim(p_reason) END,
+         reviewed_by = p_by, reviewed_at = now(), updated_at = now()
+   WHERE id = d.id;
+
+  SELECT count(*) INTO v_left FROM onboarding.new_hire_documents
+   WHERE new_hire_id = p_hire AND status NOT IN ('approved', 'waived');
+  IF v_left = 0 THEN
+    SELECT t.id INTO v_task FROM onboarding.tasks t JOIN onboarding.onboarding_plans p ON p.id = t.plan_id AND p.status = 'active'
+     WHERE t.new_hire_id = p_hire AND t.code = 'NH_UPLOAD_DOCS' AND t.status IN ('pending', 'in_progress', 'blocked');
+    IF v_task IS NOT NULL THEN PERFORM onboarding.complete_task(v_task, p_by, 'web', NULL); END IF;
+  END IF;
+  RETURN jsonb_build_object('code', p_code, 'status', CASE WHEN p_approve THEN 'approved' ELSE 'rejected' END,
+                            'remaining', v_left, 'taskClosed', v_task IS NOT NULL);
+END $$;
+
 CREATE OR REPLACE FUNCTION onboarding.staff_by_email(p_email text) RETURNS jsonb
 LANGUAGE sql STABLE AS $$
   SELECT jsonb_build_object('id', u.id, 'email', u.email, 'name', u.display_name,
@@ -1042,7 +1222,9 @@ LANGUAGE sql STABLE AS $$
   SELECT jsonb_build_object(
     'id', t.id, 'code', t.code, 'title', t.title_th, 'status', t.status,
     'ownerType', t.owner_type, 'team', (SELECT code FROM onboarding.support_teams WHERE id = t.owner_team_id),
-    'assignee', (SELECT display_name FROM onboarding.staff_users WHERE id = t.assignee_user_id),
+    'assignee', (SELECT display_name FROM onboarding.staff_users WHERE id = coalesce(onboarding.task_owner_user(t), t.assignee_user_id)),
+    'lockReason', onboarding.task_lock_reason(t),
+    'ownerEmail', (SELECT email FROM onboarding.staff_users WHERE id = onboarding.task_owner_user(t)),
     'dueDate', t.due_date, 'daysOverdue', CASE WHEN t.status IN ('pending','in_progress','blocked') AND t.due_date < current_date
                                                THEN current_date - t.due_date ELSE 0 END,
     'blocksDay1', t.blocks_day1, 'evidenceType', t.evidence_type, 'evidence', t.evidence,
@@ -1057,10 +1239,25 @@ $$;
 CREATE OR REPLACE FUNCTION onboarding.api_new_hires(p_status text) RETURNS jsonb
 LANGUAGE sql STABLE AS $$
   SELECT coalesce(jsonb_agg(jsonb_build_object(
-           'id', o.id, 'name', onboarding.hire_display_name(o.id), 'employmentType', o.employment_type,
+           'id', o.id, 'employeeId', h.manpower_employee_id, 'name', onboarding.hire_display_name(o.id), 'employmentType', o.employment_type,
            'workMode', o.work_mode, 'status', o.status, 'startDate', o.start_date, 'dayNo', o.day_no,
            'position', p.name_th, 'orgUnit', ou.name_th, 'manager', m.display_name,
-           'readinessPct', o.readiness_pct, 'docsOk', o.docs_ok, 'docsTotal', o.docs_total,
+           'readinessPct', o.readiness_pct,
+           'tasksDone', (SELECT count(*) FROM onboarding.tasks t JOIN onboarding.onboarding_plans pl ON pl.id = t.plan_id
+                          WHERE t.new_hire_id = o.id AND pl.status IN ('active', 'closed') AND t.status IN ('done', 'skipped')),
+           'tasksTotal', (SELECT count(*) FROM onboarding.tasks t JOIN onboarding.onboarding_plans pl ON pl.id = t.plan_id
+                           WHERE t.new_hire_id = o.id AND pl.status IN ('active', 'closed') AND t.status <> 'cancelled'),
+           -- งานที่ยังขาดของ "ความพร้อมวันแรก" + เรื่องที่ HR ต้องดู ของแต่ละคน
+           'day1Open', (SELECT coalesce(jsonb_agg(jsonb_build_object('title', t.title_th, 'ownerType', t.owner_type, 'team', st.code)
+                                                  ORDER BY t.due_date), '[]'::jsonb)
+                        FROM onboarding.tasks t JOIN onboarding.onboarding_plans pl ON pl.id = t.plan_id AND pl.status = 'active'
+                        LEFT JOIN onboarding.support_teams st ON st.id = t.owner_team_id
+                        WHERE t.new_hire_id = o.id AND t.blocks_day1 AND t.status IN ('pending', 'in_progress', 'blocked')),
+           'docsWaiting', (SELECT count(*) FROM onboarding.new_hire_documents d
+                            WHERE d.new_hire_id = o.id AND d.status IN ('submitted', 'under_review')),
+           'issues', (SELECT count(*) FROM onboarding.tasks t JOIN onboarding.onboarding_plans pl ON pl.id = t.plan_id AND pl.status = 'active'
+                       WHERE t.new_hire_id = o.id AND t.status = 'blocked'),
+           'docsOk', o.docs_ok, 'docsTotal', o.docs_total,
            'overdueTasks', o.overdue_tasks, 'lastMood', o.last_mood, 'moodDropFlag', o.mood_drop_flag,
            'isUrgent', h.is_urgent_plan) ORDER BY o.start_date), '[]'::jsonb)
   FROM onboarding.v_new_hire_overview o
@@ -1088,6 +1285,13 @@ LANGUAGE sql STABLE AS $$
     'startDate', h.start_date, 'probationEndDate', h.probation_end_date, 'isUrgent', h.is_urgent_plan,
     'readiness', (SELECT jsonb_build_object('pct', r.readiness_pct, 'done', r.done_items, 'total', r.total_items)
                   FROM onboarding.v_day1_readiness r WHERE r.new_hire_id = h.id),
+    'pendingReview', (SELECT jsonb_build_object('id', r.id, 'outcome', r.outcome, 'comment', r.manager_comment,
+                               'extendUntil', r.extend_until, 'extensionGoals', r.extension_goals, 'failReason', r.fail_reason,
+                               'reviewer', (SELECT display_name FROM onboarding.staff_users WHERE id = r.reviewer_user_id),
+                               'scores', (SELECT jsonb_agg(jsonb_build_object('name', c.name_th, 'score', s.score) ORDER BY c.sort_order)
+                                          FROM onboarding.review_scores s JOIN onboarding.review_criteria c ON c.id = s.criterion_id
+                                          WHERE s.review_id = r.id))
+                      FROM onboarding.probation_reviews r WHERE r.new_hire_id = h.id AND r.status = 'submitted'),
     'milestones', (SELECT jsonb_agg(jsonb_build_object('code', pm.code, 'name', pm.name_th, 'dueDate', pm.due_date,
                                                        'reachedAt', pm.reached_at) ORDER BY pm.sort_order)
                    FROM onboarding.plan_milestones pm JOIN onboarding.onboarding_plans p ON p.id = pm.plan_id
@@ -1096,8 +1300,10 @@ LANGUAGE sql STABLE AS $$
               FROM onboarding.tasks t JOIN onboarding.onboarding_plans p ON p.id = t.plan_id
               WHERE t.new_hire_id = h.id AND p.status IN ('active','closed')),
     'documents', (SELECT jsonb_agg(jsonb_build_object('code', dt.code, 'name', dt.name_th, 'status', d.status,
-                                                      'dueDate', d.due_date, 'rejectReason', d.reject_reason) ORDER BY dt.sort_order)
+                                                      'dueDate', d.due_date, 'rejectReason', d.reject_reason,
+                                                      'submittedAt', d.submitted_at, 'fileName', f.original_name) ORDER BY dt.sort_order)
                   FROM onboarding.new_hire_documents d JOIN onboarding.document_types dt ON dt.id = d.document_type_id
+                  LEFT JOIN onboarding.document_files f ON f.new_hire_document_id = d.id AND f.is_current AND f.deleted_at IS NULL
                   WHERE d.new_hire_id = h.id),
     'benefits', (SELECT jsonb_agg(jsonb_build_object('code', bt.code, 'name', bt.name_th, 'status', nb.status,
                                                      'eligibleDate', nb.eligible_date) ORDER BY bt.code)
@@ -1133,7 +1339,8 @@ LANGUAGE sql STABLE AS $$
   FROM onboarding.tasks t
   JOIN onboarding.onboarding_plans p ON p.id = t.plan_id AND p.status = 'active'
   WHERE t.status IN ('pending','in_progress','blocked')
-    AND (t.assignee_user_id = p_user
+    AND (coalesce(onboarding.task_owner_user(t), t.assignee_user_id) = p_user
+         OR (t.owner_type IN ('new_hire', 'hr') AND onboarding.is_hr(p_user))   -- HR ตรวจรับงานของน้องใหม่
          OR (t.assignee_user_id IS NULL AND t.owner_team_id IN (SELECT team_id FROM onboarding.support_team_members WHERE user_id = p_user)));
 $$;
 
@@ -1182,9 +1389,10 @@ LANGUAGE sql STABLE AS $$
     'preparedForYou', (SELECT jsonb_agg(jsonb_build_object('title', t.title_th, 'done', t.status = 'done') ORDER BY t.due_date)
                        FROM onboarding.tasks t JOIN onboarding.onboarding_plans p ON p.id = t.plan_id AND p.status = 'active'
                        WHERE t.new_hire_id = h.id AND t.blocks_day1),
-    'documents', (SELECT jsonb_agg(jsonb_build_object('name', dt.name_th, 'status', d.status, 'dueDate', d.due_date,
-                                                      'rejectReason', d.reject_reason) ORDER BY dt.sort_order)
+    'documents', (SELECT jsonb_agg(jsonb_build_object('code', dt.code, 'name', dt.name_th, 'status', d.status, 'dueDate', d.due_date,
+                                                      'rejectReason', d.reject_reason, 'fileName', f.original_name) ORDER BY dt.sort_order)
                   FROM onboarding.new_hire_documents d JOIN onboarding.document_types dt ON dt.id = d.document_type_id
+                  LEFT JOIN onboarding.document_files f ON f.new_hire_document_id = d.id AND f.is_current AND f.deleted_at IS NULL
                   WHERE d.new_hire_id = h.id),
     'benefits', (SELECT jsonb_agg(jsonb_build_object('name', bt.name_th, 'status', nb.status, 'eligibleDate', nb.eligible_date,
                                                      'note', CASE WHEN nb.eligible_date IS NULL AND nb.status = 'pending' THEN 'ใช้ได้หลังผ่านทดลองงาน' END)
@@ -1193,6 +1401,51 @@ LANGUAGE sql STABLE AS $$
                  WHERE nb.new_hire_id = h.id AND nb.status <> 'not_eligible'))
   FROM onboarding.new_hires h
   WHERE h.id = p_hire AND h.deleted_at IS NULL;
+$$;
+
+-- แจ้งเตือนของผู้ใช้คนหนึ่ง (HR เห็นของทุกฝ่าย, คนอื่นเห็นเฉพาะของตัวเอง/ทีมตัวเอง)
+--   mine = ส่งถึงฉันหรือทีมฉัน, open = เรื่องนั้นยังไม่เสร็จ, ref = เรื่องเดียวกันใช้ค่าเดียวกัน (ไว้นับไม่ซ้ำ)
+CREATE OR REPLACE FUNCTION onboarding.api_notifications(p_limit int, p_user uuid) RETURNS jsonb
+LANGUAGE sql STABLE AS $$
+  WITH base AS (
+    SELECT n.*,
+           (n.recipient_user_id = p_user
+            OR n.recipient_team_id IN (SELECT team_id FROM onboarding.support_team_members WHERE user_id = p_user)) IS TRUE AS mine,
+           CASE WHEN n.template_code = 'DOC_SUBMITTED' THEN split_part(n.dedupe_key, ':', 2)::uuid END AS doc_id,
+           CASE WHEN n.dedupe_key LIKE 'started:%' OR n.dedupe_key LIKE 'probation:%'
+                THEN split_part(n.dedupe_key, ':', 2)::uuid END AS hire_id
+    FROM onboarding.notifications n
+    WHERE n.recipient_new_hire_id IS NULL
+  ), rows AS (
+    SELECT b.*, su.display_name AS to_user, st.code AS to_team, dt.code AS doc_code, dt.name_th AS doc_name,
+           coalesce(t.new_hire_id, d.new_hire_id, b.hire_id) AS ref_hire,
+           CASE WHEN t.id IS NOT NULL THEN t.status IN ('pending', 'in_progress', 'blocked')
+                                           AND (b.template_code <> 'TASK_ISSUE' OR t.status = 'blocked')
+                WHEN d.id IS NOT NULL THEN d.status IN ('submitted', 'under_review')
+                                           AND split_part(b.dedupe_key, ':', 3) = f.version_no::text
+                WHEN b.template_code = 'PROBATION_REMINDER' THEN h.status IN ('onboarding', 'probation_extended')
+                ELSE false END AS is_open
+    FROM base b
+    LEFT JOIN onboarding.staff_users su ON su.id = b.recipient_user_id
+    LEFT JOIN onboarding.support_teams st ON st.id = b.recipient_team_id
+    LEFT JOIN onboarding.tasks t ON t.id = b.related_task_id
+    LEFT JOIN onboarding.new_hire_documents d ON d.id = b.doc_id
+    LEFT JOIN onboarding.document_types dt ON dt.id = d.document_type_id
+    LEFT JOIN onboarding.document_files f ON f.new_hire_document_id = d.id AND f.is_current AND f.deleted_at IS NULL
+    LEFT JOIN onboarding.new_hires h ON h.id = b.hire_id
+    WHERE b.mine OR onboarding.is_hr(p_user)
+    -- เรื่องที่ฉันยังต้องทำขึ้นก่อนเสมอ ไม่ให้ตกจาก limit
+    ORDER BY (b.mine AND (t.status IN ('pending', 'in_progress', 'blocked') OR d.status IN ('submitted', 'under_review'))) DESC NULLS LAST,
+             b.created_at DESC
+    LIMIT p_limit)
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+           'id', id, 'template', template_code, 'channel', channel, 'status', status, 'toUser', to_user, 'toTeam', to_team,
+           'payload', payload, 'createdAt', created_at, 'sentAt', sent_at, 'mine', mine, 'open', is_open,
+           'newHireId', ref_hire, 'newHireName', onboarding.hire_display_name(ref_hire),
+           'area', CASE WHEN doc_id IS NOT NULL THEN 'documents' WHEN ref_hire IS NOT NULL THEN 'tasks' END,
+           'ref', coalesce(related_task_id::text, doc_id::text, id::text))
+         ORDER BY created_at DESC), '[]'::jsonb)
+  FROM rows;
 $$;
 
 CREATE OR REPLACE FUNCTION onboarding.api_notifications(p_limit int) RETURNS jsonb

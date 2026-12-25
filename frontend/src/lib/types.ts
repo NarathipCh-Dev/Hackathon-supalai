@@ -23,6 +23,8 @@ export interface DashboardData {
 
 export interface NewHireSummary {
   id: string;
+  /** รหัสจาก Manpower ใช้เปิดพอร์ทัลของคนนี้ */
+  employeeId?: string;
   name: string;
   employmentType: "permanent" | "contract" | "daily" | "intern" | string;
   workMode: "office" | "site" | "hybrid" | string;
@@ -33,6 +35,13 @@ export interface NewHireSummary {
   orgUnit: string | null;
   manager: string | null;
   readinessPct: number | null;
+  /** งานทั้งแผน 119 วัน (ข้ามงานนับว่าเสร็จ) */
+  tasksDone?: number;
+  tasksTotal?: number;
+  /** งาน "สำคัญวันแรก" ที่ยังไม่เสร็จ */
+  day1Open?: Array<{ title: string; ownerType: string; team: string | null }>;
+  docsWaiting?: number;
+  issues?: number;
   docsOk: number;
   docsTotal: number;
   overdueTasks: number;
@@ -49,6 +58,8 @@ export interface OnboardingTask {
   ownerType: string;
   team: string | null;
   assignee: string | null;
+  /** อีเมลคนรับผิดชอบ (เฉพาะงานหัวหน้า / Buddy) */
+  ownerEmail?: string | null;
   dueDate: string;
   daysOverdue: number;
   blocksDay1: boolean;
@@ -58,6 +69,8 @@ export interface OnboardingTask {
   completedAt: string | null;
   waitingFor: string[] | null;
   openIssue: string | null;
+  /** เหตุผลที่ยังกดทำเสร็จไม่ได้ (null = กดได้) */
+  lockReason?: string | null;
   newHireId?: string;
   newHire?: string;
   startDate?: string;
@@ -91,6 +104,17 @@ export interface NewHireDetail {
     done: number;
     total: number;
   } | null;
+  /** ผลประเมินที่หัวหน้าส่งแล้ว รอ HR ยืนยัน */
+  pendingReview?: {
+    id: string;
+    outcome: "pass" | "extend" | "fail";
+    comment: string | null;
+    extendUntil: string | null;
+    extensionGoals: string | null;
+    failReason: string | null;
+    reviewer: string | null;
+    scores: Array<{ name: string; score: number }> | null;
+  } | null;
   milestones: Array<{
     code: string;
     name: string;
@@ -104,6 +128,7 @@ export interface NewHireDetail {
     status: string;
     dueDate: string | null;
     rejectReason: string | null;
+    fileName?: string | null;
   }> | null;
   benefits: Array<{
     code: string;
@@ -151,10 +176,12 @@ export interface PortalHomeData {
     done: boolean;
   }> | null;
   documents: Array<{
+    code?: string;
     name: string;
     status: string;
     dueDate: string | null;
     rejectReason: string | null;
+    fileName?: string | null;
   }> | null;
   benefits: Array<{
     name: string;
@@ -175,6 +202,15 @@ export interface NotificationItem {
   payload: Record<string, unknown> | null;
   createdAt: string;
   sentAt: string | null;
+  /** ส่งถึงฉันหรือทีมฉัน */
+  mine?: boolean;
+  /** เรื่องนี้ยังไม่เสร็จ */
+  open?: boolean;
+  newHireId?: string | null;
+  newHireName?: string | null;
+  area?: "documents" | "tasks" | null;
+  /** เรื่องเดียวกันมีค่าเดียวกัน */
+  ref?: string;
 }
 
 export interface DemoPersona {
@@ -229,6 +265,20 @@ export const DEMO_PERSONAS: DemoPersona[] = [
     accent: "from-violet-400 to-purple-600",
   },
   {
+    email: "manager.site@demo.local",
+    label: "พี่วิชัย",
+    roleLabel: "หัวหน้าไซต์",
+    shortCode: "MS",
+    accent: "from-violet-400 to-purple-600",
+  },
+  {
+    email: "manager.mkt@demo.local",
+    label: "พี่ศิริ",
+    roleLabel: "หัวหน้าการตลาด",
+    shortCode: "MK",
+    accent: "from-violet-400 to-purple-600",
+  },
+  {
     email: "buddy@demo.local",
     label: "พี่ต้น",
     roleLabel: "Buddy",
@@ -242,6 +292,14 @@ export const DEMO_PERSONAS: DemoPersona[] = [
     shortCode: "PR",
     accent: "from-pink-400 to-fuchsia-600",
     defaultTeam: "PAYROLL",
+  },
+  {
+    email: "training@demo.local",
+    label: "พี่มิ้นท์",
+    roleLabel: "ฝึกอบรม",
+    shortCode: "TR",
+    accent: "from-teal-400 to-cyan-600",
+    defaultTeam: "TRAINING",
   },
   {
     email: "safety@demo.local",
@@ -289,7 +347,8 @@ export const WORKMODE_LABELS: Record<string, string> = {
 
 export const DOC_STATUS_LABELS: Record<string, string> = {
   not_submitted: "ยังไม่ส่ง",
-  submitted: "รอตรวจสอบ",
+  submitted: "รอ HR ตรวจ",
+  under_review: "รอ HR ตรวจ",
   verified: "ตรวจผ่านแล้ว",
   approved: "ตรวจผ่านแล้ว",
   rejected: "ต้องส่งใหม่",
