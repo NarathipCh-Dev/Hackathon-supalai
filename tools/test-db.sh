@@ -92,9 +92,28 @@ expect_err "ข้ามงานต้องมีเหตุผล" "select o
 Q "select onboarding.skip_task('$(task $PALM GA_PARKING_DESK)','$HR','ไม่ได้ขับรถ ใช้โต๊ะร่วม')" >/dev/null
 expect "ข้ามงานไม่นับใน readiness" "$(Q "select readiness_pct from onboarding.v_day1_readiness where new_hire_id='$PALM'")" 50
 
+echo "3.1) เอกสาร"
+SHA=$(printf 'a%.0s' {1..64})
+sd(){ echo "select onboarding.submit_document('$PALM','$1','key-$1-$2','$1.jpg','image/jpeg',100,'$SHA')"; }
+rv(){ echo "select onboarding.review_document('$PALM','$1','$2',$3,'$4')"; }
+expect "ส่งเอกสาร -> รอ HR ตรวจ" "$(Q "$(sd ID_CARD 1)->>'status'")" submitted
+expect "HR ได้แจ้งเตือนเอกสาร" "$(Q "select count(*) from onboarding.notifications where template_code='DOC_SUBMITTED'")" 1
+expect_err "IT เปิดไฟล์ไม่ได้" "select onboarding.open_document_file('$PALM','ID_CARD','$IT','')" "เฉพาะ HR"
+expect_err "IT ตรวจเอกสารไม่ได้" "$(rv ID_CARD $IT true '')" "เฉพาะ HR"
+expect "HR เปิดไฟล์ได้" "$(Q "select onboarding.open_document_file('$PALM','ID_CARD','$HR','')->>'storageKey'")" key-ID_CARD-1
+expect "บันทึก audit การเปิดไฟล์" "$(Q "select count(*) from onboarding.audit_logs where action='DOWNLOAD_DOCUMENT'")" 1
+expect_err "ให้ส่งใหม่ต้องมีเหตุผล" "$(rv ID_CARD $HR false '')" "ต้องบอกเหตุผล"
+expect "ให้ส่งใหม่" "$(Q "$(rv ID_CARD $HR false 'ภาพไม่ชัด')->>'status'")" rejected
+expect "น้องเห็นเหตุผล" "$(Q "select x->>'rejectReason' from jsonb_array_elements(onboarding.api_portal_home('$PALM')->'documents') x where x->>'code'='ID_CARD'")" "ภาพไม่ชัด"
+expect "ส่งใหม่เป็นรุ่นที่ 2" "$(Q "$(sd ID_CARD 2)->>'version'")" 2
+for c in CONTRACT PHOTO HOUSE_REG EDUCATION BANK_BOOK MEDICAL_CERT TAX_LY01; do Q "$(sd $c 1)" >/dev/null; Q "$(rv $c $HR true '')" >/dev/null; done
+expect "ยังไม่ครบ งานยังเปิด" "$(Q "select status from onboarding.tasks where id='$(task $PALM NH_UPLOAD_DOCS)'")" pending
+expect "ครบทุกใบ ปิดงานอัปโหลดเอกสารให้เอง" "$(Q "$(rv ID_CARD $HR true '')->>'taskClosed'")" true
+expect_err "ผ่านแล้วส่งซ้ำไม่ได้" "$(sd ID_CARD 3)" "ตรวจผ่านแล้ว"
+
 echo "4) เลื่อนวันเริ่มงาน"
 OLD=$(Q "select due_date from onboarding.tasks where id='$BADGE'")
-expect "เลื่อน +7 วัน งานเลื่อนตาม" "$(Q "select onboarding.change_start_date('$PALM', (select start_date+7 from onboarding.new_hires where id='$PALM'),'manual','$HR','น้องขอเลื่อน')")" 15
+expect "เลื่อน +7 วัน งานเลื่อนตาม" "$(Q "select onboarding.change_start_date('$PALM', (select start_date+7 from onboarding.new_hires where id='$PALM'),'manual','$HR','น้องขอเลื่อน')")" 14
 expect "กำหนดส่งเลื่อน 7 วัน" "$(Q "select due_date - '$OLD'::date from onboarding.tasks where id='$BADGE'")" 7
 expect "งานที่เสร็จแล้วไม่เลื่อน" "$(Q "select count(*) from onboarding.task_events e where e.task_id='$ACC' and event_type='rescheduled'")" 0
 r=$(send start_date.changed k-beam-move "{\"employeeId\":\"EMP-DEMO-0002\",\"startDate\":\"$(date -d '+9 days' +%F)\",\"reason\":\"ไซต์เลื่อน\"}")
@@ -142,7 +161,7 @@ expect "บันทึก audit" "$(Q "select count(*) from onboarding.audit_lo
 
 echo "8) JSON สำหรับหน้าเว็บ"
 expect "รายชื่อมีรหัสพนักงาน (ใช้เปิดพอร์ทัล)" "$(Q "select x->>'employeeId' from jsonb_array_elements(onboarding.api_new_hires(null)) x where x->>'id'='$PALM'")" "EMP-DEMO-0001"
-expect "รายชื่อบอกงานเสร็จ/งานทั้งหมด" "$(Q "select (x->>'tasksDone')||'/'||(x->>'tasksTotal') from jsonb_array_elements(onboarding.api_new_hires(null)) x where x->>'id'='$PALM'")" "3/18"
+expect "รายชื่อบอกงานเสร็จ/งานทั้งหมด" "$(Q "select (x->>'tasksDone')||'/'||(x->>'tasksTotal') from jsonb_array_elements(onboarding.api_new_hires(null)) x where x->>'id'='$PALM'")" "4/18"
 for q in "api_new_hires(null)" "api_new_hire_detail('$PALM')" "api_team_tasks('IT',false)" "api_my_tasks('$MGR')" "api_dashboard()" "api_portal_home('$PALM')" "api_notifications(5)" "staff_by_email('hr@demo.local')"; do
   out=$(Q "select onboarding.$q")
   echo "$out" | jq -e . >/dev/null && [ "$out" != "null" ] && ok "$q" || bad "$q" "$out"

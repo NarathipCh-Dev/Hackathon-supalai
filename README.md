@@ -45,7 +45,7 @@ db/03_functions.sql               business logic (สร้างแผน, ง�
 db/04_demo_data.sql               คน/สถานที่ตัวอย่างสำหรับ demo (ลบออกก่อนใช้จริง)
 tools/mock-manpower.sh            จำลอง Manpower ส่งพนักงานใหม่
 tools/demo-flow.sh                เล่น flow ตัวอย่างครบเส้น (ใช้ซ้อม demo)
-tools/test-db.sh                  ทดสอบ logic ในฐานข้อมูล 86 ข้อ
+tools/test-db.sh                  ทดสอบ logic ในฐานข้อมูล 99 ข้อ
 tools/samples/*.json              ข้อมูลตัวอย่าง 3 แบบ: ประจำ/ออฟฟิศ, สัญญาจ้าง/ไซต์, ฝึกงาน
 frontend/                         เว็บแอป Next.js 16 (ดูคู่มือการใช้งานเมนูทั้งหมดใน frontend/README.md)
 docs/                             ภาพสถาปัตยกรรม
@@ -118,6 +118,8 @@ dotnet run
 | POST | `/tasks/{id}/action-links` | HR, ฝ่ายต่างๆ | สร้างลิงก์ "กดทำเสร็จ" สำหรับอีเมล/Google Chat |
 | GET/POST | `/action-links/{token}` · `/complete` · `/issue` | ไม่ต้อง login | ดู / ทำเสร็จ / แจ้งปัญหา จากลิงก์ (ใช้ครั้งเดียว มีวันหมดอายุ) |
 | GET | `/portal/home` | น้องใหม่ | timeline, สิ่งที่เตรียมไว้ให้, เอกสาร, สวัสดิการใช้ได้เมื่อไร, ข้อมูลวันแรก |
+| POST | `/portal/documents/{code}/file` | น้องใหม่ | ส่งเอกสาร (body = ไฟล์ JPG/PNG/PDF ไม่เกิน 10 MB) |
+| GET/POST | `/new-hires/{id}/documents/{code}/file` · `/review` | HR | เปิดไฟล์ (บันทึก audit) · ผ่าน / ให้ส่งใหม่ |
 | GET | `/dashboard` · `/notifications` | HR | ภาพรวม · คิวแจ้งเตือน |
 | POST | `/admin/jobs/daily?date=` | HR_ADMIN | รันงานรายวันทันที (demo: ข้ามวันได้) |
 
@@ -155,6 +157,7 @@ dotnet run
 - [x] Frontend: เว็บหลังบ้าน (Reports, พนักงานใหม่, งานทุกฝ่าย, แจ้งเตือน) และพอร์ทัลมือถือ (`/portal`) + Action Links (`/action-links/[token]`)
 - [ ] Login จริง: OIDC ของ Authentik (พนักงาน) + OTP ทางอีเมล (น้องใหม่ ใช้ตาราง `portal_accounts`, `otp_codes`)
 - [ ] ส่งแจ้งเตือนจริง: SMTP + Google Chat webhook (`Workers/Workers.cs` → `NotificationWorker.Send`)
-- [ ] อัปโหลดเอกสาร (object storage) + ตรวจด้วย Mistral OCR
+- [x] อัปโหลดเอกสารจากพอร์ทัล → HR ตรวจ (ไฟล์อยู่ใน volume `documents`)
+- [ ] ย้ายไฟล์ไป object storage + เข้ารหัสไฟล์ + อ่านด้วย Mistral OCR
 - [ ] Pulse check ความรู้สึก, แผนอบรมรายสัปดาห์, AI ถาม-ตอบสวัสดิการ (ตารางมีแล้ว)
 - [ ] ยืนยันกับพี่เลี้ยง: จุดที่ Manpower ส่งข้อมูลมา, รูปแบบ callback, รายการเอกสาร/สวัสดิการ/ระยะทดลองงานจริง, วันหยุดบริษัท

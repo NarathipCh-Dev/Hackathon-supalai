@@ -42,7 +42,10 @@ services:
       Auth__Mode: ${AUTH_MODE:-Demo}
       Manpower__CallbackUrl: ${MANPOWER_CALLBACK_URL:-}
       Manpower__CallbackApiKey: ${MANPOWER_CALLBACK_API_KEY:-}
+      Documents__Root: /data/documents
       TZ: Asia/Bangkok
+    volumes:
+      - documents:/data/documents
     ports:
       - "${API_PORT:-8080}:8080"
     depends_on:
@@ -50,4 +53,5 @@ services:
         condition: service_healthy
 
 volumes:
+  documents:
   pgdata:

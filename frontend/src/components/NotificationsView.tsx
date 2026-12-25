@@ -139,6 +139,16 @@ function formatNotification(n: NotificationItem): FormattedNotif {
         tone: "rose",
         icon: MessageSquareWarning,
       };
+    case "DOC_SUBMITTED":
+      return {
+        category: "assigned",
+        badge: "เอกสารรอตรวจ",
+        title: str(p.document) || "มีเอกสารรอตรวจ",
+        description: `${newHire || "พนักงานใหม่"} ส่งเอกสารแล้ว เปิดดูและตรวจได้ที่แท็บเอกสารในหน้าพนักงาน`,
+        newHire: newHire || undefined,
+        tone: "gold",
+        icon: ClipboardList,
+      };
     case "NEW_HIRE_STARTED":
       return {
         category: "milestone",

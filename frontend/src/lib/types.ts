@@ -124,6 +124,7 @@ export interface NewHireDetail {
     status: string;
     dueDate: string | null;
     rejectReason: string | null;
+    fileName?: string | null;
   }> | null;
   benefits: Array<{
     code: string;
@@ -171,10 +172,12 @@ export interface PortalHomeData {
     done: boolean;
   }> | null;
   documents: Array<{
+    code?: string;
     name: string;
     status: string;
     dueDate: string | null;
     rejectReason: string | null;
+    fileName?: string | null;
   }> | null;
   benefits: Array<{
     name: string;
@@ -331,7 +334,8 @@ export const WORKMODE_LABELS: Record<string, string> = {
 
 export const DOC_STATUS_LABELS: Record<string, string> = {
   not_submitted: "ยังไม่ส่ง",
-  submitted: "รอตรวจสอบ",
+  submitted: "รอ HR ตรวจ",
+  under_review: "รอ HR ตรวจ",
   verified: "ตรวจผ่านแล้ว",
   approved: "ตรวจผ่านแล้ว",
   rejected: "ต้องส่งใหม่",
