@@ -54,6 +54,7 @@ import {
 import { useLiquidIndicator } from "@/lib/useLiquidIndicator";
 import { pollWhileVisible, readView, saveView } from "@/lib/viewState";
 import { PortalAiBuddy, type PortalTabId } from "./PortalAiBuddy";
+import { PortalCalendarView } from "./PortalCalendarView";
 import { PortalDocOcrModal } from "./PortalDocOcrModal";
 import { DocStatusChip } from "./DocStatusChip";
 import { PortalQrCard } from "./PortalQrCard";
@@ -72,6 +73,9 @@ interface MobilePortalViewProps {
   standalone?: boolean;
   /** รายชื่อจริงในระบบ (หลังบ้านส่งมา) ไม่มี = ใช้ 3 คนตัวอย่าง */
   hires?: NewHireSummary[];
+  /** เมื่อสลับบัญชีเข้าใช้งานในนามพนักงานใหม่โดยตรง */
+  forcedEmployeeId?: string | null;
+  forcedEmployeeLabel?: string | null;
 }
 
 const isApproved = (status: string) => ["approved", "waived"].includes(status);
@@ -89,11 +93,13 @@ const PORTAL_STATUSES = [
 export function MobilePortalView({
   standalone = false,
   hires,
+  forcedEmployeeId = null,
+  forcedEmployeeLabel = null,
 }: MobilePortalViewProps) {
   const theme = useTheme();
   const outerDark = theme.palette.mode === "dark";
 
-  const [employeeId, setEmployeeId] = useState("EMP-DEMO-0001");
+  const [employeeId, setEmployeeId] = useState(forcedEmployeeId || "EMP-DEMO-0001");
   const [tab, setTab] = useState<PortalTab>("home");
   const [lightPhone, setLightPhone] = useState(true);
   const [data, setData] = useState<PortalHomeData | null>(null);
@@ -109,6 +115,13 @@ export function MobilePortalView({
   const [ocrDocName, setOcrDocName] = useState<string | null>(null);
   const [downloadedNotice, setDownloadedNotice] = useState<string | null>(null);
 
+  // Sync employeeId immediately when logged in as a specific New Hire persona
+  useEffect(() => {
+    if (forcedEmployeeId) {
+      setEmployeeId(forcedEmployeeId);
+    }
+  }, [forcedEmployeeId]);
+
   // Support deep-link ?emp=EMP-DEMO-000X when scanning QR code on real phone
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -116,14 +129,16 @@ export function MobilePortalView({
     const emp = params.get("emp");
     const v = readView<{ employeeId: string; tab: PortalTab }>(PORTAL_VIEW_KEY);
     if (v.tab) setTab(v.tab);
-    if (emp && emp.trim()) {
+    if (forcedEmployeeId) {
+      setEmployeeId(forcedEmployeeId);
+    } else if (emp && emp.trim()) {
       setEmployeeId(emp.trim());
       setPersonalLink(true);
     } else if (v.employeeId) {
       setEmployeeId(v.employeeId);
     }
     setRestored(true);
-  }, []);
+  }, [forcedEmployeeId]);
 
   useEffect(() => {
     if (restored) saveView(PORTAL_VIEW_KEY, { employeeId, tab });
@@ -257,12 +272,19 @@ export function MobilePortalView({
   const cardSx = lightPhone
     ? {
         bgcolor: "#FFFFFF",
+        backgroundImage: "none",
+        backdropFilter: "none",
+        WebkitBackdropFilter: "none",
         border: "1px solid rgba(13, 37, 69, 0.08)",
         boxShadow: "0 2px 12px -4px rgba(13, 37, 69, 0.06)",
       }
     : {
-        bgcolor: "rgba(14, 28, 51, 0.92)",
-        border: "1px solid rgba(212, 175, 55, 0.18)",
+        bgcolor: "rgba(14, 28, 51, 0.96)",
+        backgroundImage: "none",
+        backdropFilter: "none",
+        WebkitBackdropFilter: "none",
+        border: "1px solid rgba(212, 175, 55, 0.22)",
+        boxShadow: "0 8px 24px -8px rgba(0, 0, 0, 0.45)",
       };
   const softTileBg = lightPhone ? "#F6F4EF" : "rgba(255,255,255,0.05)";
   const strongColor = lightPhone ? "#0D2545" : "#FFFFFF";
@@ -632,6 +654,32 @@ export function MobilePortalView({
                       <FileText size={19} color="#C89B3C" />
                     </ButtonBase>
                   </Grid>
+                  <Grid size={12}>
+                    <ButtonBase
+                      onClick={() => setTab("calendar")}
+                      sx={{
+                        width: "100%",
+                        px: 1.75,
+                        py: 1.4,
+                        borderRadius: "18px",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        textAlign: "left",
+                        ...cardSx,
+                      }}
+                    >
+                      <Box>
+                        <Typography sx={{ fontSize: 12.5, fontWeight: 700, color: strongColor }}>
+                          ปฏิทินกำหนดการ & เดดไลน์
+                        </Typography>
+                        <Typography sx={{ fontSize: 11, color: mutedColor }}>
+                          ดูวันส่งเอกสาร · วันเริ่มงาน · Check-in · วันครบโปร 119 วัน
+                        </Typography>
+                      </Box>
+                      <CalendarDays size={19} color="#C89B3C" />
+                    </ButtonBase>
+                  </Grid>
                 </Grid>
 
                 {/* Prepared For You Checklist */}
@@ -706,7 +754,16 @@ export function MobilePortalView({
               </>
             )}
 
-            {/* TAB 2: DAY 1 & TIMELINE */}
+            {/* TAB 2: ONBOARDING CALENDAR */}
+            {tab === "calendar" && (
+              <PortalCalendarView
+                data={data}
+                lightPhone={lightPhone}
+                onNavigateTab={setTab}
+              />
+            )}
+
+            {/* TAB 3: DAY 1 & TIMELINE */}
             {tab === "day1" && (
               <>
                 <Paper sx={{ p: 2, borderRadius: "24px", ...cardSx }}>
@@ -1150,7 +1207,7 @@ export function MobilePortalView({
         onSubmitFile={submitFile}
       />
 
-      {/* Thumb-Friendly Bottom 4-Tab Bar with Liquid Water-Flow Pill */}
+      {/* Thumb-Friendly Bottom 5-Tab Bar with Liquid Water-Flow Pill */}
       <Box
         sx={{
           position: standalone ? "fixed" : "absolute",
@@ -1177,8 +1234,8 @@ export function MobilePortalView({
           sx={{
             position: "relative",
             display: "grid",
-            gridTemplateColumns: "repeat(4, 1fr)",
-            gap: "4px",
+            gridTemplateColumns: "repeat(5, 1fr)",
+            gap: "2px",
           }}
         >
           <Box
@@ -1202,7 +1259,8 @@ export function MobilePortalView({
           {(
             [
               { id: "home", label: "หน้าหลัก", icon: Home },
-              { id: "day1", label: "วันแรก", icon: CalendarDays },
+              { id: "calendar", label: "ปฏิทิน", icon: CalendarDays },
+              { id: "day1", label: "วันแรก", icon: MapPin },
               { id: "docs", label: "เอกสาร", icon: FileText },
               { id: "benefits", label: "สิทธิ์", icon: Gift },
             ] as const
@@ -1235,8 +1293,8 @@ export function MobilePortalView({
                     : "#94A3B8",
                 }}
               >
-                <Icon size={18} />
-                <Typography sx={{ fontSize: 10.5, fontWeight: 600 }}>
+                <Icon size={17} />
+                <Typography sx={{ fontSize: 10, fontWeight: 600 }}>
                   {item.label}
                 </Typography>
               </ButtonBase>
@@ -1290,7 +1348,7 @@ export function MobilePortalView({
             พอร์ทัลน้องใหม่ (Mobile App)
           </Typography>
           <Typography sx={{ mt: 0.25, fontSize: 13, color: "text.secondary" }}>
-            ออกแบบสำหรับหน้าจอมือถือโดยเฉพาะ แบ่ง 4 แท็บใช้งานด้วยมือเดียว · เปิดเต็มจอได้ที่{" "}
+            ออกแบบสำหรับหน้าจอมือถือโดยเฉพาะ แบ่ง 5 แท็บพร้อมปฏิทินกำหนดการ · เปิดเต็มจอได้ที่{" "}
             <Link
               href="/portal"
               target="_blank"
@@ -1306,18 +1364,30 @@ export function MobilePortalView({
         </Box>
 
         <Stack direction="row" flexWrap="wrap" gap={1} alignItems="center">
-          {hireOptions.map((h) => (
-            <Button
-              key={h.id}
-              size="small"
-              variant={employeeId === h.id ? "contained" : "outlined"}
-              color="primary"
-              onClick={() => setEmployeeId(h.id)}
-              sx={{ fontSize: 12.5 }}
-            >
-              {h.short} · {h.tag}
-            </Button>
-          ))}
+          {forcedEmployeeId ? (
+            <Chip
+              label={`เข้าสู่ระบบในนาม: ${forcedEmployeeLabel ?? activeHireMeta.short} (${forcedEmployeeId})`}
+              sx={{
+                fontWeight: 600,
+                bgcolor: outerDark ? "rgba(212,175,55,0.2)" : "#0D2545",
+                color: "#F0D588",
+                border: "1px solid rgba(212,175,55,0.35)",
+              }}
+            />
+          ) : (
+            hireOptions.map((h) => (
+              <Button
+                key={h.id}
+                size="small"
+                variant={employeeId === h.id ? "contained" : "outlined"}
+                color="primary"
+                onClick={() => setEmployeeId(h.id)}
+                sx={{ fontSize: 12.5 }}
+              >
+                {h.short} · {h.tag}
+              </Button>
+            ))
+          )}
           <Button
             component={Link}
             href={`/portal?emp=${encodeURIComponent(employeeId)}`}

@@ -29,9 +29,20 @@ import {
   Plus,
   ArrowUpRight,
   Check,
+  Home,
+  CalendarDays,
+  MapPin,
+  FileText,
+  Gift,
 } from "lucide-react";
+import type { PortalTabId } from "./PortalAiBuddy";
 import { readinessText } from "@/lib/taskAccess";
-import { DEMO_PERSONAS, type DemoPersona, type NewHireSummary } from "@/lib/types";
+import {
+  DEMO_PERSONAS,
+  buildNewHirePersonas,
+  type DemoPersona,
+  type NewHireSummary,
+} from "@/lib/types";
 import { useLiquidIndicator } from "@/lib/useLiquidIndicator";
 
 export type ActiveTab =
@@ -58,6 +69,8 @@ const PERSONA_GRADIENTS: Record<string, string> = {
 interface GlassSidebarProps {
   activeTab: ActiveTab;
   onSelectTab: (tab: ActiveTab) => void;
+  newHireTab?: PortalTabId;
+  onSelectNewHireTab?: (tab: PortalTabId) => void;
   expanded: boolean;
   onToggleExpand: () => void;
   darkMode: boolean;
@@ -82,6 +95,8 @@ interface GlassSidebarProps {
 export const GlassSidebar = React.memo(function GlassSidebar({
   activeTab,
   onSelectTab,
+  newHireTab = "home",
+  onSelectNewHireTab,
   expanded,
   onToggleExpand,
   darkMode,
@@ -101,56 +116,68 @@ export const GlassSidebar = React.memo(function GlassSidebar({
   const [drilldownOpen, setDrilldownOpen] = useState(false);
   const [roleAnchor, setRoleAnchor] = useState<HTMLElement | null>(null);
 
+  const isNewHireUser = Boolean(currentPersona.isNewHire);
+  const newHirePersonas = buildNewHirePersonas(newHires);
+  const activeNavKey = isNewHireUser ? newHireTab : activeTab;
+
   const {
     containerRef: menuContainerRef,
     indicatorRef: menuIndicatorRef,
     accentRef: menuAccentRef,
     setItemRef: setMenuItemRef,
-  } = useLiquidIndicator<ActiveTab>(activeTab, {
+  } = useLiquidIndicator<string>(activeNavKey, {
     axis: "y",
     leadStiffness: 330,
     leadDamping: 29,
     trailStiffness: 115,
     trailDamping: 18,
     squashFactor: expanded ? 0.035 : 0.28,
-    rebindKey: `${expanded}-${drilldownOpen}`,
+    rebindKey: `${expanded}-${drilldownOpen}-${isNewHireUser}`,
   });
 
   const navItems: Array<{
-    id: ActiveTab;
+    id: string;
     label: string;
     icon: React.ComponentType<{ size?: number }>;
     badge?: string;
     badgeTone?: "gold" | "count";
-  }> = [
-    { id: "overview", label: "ภาพรวม", icon: BarChart3 },
-    {
-      id: "new-hires",
-      label: "พนักงานใหม่",
-      icon: Users,
-      badge: pendingCount > 0 ? `${pendingCount} ใหม่` : undefined,
-      badgeTone: "gold",
-    },
-    {
-      id: "tasks",
-      label: "งานทุกฝ่าย",
-      icon: CheckSquare,
-      badge: openTaskCount > 0 ? String(openTaskCount) : undefined,
-      badgeTone: "count",
-    },
-    {
-      id: "notifications",
-      label: "แจ้งเตือน",
-      icon: Bell,
-      badge: notifCount > 0 ? String(notifCount) : undefined,
-      badgeTone: "count",
-    },
-    {
-      id: "portal",
-      label: "พอร์ทัลน้องใหม่",
-      icon: Smartphone,
-    },
-  ];
+  }> = isNewHireUser
+    ? [
+        { id: "home", label: "หน้าหลัก", icon: Home },
+        { id: "calendar", label: "ปฏิทินของฉัน", icon: CalendarDays },
+        { id: "day1", label: "คู่มือวันแรก", icon: MapPin },
+        { id: "docs", label: "ส่งเอกสาร", icon: FileText },
+        { id: "benefits", label: "สวัสดิการ", icon: Gift },
+      ]
+    : [
+        { id: "overview", label: "ภาพรวม", icon: BarChart3 },
+        {
+          id: "new-hires",
+          label: "พนักงานใหม่",
+          icon: Users,
+          badge: pendingCount > 0 ? `${pendingCount} ใหม่` : undefined,
+          badgeTone: "gold",
+        },
+        {
+          id: "tasks",
+          label: "งานของฉัน",
+          icon: CheckSquare,
+          badge: openTaskCount > 0 ? String(openTaskCount) : undefined,
+          badgeTone: "count",
+        },
+        {
+          id: "notifications",
+          label: "แจ้งเตือน",
+          icon: Bell,
+          badge: notifCount > 0 ? String(notifCount) : undefined,
+          badgeTone: "count",
+        },
+        {
+          id: "portal",
+          label: "พอร์ทัลน้องใหม่",
+          icon: Smartphone,
+        },
+      ];
 
   const quickAccessItems = [
     {
@@ -261,7 +288,11 @@ export const GlassSidebar = React.memo(function GlassSidebar({
         <ButtonBase
           onClick={() => {
             setDrilldownOpen(false);
-            onSelectTab("overview");
+            if (isNewHireUser) {
+              onSelectNewHireTab?.("home");
+            } else {
+              onSelectTab("overview");
+            }
           }}
           sx={{
             width: 38,
@@ -474,55 +505,57 @@ export const GlassSidebar = React.memo(function GlassSidebar({
         </Box>
       ) : (
         <>
-          {/* Search Trigger */}
-          <Box sx={{ position: "relative", zIndex: 10, mt: 2, width: "100%" }}>
-            <Tooltip title={expanded ? "" : "ค้นหา (⌘K)"} placement="right">
-              <ButtonBase
-                onClick={onOpenSearch}
-                sx={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: expanded ? "flex-start" : "center",
-                  width: expanded ? "100%" : 40,
-                  height: 40,
-                  mx: expanded ? 0 : "auto",
-                  px: expanded ? 1.5 : 0,
-                  gap: 1.25,
-                  borderRadius: expanded ? "14px" : "50%",
-                  border: "1px solid rgba(255,255,255,0.12)",
-                  bgcolor: "rgba(255,255,255,0.09)",
-                  color: "rgba(255,255,255,0.8)",
-                  fontSize: 13,
-                  fontFamily: "inherit",
-                  "&:hover": { bgcolor: "rgba(255,255,255,0.16)" },
-                }}
-              >
-                <Search size={16} />
-                {expanded && (
-                  <>
-                    <Box component="span" sx={{ flex: 1, textAlign: "left", color: "rgba(255,255,255,0.62)" }}>
-                      ค้นหา...
-                    </Box>
-                    <Box
-                      component="kbd"
-                      sx={{
-                        px: 0.75,
-                        py: 0.25,
-                        borderRadius: "6px",
-                        fontSize: 10.5,
-                        fontWeight: 600,
-                        fontFamily: "inherit",
-                        bgcolor: "rgba(255,255,255,0.12)",
-                        color: "rgba(255,255,255,0.75)",
-                      }}
-                    >
-                      ⌘K
-                    </Box>
-                  </>
-                )}
-              </ButtonBase>
-            </Tooltip>
-          </Box>
+          {/* Search Trigger (Staff Only) */}
+          {!isNewHireUser && (
+            <Box sx={{ position: "relative", zIndex: 10, mt: 2, width: "100%" }}>
+              <Tooltip title={expanded ? "" : "ค้นหา (⌘K)"} placement="right">
+                <ButtonBase
+                  onClick={onOpenSearch}
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: expanded ? "flex-start" : "center",
+                    width: expanded ? "100%" : 40,
+                    height: 40,
+                    mx: expanded ? 0 : "auto",
+                    px: expanded ? 1.5 : 0,
+                    gap: 1.25,
+                    borderRadius: expanded ? "14px" : "50%",
+                    border: "1px solid rgba(255,255,255,0.12)",
+                    bgcolor: "rgba(255,255,255,0.09)",
+                    color: "rgba(255,255,255,0.8)",
+                    fontSize: 13,
+                    fontFamily: "inherit",
+                    "&:hover": { bgcolor: "rgba(255,255,255,0.16)" },
+                  }}
+                >
+                  <Search size={16} />
+                  {expanded && (
+                    <>
+                      <Box component="span" sx={{ flex: 1, textAlign: "left", color: "rgba(255,255,255,0.62)" }}>
+                        ค้นหา...
+                      </Box>
+                      <Box
+                        component="kbd"
+                        sx={{
+                          px: 0.75,
+                          py: 0.25,
+                          borderRadius: "6px",
+                          fontSize: 10.5,
+                          fontWeight: 600,
+                          fontFamily: "inherit",
+                          bgcolor: "rgba(255,255,255,0.12)",
+                          color: "rgba(255,255,255,0.75)",
+                        }}
+                      >
+                        ⌘K
+                      </Box>
+                    </>
+                  )}
+                </ButtonBase>
+              </Tooltip>
+            </Box>
+          )}
 
           {!expanded && (
             <Divider
@@ -612,7 +645,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
 
               {navItems.map((item) => {
                 const Icon = item.icon;
-                const active = activeTab === item.id;
+                const active = activeNavKey === item.id;
                 return (
                   <Tooltip
                     key={item.id}
@@ -627,7 +660,13 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                   >
                     <ButtonBase
                       ref={setMenuItemRef(item.id)}
-                      onClick={() => onSelectTab(item.id)}
+                      onClick={() => {
+                        if (isNewHireUser) {
+                          onSelectNewHireTab?.(item.id as PortalTabId);
+                        } else {
+                          onSelectTab(item.id as ActiveTab);
+                        }
+                      }}
                       disableRipple
                       sx={{
                         position: "relative",
@@ -709,166 +748,170 @@ export const GlassSidebar = React.memo(function GlassSidebar({
               })}
             </Box>
 
-            <Divider
-              sx={{
-                my: 1.5,
-                mx: expanded ? 0 : "auto",
-                width: expanded ? "100%" : 24,
-                borderColor: "rgba(255,255,255,0.12)",
-              }}
-            />
-
-            {/* Quick Team Switch Header */}
-            {expanded && (
-              <Stack
-                direction="row"
-                alignItems="center"
-                justifyContent="space-between"
-                sx={{ mb: 0.75, px: 1 }}
-              >
-                <Typography
+            {!isNewHireUser && (
+              <>
+                <Divider
                   sx={{
-                    fontSize: 10,
-                    fontWeight: 600,
-                    letterSpacing: "0.1em",
-                    color: "rgba(255,255,255,0.45)",
+                    my: 1.5,
+                    mx: expanded ? 0 : "auto",
+                    width: expanded ? "100%" : 24,
+                    borderColor: "rgba(255,255,255,0.12)",
                   }}
-                >
-                  สลับทีมด่วน
-                </Typography>
-                <Stack direction="row" spacing={0.25}>
-                  {currentPersona.isHr && (
-                    <Tooltip title="รับพนักงานใหม่">
+                />
+
+                {/* Quick Team Switch Header */}
+                {expanded && (
+                  <Stack
+                    direction="row"
+                    alignItems="center"
+                    justifyContent="space-between"
+                    sx={{ mb: 0.75, px: 1 }}
+                  >
+                    <Typography
+                      sx={{
+                        fontSize: 10,
+                        fontWeight: 600,
+                        letterSpacing: "0.1em",
+                        color: "rgba(255,255,255,0.45)",
+                      }}
+                    >
+                      สลับทีมด่วน
+                    </Typography>
+                    <Stack direction="row" spacing={0.25}>
+                      {currentPersona.isHr && (
+                        <Tooltip title="รับพนักงานใหม่">
+                          <IconButton
+                            size="small"
+                            onClick={onOpenImportModal}
+                            sx={{ width: 22, height: 22, color: "rgba(255,255,255,0.6)", "&:hover": { color: "#FFF" } }}
+                          >
+                            <Plus size={14} />
+                          </IconButton>
+                        </Tooltip>
+                      )}
                       <IconButton
                         size="small"
-                        onClick={onOpenImportModal}
-                        sx={{ width: 22, height: 22, color: "rgba(255,255,255,0.6)", "&:hover": { color: "#FFF" } }}
-                      >
-                        <Plus size={14} />
-                      </IconButton>
-                    </Tooltip>
-                  )}
-                  <IconButton
-                    size="small"
-                    onClick={() => setRolesFolded((v) => !v)}
-                    aria-label="พับ/กางรายการทีม"
-                    sx={{
-                      width: 22,
-                      height: 22,
-                      color: "rgba(255,255,255,0.6)",
-                      transform: rolesFolded ? "rotate(-90deg)" : "none",
-                      transition: "transform 250ms ease",
-                      "&:hover": { color: "#FFF" },
-                    }}
-                  >
-                    <ChevronDown size={14} />
-                  </IconButton>
-                </Stack>
-              </Stack>
-            )}
-
-            <Collapse in={!expanded || !rolesFolded}>
-              <Stack spacing={0.75}>
-                {quickAccessItems.map((item) => {
-                  const isSelected =
-                    item.persona && currentPersona.email === item.persona.email;
-                  return (
-                    <Tooltip
-                      key={item.id}
-                      title={expanded ? "" : `${item.title} · ${item.subtitle}`}
-                      placement="right"
-                    >
-                      <ButtonBase
-                        onClick={() => {
-                          if (item.isSpotlight) {
-                            if (!expanded) onToggleExpand();
-                            setDrilldownOpen(true);
-                          } else if (item.persona) {
-                            onSelectPersona(item.persona);
-                          }
-                        }}
+                        onClick={() => setRolesFolded((v) => !v)}
+                        aria-label="พับ/กางรายการทีม"
                         sx={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: expanded ? "flex-start" : "center",
-                          width: expanded ? "100%" : 38,
-                          height: expanded ? "auto" : 38,
-                          mx: expanded ? 0 : "auto",
-                          px: expanded ? 1 : 0,
-                          py: expanded ? 0.75 : 0,
-                          gap: 1.25,
-                          borderRadius: "12px",
-                          textAlign: "left",
-                          bgcolor: isSelected ? "rgba(255,255,255,0.12)" : "transparent",
-                          "&:hover": { bgcolor: "rgba(255,255,255,0.09)" },
+                          width: 22,
+                          height: 22,
+                          color: "rgba(255,255,255,0.6)",
+                          transform: rolesFolded ? "rotate(-90deg)" : "none",
+                          transition: "transform 250ms ease",
+                          "&:hover": { color: "#FFF" },
                         }}
                       >
-                        <Box
-                          sx={{
-                            width: 32,
-                            height: 32,
-                            flexShrink: 0,
-                            borderRadius: "10px",
-                            background: item.gradient,
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            fontSize: 11,
-                            fontWeight: 700,
-                            color: "#FFF",
-                            boxShadow: "0 4px 12px rgba(0,0,0,0.3)",
-                          }}
-                        >
-                          {item.isSpotlight ? (
-                            <Users size={16} />
-                          ) : item.persona?.shortCode === "IT" ? (
-                            <CheckSquare size={16} />
-                          ) : (
-                            item.persona?.shortCode
-                          )}
-                        </Box>
+                        <ChevronDown size={14} />
+                      </IconButton>
+                    </Stack>
+                  </Stack>
+                )}
 
-                        {expanded && (
-                          <>
-                            <Box sx={{ flex: 1, minWidth: 0 }}>
-                              <Typography noWrap sx={{ fontSize: 13, fontWeight: 600, color: "#FFF" }}>
-                                {item.title}
-                              </Typography>
-                              <Typography
-                                noWrap
-                                sx={{
-                                  fontSize: 10.5,
-                                  color:
-                                    isSelected || item.isSpotlight
-                                      ? "#F0D588"
-                                      : "rgba(255,255,255,0.55)",
-                                }}
-                              >
-                                {item.subtitle}
-                              </Typography>
+                <Collapse in={!expanded || !rolesFolded}>
+                  <Stack spacing={0.75}>
+                    {quickAccessItems.map((item) => {
+                      const isSelected =
+                        item.persona && currentPersona.email === item.persona.email;
+                      return (
+                        <Tooltip
+                          key={item.id}
+                          title={expanded ? "" : `${item.title} · ${item.subtitle}`}
+                          placement="right"
+                        >
+                          <ButtonBase
+                            onClick={() => {
+                              if (item.isSpotlight) {
+                                if (!expanded) onToggleExpand();
+                                setDrilldownOpen(true);
+                              } else if (item.persona) {
+                                onSelectPersona(item.persona);
+                              }
+                            }}
+                            sx={{
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: expanded ? "flex-start" : "center",
+                              width: expanded ? "100%" : 38,
+                              height: expanded ? "auto" : 38,
+                              mx: expanded ? 0 : "auto",
+                              px: expanded ? 1 : 0,
+                              py: expanded ? 0.75 : 0,
+                              gap: 1.25,
+                              borderRadius: "12px",
+                              textAlign: "left",
+                              bgcolor: isSelected ? "rgba(255,255,255,0.12)" : "transparent",
+                              "&:hover": { bgcolor: "rgba(255,255,255,0.09)" },
+                            }}
+                          >
+                            <Box
+                              sx={{
+                                width: 32,
+                                height: 32,
+                                flexShrink: 0,
+                                borderRadius: "10px",
+                                background: item.gradient,
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                fontSize: 11,
+                                fontWeight: 700,
+                                color: "#FFF",
+                                boxShadow: "0 4px 12px rgba(0,0,0,0.3)",
+                              }}
+                            >
+                              {item.isSpotlight ? (
+                                <Users size={16} />
+                              ) : item.persona?.shortCode === "IT" ? (
+                                <CheckSquare size={16} />
+                              ) : (
+                                item.persona?.shortCode
+                              )}
                             </Box>
-                            {isSelected && (
-                              <Box
-                                sx={{
-                                  width: 7,
-                                  height: 7,
-                                  borderRadius: "50%",
-                                  bgcolor: "#E6C567",
-                                  boxShadow: "0 0 8px rgba(212,175,55,0.85)",
-                                }}
-                              />
+
+                            {expanded && (
+                              <>
+                                <Box sx={{ flex: 1, minWidth: 0 }}>
+                                  <Typography noWrap sx={{ fontSize: 13, fontWeight: 600, color: "#FFF" }}>
+                                    {item.title}
+                                  </Typography>
+                                  <Typography
+                                    noWrap
+                                    sx={{
+                                      fontSize: 10.5,
+                                      color:
+                                        isSelected || item.isSpotlight
+                                          ? "#F0D588"
+                                          : "rgba(255,255,255,0.55)",
+                                    }}
+                                  >
+                                    {item.subtitle}
+                                  </Typography>
+                                </Box>
+                                {isSelected && (
+                                  <Box
+                                    sx={{
+                                      width: 7,
+                                      height: 7,
+                                      borderRadius: "50%",
+                                      bgcolor: "#E6C567",
+                                      boxShadow: "0 0 8px rgba(212,175,55,0.85)",
+                                    }}
+                                  />
+                                )}
+                                {item.isSpotlight && (
+                                  <ChevronRight size={15} color="rgba(240, 213, 136, 0.75)" />
+                                )}
+                              </>
                             )}
-                            {item.isSpotlight && (
-                              <ChevronRight size={15} color="rgba(240, 213, 136, 0.75)" />
-                            )}
-                          </>
-                        )}
-                      </ButtonBase>
-                    </Tooltip>
-                  );
-                })}
-              </Stack>
-            </Collapse>
+                          </ButtonBase>
+                        </Tooltip>
+                      );
+                    })}
+                  </Stack>
+                </Collapse>
+              </>
+            )}
           </Box>
         </>
       )}
@@ -1000,7 +1043,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
           </ButtonBase>
         </Tooltip>
 
-        {/* Quick 8-Persona Role Switcher Popover */}
+        {/* Quick Role Switcher Popover (New Hires + Staff) */}
         <Popover
           open={Boolean(roleAnchor)}
           anchorEl={roleAnchor}
@@ -1011,28 +1054,105 @@ export const GlassSidebar = React.memo(function GlassSidebar({
             paper: {
               sx: {
                 ml: 1.25,
-                width: 264,
+                width: 280,
+                maxHeight: 520,
+                overflowY: "auto",
                 borderRadius: "20px",
                 p: 1,
                 bgcolor: "#0D1A2E",
+                backgroundImage: "none",
+                backdropFilter: "none",
+                WebkitBackdropFilter: "none",
                 color: "#FFFFFF",
-                border: "1px solid rgba(212, 175, 55, 0.28)",
+                border: "1px solid rgba(212, 175, 55, 0.32)",
                 boxShadow: "0 24px 56px -12px rgba(0, 0, 0, 0.72)",
               },
             },
           }}
         >
+          {/* Section 1: New Hire Accounts */}
           <Typography
             sx={{
               px: 1.25,
               py: 0.75,
               fontSize: 10.5,
               fontWeight: 700,
-              letterSpacing: "0.08em",
+              letterSpacing: "0.06em",
               color: "#F0D588",
             }}
           >
-            สลับบทบาทผู้ใช้งาน (Demo)
+            พนักงานใหม่ (พอร์ทัลน้องใหม่)
+          </Typography>
+          <Stack spacing={0.25} sx={{ mb: 1 }}>
+            {newHirePersonas.map((p) => {
+              const selected = p.email === currentPersona.email;
+              return (
+                <ButtonBase
+                  key={p.email}
+                  onClick={() => {
+                    onSelectPersona(p);
+                    setRoleAnchor(null);
+                  }}
+                  sx={{
+                    width: "100%",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 1.25,
+                    px: 1,
+                    py: 0.85,
+                    borderRadius: "12px",
+                    textAlign: "left",
+                    bgcolor: selected ? "rgba(212, 175, 55, 0.2)" : "transparent",
+                    "&:hover": { bgcolor: "rgba(255,255,255,0.08)" },
+                  }}
+                >
+                  <Box
+                    sx={{
+                      width: 28,
+                      height: 28,
+                      flexShrink: 0,
+                      borderRadius: "50%",
+                      background:
+                        "linear-gradient(135deg, #1B4278 0%, #0D2545 55%, #D4AF37 100%)",
+                      border: "1px solid rgba(240, 213, 136, 0.55)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontSize: 10,
+                      fontWeight: 700,
+                      color: "#F5DF99",
+                    }}
+                  >
+                    {p.shortCode}
+                  </Box>
+                  <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Typography noWrap sx={{ fontSize: 12.5, fontWeight: 600, color: "#FFF" }}>
+                      {p.label}
+                    </Typography>
+                    <Typography noWrap sx={{ fontSize: 10.5, color: "rgba(240, 213, 136, 0.78)" }}>
+                      {p.roleLabel}
+                    </Typography>
+                  </Box>
+                  {selected && <Check size={14} color="#F0D588" />}
+                </ButtonBase>
+              );
+            })}
+          </Stack>
+
+          <Divider sx={{ my: 0.75, borderColor: "rgba(255,255,255,0.12)" }} />
+
+          {/* Section 2: Internal Staff Accounts */}
+          <Typography
+            sx={{
+              px: 1.25,
+              py: 0.75,
+              fontSize: 10.5,
+              fontWeight: 700,
+              letterSpacing: "0.06em",
+              color: "rgba(255,255,255,0.62)",
+            }}
+          >
+            เจ้าหน้าที่ / หัวหน้า / พี่เลี้ยง (หลังบ้าน)
           </Typography>
           <Stack spacing={0.25}>
             {DEMO_PERSONAS.map((p) => {

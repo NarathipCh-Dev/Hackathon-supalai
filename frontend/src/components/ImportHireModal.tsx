@@ -19,6 +19,7 @@ import {
 } from "@mui/material";
 import { X, Sparkles, UserPlus, CheckCircle2 } from "lucide-react";
 import { addDaysIso } from "@/lib/api";
+import { GlassDatePicker } from "@/components/GlassDatePicker";
 import { LiquidSegmentedControl } from "@/components/LiquidSegmentedControl";
 
 const newEmployeeId = () => `EMP-2026-${Math.floor(1000 + Math.random() * 9000)}`;
@@ -243,15 +244,13 @@ export function ImportHireModal({ open, demoUser, onClose, onImported }: Props) 
                 />
               </Grid>
               <Grid size={{ xs: 12, sm: 6 }}>
-                <TextField
+                <GlassDatePicker
                   label="วันเริ่มงาน"
-                  type="date"
                   required
                   fullWidth
                   size="small"
-                  slotProps={{ inputLabel: { shrink: true } }}
                   value={form.startDate}
-                  onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+                  onChange={(iso) => setForm({ ...form, startDate: iso })}
                 />
               </Grid>
               <Grid size={{ xs: 12, sm: 6 }}>

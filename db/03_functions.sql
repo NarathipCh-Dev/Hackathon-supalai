@@ -630,7 +630,7 @@ LANGUAGE sql STABLE AS $$
            WHEN t.code LIKE 'MGR_PROBATION_REVIEW%' THEN
              CASE WHEN EXISTS (SELECT 1 FROM onboarding.probation_reviews r
                                 WHERE r.new_hire_id = h.id AND r.status = 'submitted')
-                  THEN 'ส่งผลแล้ว รอ HR ยืนยัน' ELSE 'ต้องส่งแบบประเมิน 4 ด้าน' END
+                  THEN 'ส่งผลแล้ว รอ HR ยืนยัน' ELSE 'ต้องส่งแบบประเมิน 6 ด้าน' END
          END
   FROM onboarding.new_hires h WHERE h.id = t.new_hire_id;
 $$;
@@ -811,9 +811,15 @@ BEGIN
   RETURN r;
 END $$;
 
+-- เพิ่มเกณฑ์ประเมินประสิทธิภาพการทำงานครบ 6 ด้าน (idempotent สำหรับฐานข้อมูลที่มีอยู่แล้ว)
+INSERT INTO onboarding.review_criteria (code, name_th, hint_th, sort_order) VALUES
+ ('COMMUNICATION','การสื่อสาร','สื่อสารชัดเจน รายงานความคืบหน้าสม่ำเสมอ',5),
+ ('PROBLEM_SOLVING','การแก้ปัญหา','คิดวิเคราะห์ แก้ไขปัญหาเฉพาะหน้าได้ดี',6)
+ON CONFLICT (code) DO NOTHING;
+
 -- ---------------------------------------------------------------------
 -- ประเมินทดลองงาน: หัวหน้าส่งผล -> HR ยืนยัน -> แจ้ง Manpower
--- p_scores = {"GOALS":4,"LEARNING":5,"TEAMWORK":4,"DISCIPLINE":5}
+-- p_scores = {"GOALS":4,"LEARNING":5,"TEAMWORK":4,"DISCIPLINE":5,"COMMUNICATION":4,"PROBLEM_SOLVING":4}
 -- ---------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION onboarding.submit_probation_review(p_hire uuid, p_reviewer uuid, p_outcome text,
                                                               p_scores jsonb, p_comment text, p_extend_until date,
@@ -840,7 +846,9 @@ BEGIN
   END IF;
 
   SELECT string_agg(c.code, ', ') INTO v_missing FROM onboarding.review_criteria c
-   WHERE c.is_active AND NOT (coalesce(p_scores, '{}'::jsonb) ? c.code);
+   WHERE c.is_active
+     AND c.code IN ('GOALS','LEARNING','TEAMWORK','DISCIPLINE')
+     AND NOT (coalesce(p_scores, '{}'::jsonb) ? c.code);
   IF v_missing IS NOT NULL THEN RAISE EXCEPTION 'ยังไม่ได้ให้คะแนน: %', v_missing USING ERRCODE = 'OB400'; END IF;
 
   SELECT coalesce(max(round_no), 0) + 1 INTO v_round FROM onboarding.probation_reviews WHERE new_hire_id = p_hire;
@@ -852,7 +860,10 @@ BEGIN
   RETURNING id INTO v_id;
 
   INSERT INTO onboarding.review_scores (review_id, criterion_id, score)
-  SELECT v_id, c.id, (p_scores->>c.code)::smallint FROM onboarding.review_criteria c WHERE c.is_active;
+  SELECT v_id, c.id, (p_scores->>c.code)::smallint
+    FROM onboarding.review_criteria c
+   WHERE c.is_active
+     AND (coalesce(p_scores, '{}'::jsonb) ? c.code);
   RETURN v_id;
 END $$;
 
@@ -1285,13 +1296,24 @@ LANGUAGE sql STABLE AS $$
     'startDate', h.start_date, 'probationEndDate', h.probation_end_date, 'isUrgent', h.is_urgent_plan,
     'readiness', (SELECT jsonb_build_object('pct', r.readiness_pct, 'done', r.done_items, 'total', r.total_items)
                   FROM onboarding.v_day1_readiness r WHERE r.new_hire_id = h.id),
-    'pendingReview', (SELECT jsonb_build_object('id', r.id, 'outcome', r.outcome, 'comment', r.manager_comment,
+    'pendingReview', (SELECT jsonb_build_object('id', r.id, 'status', r.status, 'outcome', r.outcome, 'comment', r.manager_comment,
                                'extendUntil', r.extend_until, 'extensionGoals', r.extension_goals, 'failReason', r.fail_reason,
                                'reviewer', (SELECT display_name FROM onboarding.staff_users WHERE id = r.reviewer_user_id),
-                               'scores', (SELECT jsonb_agg(jsonb_build_object('name', c.name_th, 'score', s.score) ORDER BY c.sort_order)
+                               'submittedAt', r.submitted_at,
+                               'scores', (SELECT jsonb_agg(jsonb_build_object('code', c.code, 'name', c.name_th, 'score', s.score) ORDER BY c.sort_order)
                                           FROM onboarding.review_scores s JOIN onboarding.review_criteria c ON c.id = s.criterion_id
                                           WHERE s.review_id = r.id))
                       FROM onboarding.probation_reviews r WHERE r.new_hire_id = h.id AND r.status = 'submitted'),
+    'latestReview', (SELECT jsonb_build_object('id', r.id, 'status', r.status, 'outcome', r.outcome, 'comment', r.manager_comment,
+                               'extendUntil', r.extend_until, 'extensionGoals', r.extension_goals, 'failReason', r.fail_reason,
+                               'reviewer', (SELECT display_name FROM onboarding.staff_users WHERE id = r.reviewer_user_id),
+                               'submittedAt', r.submitted_at,
+                               'scores', (SELECT jsonb_agg(jsonb_build_object('code', c.code, 'name', c.name_th, 'score', s.score) ORDER BY c.sort_order)
+                                          FROM onboarding.review_scores s JOIN onboarding.review_criteria c ON c.id = s.criterion_id
+                                          WHERE s.review_id = r.id))
+                      FROM onboarding.probation_reviews r
+                      WHERE r.new_hire_id = h.id AND r.status IN ('submitted', 'hr_confirmed')
+                      ORDER BY r.round_no DESC LIMIT 1),
     'milestones', (SELECT jsonb_agg(jsonb_build_object('code', pm.code, 'name', pm.name_th, 'dueDate', pm.due_date,
                                                        'reachedAt', pm.reached_at) ORDER BY pm.sort_order)
                    FROM onboarding.plan_milestones pm JOIN onboarding.onboarding_plans p ON p.id = pm.plan_id

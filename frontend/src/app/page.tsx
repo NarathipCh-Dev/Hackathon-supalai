@@ -39,6 +39,11 @@ import {
   Users,
   CheckSquare,
   Smartphone,
+  Home,
+  CalendarDays,
+  MapPin,
+  FileText,
+  Gift,
 } from "lucide-react";
 import { api, addDaysIso, formatThaiDate } from "@/lib/api";
 import { useColorMode } from "@/theme/ThemeRegistry";
@@ -57,6 +62,7 @@ import {
 import { pollWhileVisible, readView, saveView } from "@/lib/viewState";
 import {
   DEMO_PERSONAS,
+  NEW_HIRE_PERSONAS,
   EMPLOYMENT_LABELS,
   STATUS_LABELS,
   TEAM_CODES,
@@ -84,7 +90,10 @@ import {
   CompleteTaskModal,
 } from "@/components/TaskActionModal";
 import { MobilePortalView } from "@/components/MobilePortalView";
+import { NewHireWebWorkspace } from "@/components/NewHireWebWorkspace";
+import type { PortalTabId } from "@/components/PortalAiBuddy";
 import { NotificationsView } from "@/components/NotificationsView";
+import { TasksByHireBoard } from "@/components/TasksByHireBoard";
 
 type ReportMetricTab = "readiness" | "tasks" | "ontime" | "plan119";
 
@@ -116,6 +125,7 @@ export default function OnboardingApp() {
   const { darkMode, toggleDarkMode } = useColorMode();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>("overview");
+  const [newHireTab, setNewHireTab] = useState<PortalTabId>("home");
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
   const [currentPersona, setCurrentPersona] = useState<DemoPersona>(
     DEMO_PERSONAS[0]
@@ -162,9 +172,30 @@ export default function OnboardingApp() {
   // กด F5 แล้วกลับมาหน้าเดิม (อ่านหลัง mount เพื่อไม่ให้ HTML จาก server ต่างจาก client)
   useEffect(() => {
     const v = readView<SavedView>(VIEW_KEY);
-    const persona = DEMO_PERSONAS.find((x) => x.email === v.persona);
-    if (persona) setCurrentPersona(persona);
-    if (v.tab && TABS.includes(v.tab)) setActiveTab(v.tab);
+    const persona =
+      DEMO_PERSONAS.find((x) => x.email === v.persona) ??
+      NEW_HIRE_PERSONAS.find((x) => x.email === v.persona) ??
+      (v.persona?.startsWith("newhire:")
+        ? {
+            email: v.persona,
+            label: v.persona.replace(/^newhire:/, ""),
+            roleLabel: "พนักงานใหม่ · พอร์ทัลน้องใหม่",
+            shortCode: "NH",
+            accent: "from-amber-400 to-blue-900",
+            isNewHire: true,
+            employeeId: v.persona.replace(/^newhire:/, ""),
+          }
+        : undefined);
+    if (persona) {
+      setCurrentPersona(persona);
+      if (persona.isNewHire) {
+        setActiveTab("portal");
+      } else if (v.tab && TABS.includes(v.tab)) {
+        setActiveTab(v.tab);
+      }
+    } else if (v.tab && TABS.includes(v.tab)) {
+      setActiveTab(v.tab);
+    }
     if (v.team) setSelectedTeam(v.team);
     if (typeof v.includeDone === "boolean") setIncludeDoneTasks(v.includeDone);
     if (v.metric) setReportMetric(v.metric);
@@ -221,6 +252,11 @@ export default function OnboardingApp() {
 
   const loadAll = useCallback(
     async (persona: DemoPersona = currentPersona, silent = false) => {
+      // บัญชีพนักงานใหม่ใช้งานเฉพาะพอร์ทัล ไม่ต้องเรียก API หลังบ้านของเจ้าหน้าที่
+      if (persona.isNewHire) {
+        setBackendError(null);
+        return;
+      }
       // ถ้ามีการโหลดรอบใหม่กว่า ให้ทิ้งผลรอบเก่า ไม่ให้ข้อมูลเก่าทับของใหม่
       const seq = ++loadSeq.current;
       const stale = () => seq !== loadSeq.current;
@@ -325,10 +361,16 @@ export default function OnboardingApp() {
   const handleSelectPersona = useCallback(
     (p: DemoPersona) => {
       setCurrentPersona(p);
+      if (p.isNewHire) {
+        setSelectedHireId(null);
+        setActiveTab("portal");
+        showToast(`สลับบัญชีเป็น ${p.label} (${p.roleLabel})`);
+        return;
+      }
       if (!p.isHr) {
         setSelectedTeam(p.defaultTeam ?? "MY");
         setActiveTab((prev) =>
-          prev === "overview" ? "tasks" : prev
+          prev === "overview" || prev === "portal" ? "tasks" : prev
         );
       } else {
         setSelectedTeam("IT");
@@ -658,16 +700,20 @@ export default function OnboardingApp() {
     setSelectedHireId(hireId);
   }, []);
 
+  const rawSelectedTasks = useMemo(() => {
+    return selectedTeam === "MY"
+      ? myTasks
+      : selectedTeam === "ALL"
+      ? allTeamTasks
+      : teamTasksMap[selectedTeam] ?? [];
+  }, [selectedTeam, myTasks, allTeamTasks, teamTasksMap]);
+
   const displayedTasks = useMemo(() => {
-    const raw =
-      selectedTeam === "MY"
-        ? myTasks
-        : selectedTeam === "ALL"
-        ? allTeamTasks
-        : teamTasksMap[selectedTeam] ?? [];
-    if (includeDoneTasks) return raw;
-    return raw.filter((t) => t.status !== "done" && t.status !== "skipped");
-  }, [selectedTeam, myTasks, allTeamTasks, teamTasksMap, includeDoneTasks]);
+    if (includeDoneTasks) return rawSelectedTasks;
+    return rawSelectedTasks.filter(
+      (t) => t.status !== "done" && t.status !== "skipped"
+    );
+  }, [rawSelectedTasks, includeDoneTasks]);
 
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -715,6 +761,8 @@ export default function OnboardingApp() {
       <GlassSidebar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
+        newHireTab={newHireTab}
+        onSelectNewHireTab={setNewHireTab}
         expanded={sidebarExpanded}
         onToggleExpand={handleToggleSidebar}
         darkMode={darkMode}
@@ -739,8 +787,9 @@ export default function OnboardingApp() {
       >
         <MobileTopBar
           onSelectTab={setActiveTab}
-          notifCount={todoCount}
+          notifCount={currentPersona.isNewHire ? 0 : todoCount}
           currentPersona={currentPersona}
+          newHires={newHires}
           onSelectPersona={handleSelectPersona}
           onOpenSearch={handleOpenSearch}
           onOpenImportModal={handleOpenImport}
@@ -772,8 +821,19 @@ export default function OnboardingApp() {
             </Alert>
           )}
 
-          {/* ==================== OVERVIEW (TALMO REPORTS) ==================== */}
-          {activeTab === "overview" && (
+          {/* ==================== DEDICATED NEW HIRE WEB PORTAL ==================== */}
+          {currentPersona.isNewHire ? (
+            <NewHireWebWorkspace
+              employeeId={currentPersona.employeeId || "EMP-DEMO-0001"}
+              employeeLabel={currentPersona.label}
+              roleLabel={currentPersona.roleLabel}
+              activeTab={newHireTab}
+              onSelectTab={setNewHireTab}
+            />
+          ) : (
+            <>
+              {/* ==================== OVERVIEW (TALMO REPORTS) ==================== */}
+              {activeTab === "overview" && (
             <Stack key="tab-overview" spacing={2.5} className="animate-view-enter">
               <Stack
                 direction="row"
@@ -1349,115 +1409,15 @@ export default function OnboardingApp() {
                 ))}
               </Stack>
 
-              <Paper variant="outlined" sx={{ borderRadius: "20px", overflow: "hidden" }}>
-                {displayedTasks.length === 0 ? (
-                  <Typography sx={{ py: 6, textAlign: "center", fontSize: 13.5, color: "text.secondary" }}>
-                    ไม่มีงานค้างในหมวดนี้
-                  </Typography>
-                ) : (
-                  displayedTasks.map((t, idx) => {
-                    const blocked = Boolean(t.waitingFor && t.waitingFor.length);
-                    return (
-                      <React.Fragment key={t.id}>
-                        {idx > 0 && <Divider />}
-                        <Stack
-                          direction="row"
-                          flexWrap="wrap"
-                          alignItems="center"
-                          justifyContent="space-between"
-                          gap={2}
-                          sx={{ px: 3, py: 2 }}
-                        >
-                          <Box sx={{ flex: 1, minWidth: 240 }}>
-                            <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1}>
-                              {t.status === "done" ? (
-                                <CheckCircle2 size={16} color="#C89B3C" />
-                              ) : (
-                                <Clock size={16} color="#94A3B8" />
-                              )}
-                              <Typography
-                                sx={{
-                                  fontSize: 14,
-                                  fontWeight: 600,
-                                  textDecoration: t.status === "done" ? "line-through" : "none",
-                                  color: t.status === "done" ? "text.secondary" : "text.primary",
-                                }}
-                              >
-                                {t.title}
-                              </Typography>
-                              <Chip size="small" label={taskOwnerLabel(t)} sx={{ height: 22, fontSize: 10.5 }} />
-                              {t.blocksDay1 && (
-                                <Chip
-                                  size="small"
-                                  label="สำคัญวันแรก"
-                                  sx={{
-                                    height: 22,
-                                    fontSize: 10.5,
-                                    bgcolor: isDark ? "rgba(212,175,55,0.2)" : "rgba(13,37,69,0.08)",
-                                    color: isDark ? "#F0D588" : "#0D2545",
-                                  }}
-                                />
-                              )}
-                            </Stack>
-                            <Typography sx={{ mt: 0.5, pl: 3, fontSize: 12, color: "text.secondary" }}>
-                              {t.newHire ? `พนักงาน: ${t.newHire} · ` : ""}
-                              กำหนดส่ง {formatThaiDate(t.dueDate)}
-                              {t.daysOverdue > 0 && ` · เกิน ${t.daysOverdue} วัน`}
-                              {blocked && ` · รอ: ${t.waitingFor!.join(", ")}`}
-                              {t.lockReason && ` · ${t.lockReason}`}
-                            </Typography>
-                            <TaskIssueNote task={t} />
-                          </Box>
-
-                          {isOpenTask(t) && (
-                            <Stack direction="row" spacing={1}>
-                              {canCreateLink(t, currentPersona) && (
-                                <Button
-                                  size="small"
-                                  variant="outlined"
-                                  startIcon={<Link2 size={14} />}
-                                  onClick={() => handleGenerateActionLink(t)}
-                                >
-                                  ลิงก์ทำเสร็จ
-                                </Button>
-                              )}
-                              {isReviewTask(t) && canCompleteTask(t, currentPersona) && (
-                                <Button
-                                  size="small"
-                                  variant="contained"
-                                  onClick={() => t.newHireId && setSelectedHireId(t.newHireId)}
-                                >
-                                  เปิดหน้าประเมิน
-                                </Button>
-                              )}
-                              {canCompleteTask(t, currentPersona) && !t.lockReason ? (
-                                <Button
-                                  size="small"
-                                  variant="contained"
-                                  onClick={() => setCompletingTask(t)}
-                                >
-                                  ปิดงาน / แจ้งปัญหา
-                                </Button>
-                              ) : (
-                                (currentPersona.isHr ||
-                                  (canCompleteTask(t, currentPersona) && !isReviewTask(t))) && (
-                                  <Button
-                                    size="small"
-                                    variant="outlined"
-                                    onClick={() => setCompletingTask(t)}
-                                  >
-                                    แจ้งปัญหา
-                                  </Button>
-                                )
-                              )}
-                            </Stack>
-                          )}
-                        </Stack>
-                      </React.Fragment>
-                    );
-                  })
-                )}
-              </Paper>
+              <TasksByHireBoard
+                rawTasks={rawSelectedTasks}
+                displayedTasks={displayedTasks}
+                newHires={newHires}
+                currentPersona={currentPersona}
+                onGenerateActionLink={handleGenerateActionLink}
+                onCompleteTask={setCompletingTask}
+                onOpenHireDetail={(hireId) => setSelectedHireId(hireId)}
+              />
             </Stack>
           )}
 
@@ -1474,11 +1434,13 @@ export default function OnboardingApp() {
             </Box>
           )}
 
-          {/* ==================== MOBILE PORTAL TAB ==================== */}
-          {activeTab === "portal" && (
-            <Box key="tab-portal" className="animate-view-enter">
-              <MobilePortalView hires={newHires} />
-            </Box>
+              {/* ==================== MOBILE PORTAL TAB ==================== */}
+              {activeTab === "portal" && (
+                <Box key="tab-portal" className="animate-view-enter">
+                  <MobilePortalView hires={newHires} />
+                </Box>
+              )}
+            </>
           )}
         </Box>
       </Box>
@@ -1678,21 +1640,36 @@ export default function OnboardingApp() {
         }}
       >
         <Box sx={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: "2px" }}>
-          {(
-            [
-              { id: "overview", label: "Reports", icon: BarChart3 },
-              { id: "new-hires", label: "พนักงาน", icon: Users },
-              { id: "tasks", label: "งาน", icon: CheckSquare },
-              { id: "notifications", label: "เตือน", icon: Bell },
-              { id: "portal", label: "พอร์ทัล", icon: Smartphone },
-            ] as const
+          {(currentPersona.isNewHire
+            ? ([
+                { id: "home", label: "หน้าหลัก", icon: Home },
+                { id: "calendar", label: "ปฏิทิน", icon: CalendarDays },
+                { id: "day1", label: "วันแรก", icon: MapPin },
+                { id: "docs", label: "เอกสาร", icon: FileText },
+                { id: "benefits", label: "สิทธิ์", icon: Gift },
+              ] as const)
+            : ([
+                { id: "overview", label: "Reports", icon: BarChart3 },
+                { id: "new-hires", label: "พนักงาน", icon: Users },
+                { id: "tasks", label: "งาน", icon: CheckSquare },
+                { id: "notifications", label: "เตือน", icon: Bell },
+                { id: "portal", label: "พอร์ทัล", icon: Smartphone },
+              ] as const)
           ).map((item) => {
             const Icon = item.icon;
-            const active = activeTab === item.id;
+            const active = currentPersona.isNewHire
+              ? newHireTab === item.id
+              : activeTab === item.id;
             return (
               <ButtonBase
                 key={item.id}
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => {
+                  if (currentPersona.isNewHire) {
+                    setNewHireTab(item.id as PortalTabId);
+                  } else {
+                    setActiveTab(item.id as ActiveTab);
+                  }
+                }}
                 sx={{
                   display: "flex",
                   flexDirection: "column",

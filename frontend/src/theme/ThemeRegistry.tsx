@@ -52,8 +52,8 @@ export function createSupalaiTheme(mode: PaletteMode) {
         contrastText: "#08182E",
       },
       background: {
-        default: isDark ? "#060C16" : "#F2F0EB",
-        paper: isDark ? "#0D1726" : "#FFFFFF",
+        default: isDark ? "#060C16" : "#EAEFF6",
+        paper: isDark ? "#0D1726" : "rgba(255, 255, 255, 0.68)",
       },
       text: {
         primary: isDark ? "#F5F3EE" : "#0D213B",
@@ -99,7 +99,7 @@ export function createSupalaiTheme(mode: PaletteMode) {
       MuiCssBaseline: {
         styleOverrides: {
           body: {
-            backgroundColor: isDark ? "#060C16" : "#F2F0EB",
+            backgroundColor: isDark ? "#060C16" : "#EAEFF6",
             color: isDark ? "#F5F3EE" : "#0D213B",
             overflowX: "hidden",
           },
@@ -110,8 +110,30 @@ export function createSupalaiTheme(mode: PaletteMode) {
           elevation: 0,
         },
         styleOverrides: {
+          root: isDark
+            ? {
+                backgroundImage: "none",
+              }
+            : {
+                backgroundColor: "rgba(255, 255, 255, 0.66)",
+                backgroundImage:
+                  "linear-gradient(150deg, rgba(255, 255, 255, 0.84) 0%, rgba(255, 255, 255, 0.52) 100%)",
+                backdropFilter: "blur(18px) saturate(145%)",
+                WebkitBackdropFilter: "blur(18px) saturate(145%)",
+              },
+          outlined: isDark
+            ? {}
+            : {
+                borderColor: "rgba(255, 255, 255, 0.88)",
+                boxShadow:
+                  "0 12px 34px -12px rgba(13, 37, 69, 0.14), 0 2px 10px -2px rgba(13, 37, 69, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 0 0 1px rgba(13, 37, 69, 0.06)",
+              },
+        },
+      },
+      MuiButtonBase: {
+        styleOverrides: {
           root: {
-            backgroundImage: "none",
+            fontFamily: "inherit",
           },
         },
       },
@@ -159,11 +181,13 @@ export function createSupalaiTheme(mode: PaletteMode) {
             borderRadius: 26,
             border: isDark
               ? "1px solid rgba(212, 175, 55, 0.22)"
-              : "1px solid rgba(13, 37, 69, 0.1)",
-            backgroundColor: isDark ? "#0D1726" : "#FFFFFF",
+              : "1px solid rgba(255, 255, 255, 0.9)",
+            backgroundColor: isDark ? "#0D1726" : "rgba(255, 255, 255, 0.88)",
+            backdropFilter: isDark ? undefined : "blur(22px) saturate(150%)",
+            WebkitBackdropFilter: isDark ? undefined : "blur(22px) saturate(150%)",
             boxShadow: isDark
               ? "0 32px 72px -12px rgba(0, 0, 0, 0.85)"
-              : "0 28px 64px -14px rgba(13, 37, 69, 0.24)",
+              : "0 28px 64px -14px rgba(13, 37, 69, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.95)",
           },
         },
       },
@@ -182,10 +206,12 @@ export function createSupalaiTheme(mode: PaletteMode) {
       MuiDrawer: {
         styleOverrides: {
           paper: {
-            backgroundColor: isDark ? "#08111F" : "#F4F2ED",
+            backgroundColor: isDark ? "#08111F" : "rgba(242, 246, 251, 0.9)",
+            backdropFilter: isDark ? undefined : "blur(22px) saturate(145%)",
+            WebkitBackdropFilter: isDark ? undefined : "blur(22px) saturate(145%)",
             borderLeft: isDark
               ? "1px solid rgba(212, 175, 55, 0.22)"
-              : "1px solid rgba(13, 37, 69, 0.1)",
+              : "1px solid rgba(255, 255, 255, 0.88)",
           },
         },
       },

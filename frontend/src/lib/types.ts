@@ -76,6 +76,19 @@ export interface OnboardingTask {
   startDate?: string;
 }
 
+export interface ProbationReviewSummary {
+  id: string;
+  status?: "submitted" | "hr_confirmed" | string;
+  outcome: "pass" | "extend" | "fail";
+  comment: string | null;
+  extendUntil: string | null;
+  extensionGoals: string | null;
+  failReason: string | null;
+  reviewer: string | null;
+  submittedAt?: string | null;
+  scores: Array<{ code?: string; name: string; score: number }> | null;
+}
+
 export interface NewHireDetail {
   id: string;
   employeeId: string;
@@ -105,16 +118,9 @@ export interface NewHireDetail {
     total: number;
   } | null;
   /** ผลประเมินที่หัวหน้าส่งแล้ว รอ HR ยืนยัน */
-  pendingReview?: {
-    id: string;
-    outcome: "pass" | "extend" | "fail";
-    comment: string | null;
-    extendUntil: string | null;
-    extensionGoals: string | null;
-    failReason: string | null;
-    reviewer: string | null;
-    scores: Array<{ name: string; score: number }> | null;
-  } | null;
+  pendingReview?: ProbationReviewSummary | null;
+  /** ผลประเมินล่าสุด (รวมทั้งที่รอยืนยันและที่ HR ยืนยันแล้ว) */
+  latestReview?: ProbationReviewSummary | null;
   milestones: Array<{
     code: string;
     name: string;
@@ -221,6 +227,8 @@ export interface DemoPersona {
   accent: string;
   defaultTeam?: string;
   isHr?: boolean;
+  isNewHire?: boolean;
+  employeeId?: string;
 }
 
 export const DEMO_PERSONAS: DemoPersona[] = [
@@ -310,6 +318,64 @@ export const DEMO_PERSONAS: DemoPersona[] = [
     defaultTeam: "SAFETY",
   },
 ];
+
+export const NEW_HIRE_PERSONAS: DemoPersona[] = [
+  {
+    email: "newhire:EMP-DEMO-0001",
+    label: "ปาล์ม ตัวอย่าง",
+    roleLabel: "พนักงานใหม่ · ประจำ / ออฟฟิศ",
+    shortCode: "ปา",
+    accent: "from-amber-400 to-blue-900",
+    isNewHire: true,
+    employeeId: "EMP-DEMO-0001",
+  },
+  {
+    email: "newhire:EMP-DEMO-0002",
+    label: "บีม หน้างาน",
+    roleLabel: "พนักงานใหม่ · สัญญาจ้าง / ไซต์งาน",
+    shortCode: "บี",
+    accent: "from-sky-400 to-blue-900",
+    isNewHire: true,
+    employeeId: "EMP-DEMO-0002",
+  },
+  {
+    email: "newhire:EMP-DEMO-0003",
+    label: "ฟ้า ฝึกงาน",
+    roleLabel: "นักศึกษาฝึกงาน · ออฟฟิศ",
+    shortCode: "ฟ้",
+    accent: "from-yellow-400 to-amber-700",
+    isNewHire: true,
+    employeeId: "EMP-DEMO-0003",
+  },
+];
+
+export function buildNewHirePersonas(hires?: NewHireSummary[]): DemoPersona[] {
+  const live = (hires ?? []).filter(
+    (h) =>
+      h.employeeId &&
+      [
+        "pending_confirmation",
+        "preboarding",
+        "onboarding",
+        "probation_extended",
+        "passed",
+      ].includes(h.status)
+  );
+  if (live.length === 0) return NEW_HIRE_PERSONAS;
+  return live.map((h) => ({
+    email: `newhire:${h.employeeId}`,
+    label: h.name,
+    roleLabel: `${
+      h.employmentType === "intern" ? "นักศึกษาฝึกงาน" : "พนักงานใหม่"
+    } · ${EMPLOYMENT_LABELS[h.employmentType] ?? h.employmentType} / ${
+      WORKMODE_LABELS[h.workMode] ?? h.workMode
+    }`,
+    shortCode: h.name.trim().slice(0, 2) || "NH",
+    accent: "from-amber-400 to-blue-900",
+    isNewHire: true,
+    employeeId: h.employeeId!,
+  }));
+}
 
 export const TEAM_CODES = [
   { code: "IT", label: "IT", desc: "บัญชี · อุปกรณ์" },

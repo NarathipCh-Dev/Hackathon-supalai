@@ -55,7 +55,14 @@ export function LiquidSegmentedControl<T extends string>({
         scrollbarWidth: "none",
         borderRadius: 9999,
         p: "4px",
-        bgcolor: isDark ? "rgba(19, 36, 60, 0.9)" : "rgba(13, 37, 69, 0.055)",
+        bgcolor: isDark ? "rgba(19, 36, 60, 0.9)" : "rgba(255, 255, 255, 0.56)",
+        backdropFilter: isDark ? undefined : "blur(14px)",
+        border: isDark
+          ? "1px solid rgba(212, 175, 55, 0.14)"
+          : "1px solid rgba(255, 255, 255, 0.88)",
+        boxShadow: isDark
+          ? "none"
+          : "0 6px 20px -8px rgba(13, 37, 69, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 0 0 1px rgba(13, 37, 69, 0.05)",
       }}
     >
       <Box
