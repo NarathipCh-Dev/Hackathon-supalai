@@ -7,6 +7,8 @@ namespace C2C.Onboarding.Endpoints;
 public static class TaskEndpoints
 {
     public sealed record CompleteBody(JsonElement? Evidence);
+    public sealed record LinkCompleteBody(JsonElement? Evidence, Guid? ActorId);
+    public sealed record LinkIssueBody(string? Body, Guid? ActorId);
     public sealed record ReasonBody(string? Reason);
     public sealed record IssueBody(string? Body);
     public sealed record LinkBody(string? Action);
@@ -75,13 +77,13 @@ public static class TaskEndpoints
         api.MapGet("/action-links/{token}", (string token, Db db, CancellationToken ct) =>
             db.JsonResultAsync("select onboarding.use_action_link(@token, 'view', null, null)", ct, ("token", token)));
 
-        api.MapPost("/action-links/{token}/complete", (string token, CompleteBody body, Db db, CancellationToken ct) =>
-            db.JsonResultAsync("select onboarding.use_action_link(@token, 'complete', @evidence::jsonb, null)", ct,
-                ("token", token), ("evidence", EvidenceJson(body.Evidence))));
+        api.MapPost("/action-links/{token}/complete", (string token, LinkCompleteBody body, Db db, CancellationToken ct) =>
+            db.JsonResultAsync("select onboarding.use_action_link(@token, 'complete', @evidence::jsonb, null, @actor::uuid)", ct,
+                ("token", token), ("evidence", EvidenceJson(body.Evidence)), ("actor", body.ActorId)));
 
-        api.MapPost("/action-links/{token}/issue", (string token, IssueBody body, Db db, CancellationToken ct) =>
-            db.JsonResultAsync("select onboarding.use_action_link(@token, 'report_issue', null, @body)", ct,
-                ("token", token), ("body", body.Body)));
+        api.MapPost("/action-links/{token}/issue", (string token, LinkIssueBody body, Db db, CancellationToken ct) =>
+            db.JsonResultAsync("select onboarding.use_action_link(@token, 'report_issue', null, @body, @actor::uuid)", ct,
+                ("token", token), ("body", body.Body), ("actor", body.ActorId)));
     }
 
     private static string? EvidenceJson(JsonElement? evidence) =>

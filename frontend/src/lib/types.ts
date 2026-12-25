@@ -67,6 +67,8 @@ export interface OnboardingTask {
   evidence: Record<string, unknown> | null;
   escalationLevel: number;
   completedAt: string | null;
+  completedBy?: string | null;
+  completedVia?: "web" | "action_link" | "portal" | "system" | null;
   waitingFor: string[] | null;
   openIssue: string | null;
   /** เหตุผลที่ยังกดทำเสร็จไม่ได้ (null = กดได้) */

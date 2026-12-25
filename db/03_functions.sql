@@ -778,7 +778,8 @@ BEGIN
   RETURN v_token;
 END $$;
 
-CREATE OR REPLACE FUNCTION onboarding.use_action_link(p_token text, p_action text, p_evidence jsonb, p_comment text) RETURNS jsonb
+-- p_actor = คนที่บอกว่าตัวเองเป็นผู้ทำ (เลือกชื่อจากหน้าลิงก์) ต้องเป็นผู้มีสิทธิ์ปิดงานนี้
+CREATE OR REPLACE FUNCTION onboarding.use_action_link(p_token text, p_action text, p_evidence jsonb, p_comment text, p_actor uuid) RETURNS jsonb
 LANGUAGE plpgsql AS $$
 DECLARE
   l   onboarding.action_links%ROWTYPE;
@@ -792,16 +793,22 @@ BEGIN
 
   IF p_action = 'view' THEN
     RETURN jsonb_build_object('taskId', t.id, 'title', t.title_th, 'status', t.status, 'dueDate', t.due_date,
-             'evidenceType', t.evidence_type, 'newHire', onboarding.hire_display_name(t.new_hire_id),
-             'usedAt', l.used_at, 'expiresAt', l.expires_at);
+             'code', t.code, 'evidenceType', t.evidence_type, 'newHire', onboarding.hire_display_name(t.new_hire_id),
+             'usedAt', l.used_at, 'expiresAt', l.expires_at,
+             'people', (SELECT jsonb_agg(jsonb_build_object('id', u.id, 'name', u.display_name) ORDER BY u.display_name)
+                        FROM onboarding.staff_users u WHERE u.is_active AND onboarding.can_complete_task(t, u.id)));
   END IF;
 
   IF l.used_at IS NOT NULL THEN RAISE EXCEPTION 'ลิงก์นี้ถูกใช้ไปแล้ว' USING ERRCODE = 'OB409'; END IF;
+  IF p_actor IS NULL THEN RAISE EXCEPTION 'กรุณาเลือกชื่อผู้ทำงาน' USING ERRCODE = 'OB400'; END IF;
+  IF NOT onboarding.can_complete_task(t, p_actor) THEN
+    RAISE EXCEPTION 'ชื่อที่เลือกไม่ใช่ผู้รับผิดชอบงานนี้' USING ERRCODE = 'OB403';
+  END IF;
 
   IF p_action = 'complete' AND l.action IN ('complete', 'view') THEN
-    r := onboarding.complete_task(l.task_id, l.user_id, 'action_link', p_evidence);
+    r := onboarding.complete_task(l.task_id, p_actor, 'action_link', p_evidence);
   ELSIF p_action = 'report_issue' THEN
-    PERFORM onboarding.report_task_issue(l.task_id, l.user_id, p_comment);
+    PERFORM onboarding.report_task_issue(l.task_id, p_actor, p_comment);
     r := jsonb_build_object('taskId', l.task_id, 'status', 'blocked');
   ELSE
     RAISE EXCEPTION 'ลิงก์นี้ใช้ทำ % ไม่ได้', p_action USING ERRCODE = 'OB403';
@@ -810,6 +817,13 @@ BEGIN
   UPDATE onboarding.action_links SET used_at = now() WHERE id = l.id;
   RETURN r;
 END $$;
+
+-- แบบเดิม (ไม่ระบุคน) = ผู้รับที่ผูกกับลิงก์ตอนสร้าง
+CREATE OR REPLACE FUNCTION onboarding.use_action_link(p_token text, p_action text, p_evidence jsonb, p_comment text) RETURNS jsonb
+LANGUAGE sql AS $$
+  SELECT onboarding.use_action_link(p_token, p_action, p_evidence, p_comment,
+           (SELECT user_id FROM onboarding.action_links WHERE token_hash = encode(digest(coalesce(p_token, ''), 'sha256'), 'hex')));
+$$;
 
 -- ---------------------------------------------------------------------
 -- ประเมินทดลองงาน: หัวหน้าส่งผล -> HR ยืนยัน -> แจ้ง Manpower
@@ -1229,6 +1243,7 @@ LANGUAGE sql STABLE AS $$
                                                THEN current_date - t.due_date ELSE 0 END,
     'blocksDay1', t.blocks_day1, 'evidenceType', t.evidence_type, 'evidence', t.evidence,
     'escalationLevel', t.escalation_level, 'completedAt', t.completed_at,
+    'completedBy', (SELECT display_name FROM onboarding.staff_users WHERE id = t.completed_by), 'completedVia', t.completed_via,
     'waitingFor', (SELECT jsonb_agg(x.title_th) FROM onboarding.task_dependencies d
                      JOIN onboarding.tasks x ON x.id = d.depends_on_task_id
                     WHERE d.task_id = t.id AND x.status NOT IN ('done','skipped')),
@@ -1338,7 +1353,7 @@ LANGUAGE sql STABLE AS $$
                             ORDER BY t.due_date), '[]'::jsonb)
   FROM onboarding.tasks t
   JOIN onboarding.onboarding_plans p ON p.id = t.plan_id AND p.status = 'active'
-  WHERE t.status IN ('pending','in_progress','blocked')
+  WHERE t.status <> 'cancelled'   -- รวมงานที่เสร็จแล้ว หน้าเว็บคัดกรองเอง
     AND (coalesce(onboarding.task_owner_user(t), t.assignee_user_id) = p_user
          OR (t.owner_type IN ('new_hire', 'hr') AND onboarding.is_hr(p_user))   -- HR ตรวจรับงานของน้องใหม่
          OR (t.assignee_user_id IS NULL AND t.owner_team_id IN (SELECT team_id FROM onboarding.support_team_members WHERE user_id = p_user)));

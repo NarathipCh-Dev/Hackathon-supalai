@@ -87,6 +87,18 @@ export function countTodo(list: NotificationItem[]): number {
   return new Set(list.filter((n) => n.mine && n.open).map((n) => n.ref ?? n.id)).size;
 }
 
+/** ชื่อปุ่มลิงก์: งานของคนอื่นบอกเลยว่าส่งให้ใคร */
+export function linkButtonLabel(t: OnboardingTask, persona: DemoPersona): string {
+  if (canCompleteTask(t, persona)) return "ลิงก์ทำเสร็จ";
+  const owner =
+    t.ownerType === "team"
+      ? TEAM_CODES.find((tc) => tc.code === t.team)?.label ?? "ทีม"
+      : t.ownerType === "buddy"
+      ? "Buddy"
+      : "หัวหน้า";
+  return `ส่งลิงก์ให้ ${owner}`;
+}
+
 /** ป้ายบอกว่างานเป็นของใคร เช่น "IT", "หัวหน้า · พี่วิชัย (หัวหน้าไซต์)" */
 export function taskOwnerLabel(t: OnboardingTask): string {
   if (t.ownerType === "team")
