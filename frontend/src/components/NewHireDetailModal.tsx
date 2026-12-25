@@ -49,6 +49,7 @@ import {
 import {
   canCompleteTask,
   canCreateLink,
+  countTasks,
   isOpenTask,
   isReviewTask,
   taskOwnerLabel,
@@ -302,6 +303,7 @@ export function NewHireDetailModal({
     }
   }
 
+  const taskCount = countTasks(detail?.tasks ?? null);
   const inProbation =
     detail !== null && ["onboarding", "probation_extended"].includes(detail.status);
   const canReview =
@@ -425,9 +427,14 @@ export function NewHireDetailModal({
                     </Typography>
                     <Typography sx={{ mt: 0.75, fontSize: 11.5, color: "#F0D588" }}>
                       {detail.readiness && detail.status !== "pending_confirmation"
-                        ? `เสร็จแล้ว ${detail.readiness.done}/${detail.readiness.total} รายการสำคัญ`
+                        ? `เสร็จแล้ว ${detail.readiness.done}/${detail.readiness.total} งานสำคัญวันแรก`
                         : "รอ HR ยืนยันสร้างแผน"}
                     </Typography>
+                    {taskCount.tasksTotal > 0 && (
+                      <Typography sx={{ mt: 0.25, fontSize: 11.5, color: "#B8C7DC" }}>
+                        งานทั้งแผน {taskCount.tasksDone}/{taskCount.tasksTotal}
+                      </Typography>
+                    )}
                   </Box>
                 </Grid>
 
@@ -745,7 +752,7 @@ export function NewHireDetailModal({
                   onChange={setSubTab}
                   rebindKey={`${detail.id}-${Boolean(hireId)}`}
                   options={[
-                    { id: "tasks", label: `งาน (${detail.tasks?.length ?? 0})` },
+                    { id: "tasks", label: `งาน (${taskCount.tasksDone}/${taskCount.tasksTotal})` },
                     { id: "milestones", label: `ไทม์ไลน์ (${detail.milestones?.length ?? 0})` },
                     { id: "documents", label: `เอกสาร (${detail.documents?.length ?? 0})` },
                     { id: "benefits", label: `สวัสดิการ (${detail.benefits?.length ?? 0})` },

@@ -45,7 +45,7 @@ db/03_functions.sql               business logic (สร้างแผน, ง�
 db/04_demo_data.sql               คน/สถานที่ตัวอย่างสำหรับ demo (ลบออกก่อนใช้จริง)
 tools/mock-manpower.sh            จำลอง Manpower ส่งพนักงานใหม่
 tools/demo-flow.sh                เล่น flow ตัวอย่างครบเส้น (ใช้ซ้อม demo)
-tools/test-db.sh                  ทดสอบ logic ในฐานข้อมูล 84 ข้อ
+tools/test-db.sh                  ทดสอบ logic ในฐานข้อมูล 85 ข้อ
 tools/samples/*.json              ข้อมูลตัวอย่าง 3 แบบ: ประจำ/ออฟฟิศ, สัญญาจ้าง/ไซต์, ฝึกงาน
 frontend/                         เว็บแอป Next.js 16 (ดูคู่มือการใช้งานเมนูทั้งหมดใน frontend/README.md)
 docs/                             ภาพสถาปัตยกรรม

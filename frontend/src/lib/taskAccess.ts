@@ -43,6 +43,12 @@ export function withRealReadiness(h: NewHireSummary): NewHireSummary {
 export const readinessText = (h: NewHireSummary) =>
   h.readinessPct === null ? "ยังไม่มีแผน" : `${h.readinessPct}%`;
 
+/** นับงานทั้งแผน 119 วัน (คนละตัวกับความพร้อมวันแรกที่นับเฉพาะงาน "สำคัญวันแรก") */
+export function countTasks(tasks: OnboardingTask[] | null) {
+  const list = (tasks ?? []).filter((t) => t.status !== "cancelled");
+  return { tasksDone: list.filter((t) => !isOpenTask(t)).length, tasksTotal: list.length };
+}
+
 /** ป้ายบอกว่างานเป็นของใคร เช่น "IT", "หัวหน้า · พี่วิชัย (หัวหน้าไซต์)" */
 export function taskOwnerLabel(t: OnboardingTask): string {
   if (t.ownerType === "team")
@@ -68,6 +74,7 @@ export function summaryFromDetail(d: NewHireDetail): NewHireSummary {
     orgUnit: d.orgUnit,
     manager: d.manager,
     readinessPct: d.readiness?.pct ?? null,
+    ...countTasks(d.tasks),
     docsOk: docs.filter((x) => ["verified", "approved", "waived"].includes(x.status)).length,
     docsTotal: docs.length,
     overdueTasks: (d.tasks ?? []).filter((t) => t.daysOverdue > 0).length,

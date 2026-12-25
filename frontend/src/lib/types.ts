@@ -33,6 +33,9 @@ export interface NewHireSummary {
   orgUnit: string | null;
   manager: string | null;
   readinessPct: number | null;
+  /** งานทั้งแผน 119 วัน (ข้ามงานนับว่าเสร็จ) */
+  tasksDone?: number;
+  tasksTotal?: number;
   docsOk: number;
   docsTotal: number;
   overdueTasks: number;
