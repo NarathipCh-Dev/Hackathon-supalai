@@ -21,6 +21,9 @@ export interface DashboardData {
   integrationFailures: number;
 }
 
+/** จุดในหน้ารายละเอียดพนักงานที่จะพาไป */
+export type HireFocus = "tasks" | "documents" | "review";
+
 export interface NewHireSummary {
   id: string;
   /** รหัสจาก Manpower ใช้เปิดพอร์ทัลของคนนี้ */
@@ -42,12 +45,17 @@ export interface NewHireSummary {
   day1Open?: Array<{ title: string; ownerType: string; team: string | null }>;
   docsWaiting?: number;
   issues?: number;
+  /** หัวหน้าส่งผลประเมินแล้ว รอ HR ยืนยัน */
+  reviewPending?: boolean;
+  /** วันที่ HR ยืนยันว่าผ่านทดลองงาน */
+  passedAt?: string | null;
   docsOk: number;
   docsTotal: number;
   overdueTasks: number;
   lastMood: number | null;
   moodDropFlag: boolean;
   isUrgent: boolean;
+  dbVersion?: number;
 }
 
 export interface OnboardingTask {
@@ -67,6 +75,10 @@ export interface OnboardingTask {
   evidence: Record<string, unknown> | null;
   escalationLevel: number;
   completedAt: string | null;
+  completedBy?: string | null;
+  /** เหตุผลที่ HR ข้ามงานนี้ */
+  skipReason?: string | null;
+  completedVia?: "web" | "action_link" | "portal" | "system" | null;
   waitingFor: string[] | null;
   openIssue: string | null;
   /** เหตุผลที่ยังกดทำเสร็จไม่ได้ (null = กดได้) */
@@ -117,6 +129,8 @@ export interface NewHireDetail {
     done: number;
     total: number;
   } | null;
+  /** กติกาประเมิน: เปิดเมื่อไร และงานที่ต้องเสร็จก่อนให้ผ่าน (id งาน) */
+  probation?: { opensOn: string; isOpen: boolean; blockers: string[] } | null;
   /** ผลประเมินที่หัวหน้าส่งแล้ว รอ HR ยืนยัน */
   pendingReview?: ProbationReviewSummary | null;
   /** ผลประเมินล่าสุด (รวมทั้งที่รอยืนยันและที่ HR ยืนยันแล้ว) */
@@ -151,7 +165,21 @@ export interface NewHireDetail {
   }> | null;
 }
 
+/** รุ่นของ db/03_functions.sql ที่หน้าเว็บนี้ต้องใช้ */
+export const DB_VERSION = 17;
+
+/** ความเคลื่อนไหวล่าสุดในพอร์ทัลของน้องใหม่ */
+export interface PortalActivity {
+  id: string;
+  kind: string;
+  title: string;
+  detail: string | null;
+  at: string;
+}
+
 export interface PortalHomeData {
+  /** ไม่มี = ฐานข้อมูลยังเป็นรุ่นเก่า */
+  activity?: PortalActivity[];
   name: string;
   startDate: string;
   daysToStart: number;
@@ -214,7 +242,7 @@ export interface NotificationItem {
   open?: boolean;
   newHireId?: string | null;
   newHireName?: string | null;
-  area?: "documents" | "tasks" | null;
+  area?: HireFocus | null;
   /** เรื่องเดียวกันมีค่าเดียวกัน */
   ref?: string;
 }

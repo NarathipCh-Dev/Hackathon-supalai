@@ -79,7 +79,8 @@ interface GlassSidebarProps {
   onSelectPersona: (persona: DemoPersona) => void;
   newHires: NewHireSummary[];
   onSelectHire: (hireId: string) => void;
-  pendingCount: number;
+  /** จำนวนพนักงานที่รอ HR จัดการ */
+  hrWaitingCount: number;
   openTaskCount: number;
   notifCount: number;
   avgReadiness: number;
@@ -105,7 +106,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
   onSelectPersona,
   newHires,
   onSelectHire,
-  pendingCount,
+  hrWaitingCount,
   openTaskCount,
   notifCount,
   avgReadiness,
@@ -155,7 +156,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
           id: "new-hires",
           label: "พนักงานใหม่",
           icon: Users,
-          badge: pendingCount > 0 ? `${pendingCount} ใหม่` : undefined,
+          badge: hrWaitingCount > 0 ? `รอ HR ${hrWaitingCount}` : undefined,
           badgeTone: "gold",
         },
         {

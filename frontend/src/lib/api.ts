@@ -208,23 +208,33 @@ export const api = {
       title: string;
       newHire: string;
       dueDate: string;
+      code?: string | null;
       evidenceType?: string;
       status?: string;
+      usedAt?: string | null;
+      people?: Array<{ id: string; name: string }> | null;
     }>(`/action-links/${encodeURIComponent(token)}`),
 
-  completeActionLink: (token: string, evidence?: Record<string, unknown>) =>
+  completeActionLink: (
+    token: string,
+    actorId: string | null,
+    evidence?: Record<string, unknown>
+  ) =>
     request<Record<string, unknown>>(
       `/action-links/${encodeURIComponent(token)}/complete`,
       {
         method: "POST",
-        body: { evidence: evidence && Object.keys(evidence).length ? evidence : null },
+        body: {
+          actorId,
+          evidence: evidence && Object.keys(evidence).length ? evidence : null,
+        },
       }
     ),
 
-  reportActionLinkIssue: (token: string, body: string) =>
+  reportActionLinkIssue: (token: string, actorId: string | null, body: string) =>
     request<Record<string, unknown>>(
       `/action-links/${encodeURIComponent(token)}/issue`,
-      { method: "POST", body: { body } }
+      { method: "POST", body: { body, actorId } }
     ),
 
   getNotifications: (demoUser: string, limit = 50) =>
@@ -255,4 +265,13 @@ export function addDaysIso(days: number): string {
   const d = new Date();
   d.setDate(d.getDate() + days);
   return d.toISOString().slice(0, 10);
+}
+
+/** เช่น "25 ธ.ค. 69 · 18:10 น." */
+export function formatThaiDateTime(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const time = d.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
+  return `${formatThaiDate(iso)} · ${time} น.`;
 }
