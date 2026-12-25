@@ -48,10 +48,12 @@ import {
   isOpenTask,
   isReviewTask,
   linkButtonLabel,
+  needsHr,
   readinessText,
   summaryFromDetail,
   taskOwnerLabel,
   withRealReadiness,
+  withReviewNotices,
 } from "@/lib/taskAccess";
 import { pollWhileVisible, readView, saveView } from "@/lib/viewState";
 import {
@@ -152,6 +154,7 @@ export default function OnboardingApp() {
   // วันที่จำลองล่าสุด นับจากวันนี้ (กดข้ามซ้ำแล้วเดินหน้าต่อ)
   const [simDays, setSimDays] = useState(0);
   const [backendError, setBackendError] = useState<string | null>(null);
+  const [dbOutdated, setDbOutdated] = useState(false);
 
   // Modals & MUI Snackbar Toast
   const [selectedHireId, setSelectedHireId] = useState<string | null>(null);
@@ -263,7 +266,8 @@ export default function OnboardingApp() {
           setMyTasks(myT);
           setDashboard(dash);
           setNewHires(fullHires.map(withRealReadiness));
-          setNotifications(notifs ?? []);
+          setNotifications(withReviewNotices(notifs ?? [], fullHires));
+          setDbOutdated((hires ?? []).some((h) => !("passedAt" in h)));
           setNotificationsOwner(persona.email);
           const nextMap: Record<string, OnboardingTask[]> = {};
           TEAM_CODES.forEach((tc, idx) => {
@@ -457,12 +461,12 @@ export default function OnboardingApp() {
     () => newHires.filter((h) => h.status === "pending_confirmation").length,
     [newHires]
   );
-  // หน้าพนักงานใหม่: คนที่รอ HR ยืนยันขึ้นก่อน คนที่ผ่านทดลองงานแล้วอยู่ท้าย
+  // หน้าพนักงานใหม่: คนที่รอ HR จัดการขึ้นก่อน คนที่ผ่านทดลองงานแล้วอยู่ท้าย
   const hiresInOrder = useMemo(() => {
     const rank = (h: NewHireSummary) =>
-      h.status === "pending_confirmation" ? 0 : h.status === "passed" ? 2 : 1;
+      currentPersona.isHr && needsHr(h) ? 0 : h.status === "passed" ? 2 : 1;
     return [...newHires].sort((a, b) => rank(a) - rank(b));
-  }, [newHires]);
+  }, [newHires, currentPersona.isHr]);
   const confirmedCount = useMemo(
     () => newHires.filter((h) => h.status !== "pending_confirmation").length,
     [newHires]
@@ -771,7 +775,7 @@ export default function OnboardingApp() {
         onSelectPersona={handleSelectPersona}
         newHires={newHires}
         onSelectHire={setSelectedHireId}
-        pendingCount={pendingCount}
+        hrWaitingCount={currentPersona.isHr ? newHires.filter(needsHr).length : 0}
         openTaskCount={openTaskCount}
         notifCount={todoCount}
         avgReadiness={avgReadiness}
@@ -806,6 +810,13 @@ export default function OnboardingApp() {
             pb: 12,
           }}
         >
+          {dbOutdated && currentPersona.isHr && (
+            <Alert severity="warning" sx={{ mb: 2.5, borderRadius: "18px" }}>
+              ฐานข้อมูลยังเป็นรุ่นเก่า บางอย่างจึงยังไม่ทำงาน เปิด Git Bash ที่โฟลเดอร์โปรเจกต์แล้วรัน{" "}
+              <code>docker compose up -d --build</code> (ข้อมูลไม่หาย)
+            </Alert>
+          )}
+
           {backendError && (
             <Alert
               severity="error"
