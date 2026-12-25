@@ -55,6 +55,7 @@ export interface NewHireSummary {
   lastMood: number | null;
   moodDropFlag: boolean;
   isUrgent: boolean;
+  dbVersion?: number;
 }
 
 export interface OnboardingTask {
@@ -158,7 +159,21 @@ export interface NewHireDetail {
   }> | null;
 }
 
+/** รุ่นของ db/03_functions.sql ที่หน้าเว็บนี้ต้องใช้ */
+export const DB_VERSION = 17;
+
+/** ความเคลื่อนไหวล่าสุดในพอร์ทัลของน้องใหม่ */
+export interface PortalActivity {
+  id: string;
+  kind: string;
+  title: string;
+  detail: string | null;
+  at: string;
+}
+
 export interface PortalHomeData {
+  /** ไม่มี = ฐานข้อมูลยังเป็นรุ่นเก่า */
+  activity?: PortalActivity[];
   name: string;
   startDate: string;
   daysToStart: number;

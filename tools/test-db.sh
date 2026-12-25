@@ -192,6 +192,12 @@ expect "HR ดูเลขบัตรได้" "$(Q "select onboarding.reveal_
 expect "บันทึก audit" "$(Q "select count(*) from onboarding.audit_logs where action='VIEW_NATIONAL_ID'")" 1
 
 echo "8) JSON สำหรับหน้าเว็บ"
+act(){ Q "select count(*) from jsonb_array_elements(onboarding.api_portal_activity('$1')) x where $2"; }
+expect "พอร์ทัลเห็นว่า HR ยืนยันเอกสาร" "$(act $PALM "x->>'kind'='doc_approved' and x->>'title' like 'HR ยืนยัน%'" | sed 's/^[1-9][0-9]*$/yes/')" yes
+expect "พอร์ทัลเห็นงานที่บริษัททำเสร็จ" "$(act $PALM "x->>'kind'='task_done'" | sed 's/^[1-9][0-9]*$/yes/')" yes
+expect "พอร์ทัลไม่เห็น Check-in และงานประเมินของหัวหน้า" "$(act $BEAM "x->>'title' ~ 'Check-in|ประเมิน'")" 0
+expect "พอร์ทัลเห็นว่าผ่านทดลองงาน" "$(act $BEAM "x->>'kind'='status_passed'")" 1
+expect "งานที่ข้ามไม่ค้างเป็นกำลังเตรียม" "$(Q "select count(*) from jsonb_array_elements(onboarding.api_portal_home('$PALM')->'preparedForYou') x where x->>'title' like 'ที่จอดรถ%'")" 0
 expect "รายชื่อมีรหัสพนักงาน (ใช้เปิดพอร์ทัล)" "$(Q "select x->>'employeeId' from jsonb_array_elements(onboarding.api_new_hires(null)) x where x->>'id'='$PALM'")" "EMP-DEMO-0001"
 expect "รายชื่อบอกงานเสร็จ/งานทั้งหมด" "$(Q "select (x->>'tasksDone')||'/'||(x->>'tasksTotal') from jsonb_array_elements(onboarding.api_new_hires(null)) x where x->>'id'='$PALM'")" "4/18"
 for q in "api_new_hires(null)" "api_new_hire_detail('$PALM')" "api_team_tasks('IT',false)" "api_my_tasks('$MGR')" "api_dashboard()" "api_portal_home('$PALM')" "api_notifications(5)" "staff_by_email('hr@demo.local')"; do
