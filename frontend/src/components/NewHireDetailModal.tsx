@@ -43,6 +43,7 @@ import {
   STATUS_LABELS,
   WORKMODE_LABELS,
   type DemoPersona,
+  type HireFocus,
   type NewHireDetail,
   type OnboardingTask,
 } from "@/lib/types";
@@ -79,7 +80,7 @@ interface Props {
     openIssue: string | null;
   } | null;
   /** สั่งเปิดแท็บ (เปลี่ยน object ทุกครั้งที่สั่ง) */
-  focusTab: { tab: "tasks" | "documents" } | null;
+  focusTab: { tab: HireFocus } | null;
   onClose: () => void;
   onChanged: (toastMessage: string) => void;
   onOpenTaskComplete: (task: OnboardingTask) => void;
@@ -134,8 +135,20 @@ export function NewHireDetailModal({
   const loadSeq = useRef(0);
 
   useEffect(() => {
-    if (focusTab) setSubTab(focusTab.tab);
+    if (focusTab && focusTab.tab !== "review") setSubTab(focusTab.tab);
   }, [focusTab]);
+
+  // เปิดจากแจ้งเตือนผลประเมิน: เลื่อนไปที่ปุ่มยืนยันทันทีที่ข้อมูลมา
+  const reviewRef = useRef<HTMLDivElement | null>(null);
+  const reviewReady = Boolean(hireId && detail?.id === hireId && detail.pendingReview);
+  useEffect(() => {
+    if (focusTab?.tab !== "review" || !reviewReady) return;
+    const timer = window.setTimeout(
+      () => reviewRef.current?.scrollIntoView({ block: "center", behavior: "smooth" }),
+      350 // รอหน้าต่างเลื่อนเข้ามาจนสุด
+    );
+    return () => window.clearTimeout(timer);
+  }, [focusTab, reviewReady]);
 
   useEffect(() => {
     if (!hireId) return;
@@ -620,7 +633,7 @@ export function NewHireDetailModal({
 
               {/* ผลที่หัวหน้าส่งแล้ว รอ HR ยืนยัน */}
               {detail.pendingReview && (
-                <Paper variant="outlined" sx={{ p: 2, borderRadius: "18px", borderColor: "secondary.main" }}>
+                <Paper ref={reviewRef} variant="outlined" sx={{ p: 2, borderRadius: "18px", borderColor: "secondary.main" }}>
                   <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>
                     ผลประเมิน: {OUTCOME_LABELS[detail.pendingReview.outcome]} · รอ HR ยืนยัน
                   </Typography>

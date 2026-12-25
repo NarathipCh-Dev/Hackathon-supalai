@@ -153,7 +153,12 @@ expect_err "คนอื่นประเมินไม่ได้" "select o
 expect_err "ขยายต้องมีวันและเป้าหมาย" "select onboarding.submit_probation_review('$BEAM','$MSITE','extend','{\"GOALS\":3,\"LEARNING\":3,\"TEAMWORK\":3,\"DISCIPLINE\":3}','',null,null,null)" "check constraint"
 REV=$(Q "select onboarding.submit_probation_review('$BEAM','$MSITE','pass','{\"GOALS\":5,\"LEARNING\":4,\"TEAMWORK\":4,\"DISCIPLINE\":5}','ทำงานดี',null,null,null)")
 expect "HR เห็นผลที่รอยืนยัน" "$(Q "select onboarding.api_new_hire_detail('$BEAM')->'pendingReview'->>'id'")" "$REV"
+rn(){ Q "select count(*) from jsonb_array_elements(onboarding.api_notifications(500,'$HR')) x where x->>'template'='REVIEW_SUBMITTED' and (x->>'mine')::bool and (x->>'open')::bool and x->>'area'='review' and x->>'newHireId'='$BEAM'"; }
+expect "หัวหน้าส่งผล -> HR ได้แจ้งเตือน" "$(rn)" 1
+expect "การ์ดพนักงานบอกว่าผลรอยืนยัน" "$(Q "select x->>'reviewPending' from jsonb_array_elements(onboarding.api_new_hires(null)) x where x->>'id'='$BEAM'")" true
+expect "หัวหน้าส่งแล้ว งานประเมินไม่ค้างในแจ้งเตือนของหัวหน้า" "$(Q "select count(*) from jsonb_array_elements(onboarding.api_notifications(500,'$MSITE')) x where x->>'ref'='$(task $BEAM MGR_PROBATION_REVIEW)' and (x->>'open')::bool")" 0
 expect "HR ยืนยันผ่าน" "$(Q "select onboarding.hr_confirm_probation('$REV','$HR','ok')->>'outboxEvent'")" probation.passed
+expect "ยืนยันแล้วแจ้งเตือนปิดเอง" "$(rn)" 0
 expect "สถานะ passed" "$(Q "select status from onboarding.new_hires where id='$BEAM'")" passed
 expect "งานประเมินปิดแล้ว" "$(Q "select status from onboarding.tasks where new_hire_id='$BEAM' and code='MGR_PROBATION_REVIEW'")" done
 O=$(Q "select jsonb_array_length(onboarding.claim_outbox(10))")

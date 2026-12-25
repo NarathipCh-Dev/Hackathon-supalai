@@ -62,6 +62,7 @@ import {
   WORKMODE_LABELS,
   type DashboardData,
   type DemoPersona,
+  type HireFocus,
   type NewHireSummary,
   type NotificationItem,
   type OnboardingTask,
@@ -90,9 +91,12 @@ import {
   CompleteTaskModal,
 } from "@/components/TaskActionModal";
 import { MobilePortalView } from "@/components/MobilePortalView";
-import { NotificationsView } from "@/components/NotificationsView";
+import { NotificationsView, formatNotification } from "@/components/NotificationsView";
 
 type ReportMetricTab = "readiness" | "tasks" | "ontime" | "plan119";
+
+/** เรื่องที่คนอื่นส่งมาให้ทำต่อ */
+const POPUP_TEMPLATES = ["REVIEW_SUBMITTED", "DOC_SUBMITTED", "TASK_ISSUE"];
 
 const VIEW_KEY = "c2c-onboarding:view";
 const TABS: ActiveTab[] = ["overview", "new-hires", "tasks", "notifications", "portal"];
@@ -141,6 +145,8 @@ export default function OnboardingApp() {
     Record<string, OnboardingTask[]>
   >({});
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  // รายการแจ้งเตือนชุดนี้เป็นของบัญชีไหน (ตอนเพิ่งสลับบัญชี ข้อมูลเก่ายังค้างอยู่ครู่หนึ่ง)
+  const [notificationsOwner, setNotificationsOwner] = useState("");
   const [simulating, setSimulating] = useState(false);
   // วันที่จำลองล่าสุด นับจากวันนี้ (กดข้ามซ้ำแล้วเดินหน้าต่อ)
   const [simDays, setSimDays] = useState(0);
@@ -149,7 +155,7 @@ export default function OnboardingApp() {
   // Modals & MUI Snackbar Toast
   const [selectedHireId, setSelectedHireId] = useState<string | null>(null);
   // เปิดรายละเอียดตรงแท็บที่เกี่ยวข้อง (จากแจ้งเตือนหรือป้ายบนการ์ด)
-  const [focusTab, setFocusTab] = useState<{ tab: "tasks" | "documents" } | null>(null);
+  const [focusTab, setFocusTab] = useState<{ tab: HireFocus } | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [completingTask, setCompletingTask] = useState<OnboardingTask | null>(
     null
@@ -247,7 +253,7 @@ export default function OnboardingApp() {
           // ฟังก์ชันในฐานข้อมูลรุ่นเก่าไม่ส่งรหัสพนักงานกับจำนวนงานมาในรายชื่อ: เติมจากรายละเอียดรายคน
           const fullHires = await Promise.all(
             (hires ?? []).map(async (h) => {
-              if (h.employeeId && h.day1Open) return h;
+              if (h.employeeId && h.reviewPending !== undefined) return h;
               const d = await api.getNewHireDetail(persona.email, h.id);
               return { ...h, employeeId: d.employeeId, ...hireExtras(d) };
             })
@@ -257,6 +263,7 @@ export default function OnboardingApp() {
           setDashboard(dash);
           setNewHires(fullHires.map(withRealReadiness));
           setNotifications(notifs ?? []);
+          setNotificationsOwner(persona.email);
           const nextMap: Record<string, OnboardingTask[]> = {};
           TEAM_CODES.forEach((tc, idx) => {
             nextMap[tc.code] = teamLists[idx] ?? [];
@@ -293,6 +300,7 @@ export default function OnboardingApp() {
           // ข้อมูลชุดนี้เป็นของ HR เท่านั้น ห้ามค้างจากบัญชีก่อนหน้า
           setDashboard(null);
           setNotifications(notifs ?? []);
+          setNotificationsOwner(persona.email);
         }
         setBackendError(null);
       } catch (err) {
@@ -669,7 +677,30 @@ export default function OnboardingApp() {
 
   const todoCount = useMemo(() => countTodo(notifications), [notifications]);
 
-  const openHire = useCallback((hireId: string, tab: "tasks" | "documents") => {
+  // มีคนส่งเรื่องมาให้ระหว่างเปิดหน้าไหนอยู่ก็ตาม: เด้งบอกบนจอ
+  const knownTodo = useRef<{ email: string; ids: Set<string> } | null>(null);
+  useEffect(() => {
+    if (notificationsOwner !== currentPersona.email) return;
+    const incoming = notifications.filter(
+      (n) => n.mine && n.open && POPUP_TEMPLATES.includes(n.template)
+    );
+    const known = knownTodo.current;
+    knownTodo.current = {
+      email: currentPersona.email,
+      ids: new Set(incoming.map((n) => n.id)),
+    };
+    if (known?.email !== currentPersona.email) return; // โหลดครั้งแรกของบัญชีนี้
+    const fresh = incoming.filter((n) => !known.ids.has(n.id));
+    if (fresh.length === 0) return;
+    const view = formatNotification(fresh[0]);
+    showToast(
+      fresh.length === 1
+        ? `${view.badge} · ${view.title}`
+        : `มีเรื่องใหม่รอคุณ ${fresh.length} เรื่อง ดูที่เมนูแจ้งเตือน`
+    );
+  }, [notifications, notificationsOwner, currentPersona.email, showToast]);
+
+  const openHire = useCallback((hireId: string, tab: HireFocus) => {
     setFocusTab({ tab });
     setSelectedHireId(hireId);
   }, []);

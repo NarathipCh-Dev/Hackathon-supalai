@@ -829,6 +829,22 @@ $$;
 -- ประเมินทดลองงาน: หัวหน้าส่งผล -> HR ยืนยัน -> แจ้ง Manpower
 -- p_scores = {"GOALS":4,"LEARNING":5,"TEAMWORK":4,"DISCIPLINE":5}
 -- ---------------------------------------------------------------------
+INSERT INTO onboarding.notification_templates (code, channel, subject_th, body_th) VALUES
+ ('REVIEW_SUBMITTED', 'portal', 'ผลประเมินรอยืนยัน: {{newHire}}', '{{reviewer}} ส่งผลประเมินของ {{newHire}} แล้ว')
+ON CONFLICT (code) DO NOTHING;
+
+CREATE OR REPLACE FUNCTION onboarding.notify_review_submitted(p_review uuid) RETURNS boolean
+LANGUAGE sql AS $$
+  SELECT onboarding.queue_notification('REVIEW_SUBMITTED', 'portal', h.hr_owner_user_id,
+           CASE WHEN h.hr_owner_user_id IS NULL THEN (SELECT id FROM onboarding.support_teams WHERE code = 'HR') END, NULL, NULL,
+           jsonb_build_object('newHire', onboarding.hire_display_name(h.id), 'reviewer', u.display_name, 'outcome', r.outcome),
+           'review:' || r.id)
+  FROM onboarding.probation_reviews r
+  JOIN onboarding.new_hires h ON h.id = r.new_hire_id
+  JOIN onboarding.staff_users u ON u.id = r.reviewer_user_id
+  WHERE r.id = p_review;
+$$;
+
 CREATE OR REPLACE FUNCTION onboarding.submit_probation_review(p_hire uuid, p_reviewer uuid, p_outcome text,
                                                               p_scores jsonb, p_comment text, p_extend_until date,
                                                               p_extension_goals text, p_fail_reason text) RETURNS uuid
@@ -867,8 +883,12 @@ BEGIN
 
   INSERT INTO onboarding.review_scores (review_id, criterion_id, score)
   SELECT v_id, c.id, (p_scores->>c.code)::smallint FROM onboarding.review_criteria c WHERE c.is_active;
+  PERFORM onboarding.notify_review_submitted(v_id);
   RETURN v_id;
 END $$;
+
+-- ผลประเมินที่ส่งไว้ก่อนมีแจ้งเตือนนี้ (รันซ้ำได้ ไม่เตือนซ้ำ)
+SELECT onboarding.notify_review_submitted(id) FROM onboarding.probation_reviews WHERE status = 'submitted';
 
 CREATE OR REPLACE FUNCTION onboarding.hr_confirm_probation(p_review uuid, p_hr uuid, p_note text) RETURNS jsonb
 LANGUAGE plpgsql AS $$
@@ -1270,6 +1290,8 @@ LANGUAGE sql STABLE AS $$
                         WHERE t.new_hire_id = o.id AND t.blocks_day1 AND t.status IN ('pending', 'in_progress', 'blocked')),
            'docsWaiting', (SELECT count(*) FROM onboarding.new_hire_documents d
                             WHERE d.new_hire_id = o.id AND d.status IN ('submitted', 'under_review')),
+           'reviewPending', EXISTS (SELECT 1 FROM onboarding.probation_reviews r
+                                     WHERE r.new_hire_id = o.id AND r.status = 'submitted'),
            'issues', (SELECT count(*) FROM onboarding.tasks t JOIN onboarding.onboarding_plans pl ON pl.id = t.plan_id AND pl.status = 'active'
                        WHERE t.new_hire_id = o.id AND t.status = 'blocked'),
            'docsOk', o.docs_ok, 'docsTotal', o.docs_total,
@@ -1427,18 +1449,25 @@ LANGUAGE sql STABLE AS $$
            (n.recipient_user_id = p_user
             OR n.recipient_team_id IN (SELECT team_id FROM onboarding.support_team_members WHERE user_id = p_user)) IS TRUE AS mine,
            CASE WHEN n.template_code = 'DOC_SUBMITTED' THEN split_part(n.dedupe_key, ':', 2)::uuid END AS doc_id,
+           CASE WHEN n.template_code = 'REVIEW_SUBMITTED' THEN split_part(n.dedupe_key, ':', 2)::uuid END AS review_id,
            CASE WHEN n.dedupe_key LIKE 'started:%' OR n.dedupe_key LIKE 'probation:%'
                 THEN split_part(n.dedupe_key, ':', 2)::uuid END AS hire_id
     FROM onboarding.notifications n
     WHERE n.recipient_new_hire_id IS NULL
   ), rows AS (
     SELECT b.*, su.display_name AS to_user, st.code AS to_team, dt.code AS doc_code, dt.name_th AS doc_name,
-           coalesce(t.new_hire_id, d.new_hire_id, b.hire_id) AS ref_hire,
+           coalesce(t.new_hire_id, d.new_hire_id, rv.new_hire_id, b.hire_id) AS ref_hire,
            CASE WHEN t.id IS NOT NULL THEN t.status IN ('pending', 'in_progress', 'blocked')
                                            AND (b.template_code <> 'TASK_ISSUE' OR t.status = 'blocked')
+                                           -- หัวหน้าส่งผลแล้ว ลูกบอลอยู่ที่ HR
+                                           AND NOT (t.code LIKE 'MGR_PROBATION_REVIEW%' AND EXISTS (
+                                                 SELECT 1 FROM onboarding.probation_reviews x
+                                                  WHERE x.new_hire_id = t.new_hire_id AND x.status = 'submitted'))
+                WHEN rv.id IS NOT NULL THEN rv.status = 'submitted'
                 WHEN d.id IS NOT NULL THEN d.status IN ('submitted', 'under_review')
                                            AND split_part(b.dedupe_key, ':', 3) = f.version_no::text
                 WHEN b.template_code = 'PROBATION_REMINDER' THEN h.status IN ('onboarding', 'probation_extended')
+                     AND NOT EXISTS (SELECT 1 FROM onboarding.probation_reviews x WHERE x.new_hire_id = h.id AND x.status = 'submitted')
                 ELSE false END AS is_open
     FROM base b
     LEFT JOIN onboarding.staff_users su ON su.id = b.recipient_user_id
@@ -1447,18 +1476,19 @@ LANGUAGE sql STABLE AS $$
     LEFT JOIN onboarding.new_hire_documents d ON d.id = b.doc_id
     LEFT JOIN onboarding.document_types dt ON dt.id = d.document_type_id
     LEFT JOIN onboarding.document_files f ON f.new_hire_document_id = d.id AND f.is_current AND f.deleted_at IS NULL
+    LEFT JOIN onboarding.probation_reviews rv ON rv.id = b.review_id
     LEFT JOIN onboarding.new_hires h ON h.id = b.hire_id
     WHERE b.mine OR onboarding.is_hr(p_user)
     -- เรื่องที่ฉันยังต้องทำขึ้นก่อนเสมอ ไม่ให้ตกจาก limit
-    ORDER BY (b.mine AND (t.status IN ('pending', 'in_progress', 'blocked') OR d.status IN ('submitted', 'under_review'))) DESC NULLS LAST,
+    ORDER BY (b.mine AND (t.status IN ('pending', 'in_progress', 'blocked') OR d.status IN ('submitted', 'under_review') OR rv.status = 'submitted')) DESC NULLS LAST,
              b.created_at DESC
     LIMIT p_limit)
   SELECT coalesce(jsonb_agg(jsonb_build_object(
            'id', id, 'template', template_code, 'channel', channel, 'status', status, 'toUser', to_user, 'toTeam', to_team,
            'payload', payload, 'createdAt', created_at, 'sentAt', sent_at, 'mine', mine, 'open', is_open,
            'newHireId', ref_hire, 'newHireName', onboarding.hire_display_name(ref_hire),
-           'area', CASE WHEN doc_id IS NOT NULL THEN 'documents' WHEN ref_hire IS NOT NULL THEN 'tasks' END,
-           'ref', coalesce(related_task_id::text, doc_id::text, id::text))
+           'area', CASE WHEN review_id IS NOT NULL THEN 'review' WHEN doc_id IS NOT NULL THEN 'documents' WHEN ref_hire IS NOT NULL THEN 'tasks' END,
+           'ref', coalesce(related_task_id::text, doc_id::text, review_id::text, id::text))
          ORDER BY created_at DESC), '[]'::jsonb)
   FROM rows;
 $$;

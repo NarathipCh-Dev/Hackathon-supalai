@@ -29,13 +29,13 @@ import {
 } from "lucide-react";
 import { formatThaiDate, formatThaiDateTime } from "@/lib/api";
 import { countTodo } from "@/lib/taskAccess";
-import type { NotificationItem } from "@/lib/types";
+import type { HireFocus, NotificationItem } from "@/lib/types";
 import { LiquidSegmentedControl } from "@/components/LiquidSegmentedControl";
 
 type Scope = "todo" | "mine" | "all";
 type NotifFilter = "all" | "urgent" | "assigned" | "milestone";
 
-interface FormattedNotif {
+export interface FormattedNotif {
   category: Exclude<NotifFilter, "all">;
   badge: string;
   title: string;
@@ -71,7 +71,7 @@ function str(val: unknown): string {
   return typeof val === "string" || typeof val === "number" ? String(val) : "";
 }
 
-function formatNotification(n: NotificationItem): FormattedNotif {
+export function formatNotification(n: NotificationItem): FormattedNotif {
   const p = n.payload ?? {};
   const task = str(p.task);
   const newHire = str(p.newHire);
@@ -141,6 +141,21 @@ function formatNotification(n: NotificationItem): FormattedNotif {
         tone: "rose",
         icon: MessageSquareWarning,
       };
+    case "REVIEW_SUBMITTED": {
+      const outcome =
+        { pass: "ผ่านทดลองงาน", extend: "ขยายเวลา", fail: "ไม่ผ่าน" }[str(p.outcome)] ?? "";
+      return {
+        category: "milestone",
+        badge: "ผลประเมินรอยืนยัน",
+        title: `ผลทดลองงาน: ${newHire || "พนักงานใหม่"}`,
+        description: `${str(p.reviewer) || "หัวหน้า"} ส่งผลประเมินแล้ว${
+          outcome ? ` (${outcome})` : ""
+        } รอ HR ยืนยันเพื่อส่งกลับ Manpower`,
+        newHire: newHire || undefined,
+        tone: "gold",
+        icon: Award,
+      };
+    }
     case "DOC_SUBMITTED":
       return {
         category: "assigned",
@@ -194,7 +209,7 @@ function formatNotification(n: NotificationItem): FormattedNotif {
 
 interface NotificationsViewProps {
   notifications: NotificationItem[];
-  onOpenHire: (hireId: string, tab: "tasks" | "documents") => void;
+  onOpenHire: (hireId: string, tab: HireFocus) => void;
   isHr: boolean;
   simulating: boolean;
   onRunDailyJobs: () => void;
@@ -505,7 +520,11 @@ export const NotificationsView = React.memo(function NotificationsView({
                         variant={raw.mine && raw.open ? "contained" : "outlined"}
                         onClick={() => onOpenHire(raw.newHireId!, raw.area!)}
                       >
-                        {raw.area === "documents"
+                        {raw.area === "review"
+                          ? raw.open
+                            ? "ยืนยันผล"
+                            : "ดูผล"
+                          : raw.area === "documents"
                           ? raw.open
                             ? "ตรวจเอกสาร"
                             : "ดูเอกสาร"
