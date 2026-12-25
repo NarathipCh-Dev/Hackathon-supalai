@@ -15,8 +15,11 @@ export const isOpenTask = (t: OnboardingTask) =>
  */
 export function canCompleteTask(t: OnboardingTask, persona: DemoPersona): boolean {
   if (t.ownerType === "team") return Boolean(t.team) && t.team === persona.defaultTeam;
-  if ((t.ownerType === "manager" || t.ownerType === "buddy") && t.ownerEmail)
-    return t.ownerEmail === persona.email;
+  if (t.ownerType === "manager" || t.ownerType === "buddy") {
+    // ฐานข้อมูลยังเป็นฟังก์ชันรุ่นเก่า ไม่รู้ว่าเป็นงานของใคร: ไม่ให้ใครกด ดีกว่าให้ผิดคน
+    if (t.ownerEmail === undefined) return false;
+    if (t.ownerEmail) return t.ownerEmail === persona.email;
+  }
   return Boolean(persona.isHr);
 }
 

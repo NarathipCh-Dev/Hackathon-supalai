@@ -71,6 +71,7 @@ import {
   MonochromeBarChart,
 } from "@/components/TalmoCharts";
 import { NewHireDetailModal } from "@/components/NewHireDetailModal";
+import { TaskIssueNote } from "@/components/TaskIssueNote";
 import { ImportHireModal } from "@/components/ImportHireModal";
 import {
   ActionLinkResultModal,
@@ -98,6 +99,7 @@ interface SavedView {
 interface TaskPatch {
   taskId: string;
   status: "done" | "blocked";
+  openIssue: string | null;
 }
 
 export default function OnboardingApp() {
@@ -276,7 +278,9 @@ export default function OnboardingApp() {
   const handleTaskDone = useCallback(
     (msg: string, patch: TaskPatch) => {
       const apply = (t: OnboardingTask) =>
-        t.id === patch.taskId ? { ...t, status: patch.status } : t;
+        t.id === patch.taskId
+          ? { ...t, status: patch.status, openIssue: patch.openIssue }
+          : t;
       setMyTasks((prev) => prev.map(apply).filter(isOpenTask));
       setTeamTasksMap((prev) =>
         Object.fromEntries(
@@ -969,15 +973,19 @@ export default function OnboardingApp() {
                       ยังไม่มีพนักงานใหม่ในระบบ
                     </Typography>
                     <Typography sx={{ mt: 0.5, maxWidth: 420, fontSize: 12.5, color: "text.secondary" }}>
-                      จำลองระบบ Manpower ส่งพนักงานตัวอย่าง 3 คน (ปาล์ม · บีม · ฟ้า) เข้ามาทดสอบได้ทันที
+                      {currentPersona.isHr
+                        ? "จำลองระบบ Manpower ส่งพนักงานตัวอย่าง 3 คน (ปาล์ม · บีม · ฟ้า) เข้ามาทดสอบได้ทันที"
+                        : "เมื่อ HR รับพนักงานและยืนยันแผนแล้ว คนที่คุณมีงานจะแสดงที่นี่"}
                     </Typography>
-                    <Button
-                      variant="contained"
-                      sx={{ mt: 2 }}
-                      onClick={() => setImportOpen(true)}
-                    >
-                      + นำเข้าพนักงานตัวอย่าง 3 คน
-                    </Button>
+                    {currentPersona.isHr && (
+                      <Button
+                        variant="contained"
+                        sx={{ mt: 2 }}
+                        onClick={() => setImportOpen(true)}
+                      >
+                        + นำเข้าพนักงานตัวอย่าง 3 คน
+                      </Button>
+                    )}
                   </Stack>
                 ) : (
                   newHires.map((h, idx) => (
@@ -1130,9 +1138,11 @@ export default function OnboardingApp() {
                     จัดการแผน Onboarding 119 วัน, ตรวจสอบเอกสาร และยืนยันผ่านทดลองงาน
                   </Typography>
                 </Box>
-                <Button variant="contained" onClick={() => setImportOpen(true)}>
-                  + รับพนักงานใหม่
-                </Button>
+                {currentPersona.isHr && (
+                  <Button variant="contained" onClick={() => setImportOpen(true)}>
+                    + รับพนักงานใหม่
+                  </Button>
+                )}
               </Stack>
 
               <Grid container spacing={2}>
@@ -1339,6 +1349,7 @@ export default function OnboardingApp() {
                               {t.daysOverdue > 0 && ` · เกิน ${t.daysOverdue} วัน`}
                               {blocked && ` · รอ: ${t.waitingFor!.join(", ")}`}
                             </Typography>
+                            <TaskIssueNote task={t} />
                           </Box>
 
                           {isOpenTask(t) && (
@@ -1419,7 +1430,8 @@ export default function OnboardingApp() {
       />
 
       <ImportHireModal
-        open={importOpen}
+        open={importOpen && Boolean(currentPersona.isHr)}
+        demoUser={currentPersona.email}
         onClose={() => setImportOpen(false)}
         onImported={(msg) => {
           loadAll();

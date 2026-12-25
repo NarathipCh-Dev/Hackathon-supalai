@@ -80,6 +80,11 @@ expect "ลิงก์ผิดไม่พบ" "$($P obt -c "select onboarding
 expect "เก็บแค่ hash ของ token" "$(Q "select count(*) from onboarding.action_links where token_hash='$TOKEN'")" 0
 BADGE=$(task $PALM GA_BADGE)
 Q "select onboarding.report_task_issue('$BADGE','$HR','เครื่องพิมพ์บัตรเสีย')" >/dev/null
+expect "HR แจ้งปัญหา -> แจ้งทีมเจ้าของงานด้วย" "$(Q "select count(*) from onboarding.notifications n join onboarding.support_teams s on s.id=n.recipient_team_id where n.related_task_id='$BADGE' and n.template_code='TASK_ISSUE' and s.code='GA'")" 1
+PARKING=$(task $PALM GA_PARKING_DESK)
+Q "select onboarding.report_task_issue('$PARKING','$GA','โต๊ะเต็ม')" >/dev/null
+expect "เจ้าของงานแจ้งเอง -> แจ้ง HR อย่างเดียว" "$(Q "select count(*) from onboarding.notifications where related_task_id='$PARKING' and template_code='TASK_ISSUE'")" 1
+expect "รายการงานบอกเรื่องที่ติด" "$(Q "select onboarding.api_task_json(t)->>'openIssue' from onboarding.tasks t where id='$BADGE'")" "เครื่องพิมพ์บัตรเสีย"
 expect "แจ้งปัญหา -> blocked" "$(Q "select status from onboarding.tasks where id='$BADGE'")" blocked
 expect_err "ข้ามงานต้องมีเหตุผล" "select onboarding.skip_task('$(task $PALM GA_PARKING_DESK)','$HR','')" "ต้องระบุเหตุผล"
 Q "select onboarding.skip_task('$(task $PALM GA_PARKING_DESK)','$HR','ไม่ได้ขับรถ ใช้โต๊ะร่วม')" >/dev/null

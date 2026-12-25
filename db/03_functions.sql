@@ -716,6 +716,12 @@ BEGIN
             jsonb_build_object('task', t.title_th, 'newHire', onboarding.hire_display_name(t.new_hire_id), 'body', p_body),
             'issue:' || p_task || ':' || extract(epoch FROM now())::bigint)
   FROM onboarding.new_hires h WHERE h.id = t.new_hire_id;
+  -- คนอื่น (HR) เป็นคนแจ้ง: บอกเจ้าของงานด้วย เพราะเป็นคนที่ต้องแก้
+  IF p_by IS NOT NULL AND NOT onboarding.can_complete_task(t, p_by) THEN
+    PERFORM onboarding.queue_notification('TASK_ISSUE', 'email', onboarding.task_owner_user(t), t.owner_team_id, NULL, p_task,
+              jsonb_build_object('task', t.title_th, 'newHire', onboarding.hire_display_name(t.new_hire_id), 'body', p_body),
+              'issue-owner:' || p_task || ':' || extract(epoch FROM now())::bigint);
+  END IF;
 END $$;
 
 -- ---------------------------------------------------------------------
