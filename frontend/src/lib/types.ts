@@ -54,6 +54,8 @@ export interface NewHireSummary {
   overdueTasks: number;
   lastMood: number | null;
   moodDropFlag: boolean;
+  pulseAlert?: boolean;
+  lastMoodComment?: string | null;
   isUrgent: boolean;
   dbVersion?: number;
 }
@@ -156,6 +158,7 @@ export interface NewHireDetail {
     status: string;
     eligibleDate: string | null;
   }> | null;
+  pulses?: PulseResponseItem[] | null;
   statusHistory: Array<{
     from: string | null;
     to: string;
@@ -165,8 +168,21 @@ export interface NewHireDetail {
   }> | null;
 }
 
+export interface PulseResponseItem {
+  id: string;
+  checkpointCode: string;
+  checkpointName: string;
+  moodScore: 1 | 2 | 3 | number;
+  comment: string | null;
+  respondedAt: string;
+  followUpStatus: "none" | "needed" | "contacted" | "resolved" | string;
+  followUpNote?: string | null;
+  followUpBy?: string | null;
+  followUpAt?: string | null;
+}
+
 /** รุ่นของ db/03_functions.sql ที่หน้าเว็บนี้ต้องใช้ */
-export const DB_VERSION = 17;
+export const DB_VERSION = 18;
 
 /** ความเคลื่อนไหวล่าสุดในพอร์ทัลของน้องใหม่ */
 export interface PortalActivity {
@@ -223,6 +239,15 @@ export interface PortalHomeData {
     eligibleDate: string | null;
     note: string | null;
   }> | null;
+  pulse?: {
+    currentCheckpoint: {
+      code: string;
+      name: string;
+      question: string;
+    } | null;
+    latest: PulseResponseItem | null;
+    history: PulseResponseItem[];
+  } | null;
 }
 
 export interface NotificationItem {

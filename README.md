@@ -111,8 +111,9 @@ dotnet run
 | POST | `/new-hires/{id}/confirm` | HR | ยืนยัน (แก้วันเริ่ม/หัวหน้า/Buddy ได้) → สร้างแผน |
 | POST | `/new-hires/{id}/reject` · `/withdraw` · `/start-date` | HR | ปฏิเสธ · ถอนตัว · เลื่อนวัน (งานเลื่อนตามอัตโนมัติ) |
 | POST | `/new-hires/{id}/national-id/reveal` | HR | ดูเลขบัตรเต็ม (บันทึก audit) |
-| POST | `/new-hires/{id}/probation-reviews` | หัวหน้า | ส่งผลประเมิน pass / extend / fail + คะแนน 4 ด้าน |
+| POST | `/new-hires/{id}/probation-reviews` | หัวหน้า | ส่งผลประเมิน pass / extend / fail + คะแนน 6 ด้าน |
 | POST | `/probation-reviews/{id}/confirm` | HR | ยืนยันผล → เปลี่ยนสถานะ + ส่งกลับ Manpower |
+| POST | `/portal/pulse` · `/pulse-responses/{id}/follow-up` | น้องใหม่ / HR | ส่ง Pulse Check ความรู้สึก (1–3) + ธงเตือน & บันทึกการดูแล |
 | GET | `/teams/{code}/tasks` · `/me/tasks` · `/me` | ฝ่ายต่างๆ / ทุกคน | งานของทีม · งานของฉัน |
 | POST | `/tasks/{id}/complete` · `/skip` · `/issues` | ผู้รับงาน / HR | ทำเสร็จ (แนบหลักฐาน) · ข้าม (ต้องมีเหตุผล) · แจ้งปัญหา |
 | POST | `/tasks/{id}/action-links` | HR, ฝ่ายต่างๆ | สร้างลิงก์ "กดทำเสร็จ" สำหรับอีเมล/Google Chat |
@@ -160,6 +161,7 @@ dotnet run
 - [ ] Login จริง: OIDC ของ Authentik (พนักงาน) + OTP ทางอีเมล (น้องใหม่ ใช้ตาราง `portal_accounts`, `otp_codes`)
 - [ ] ส่งแจ้งเตือนจริง: SMTP + Google Chat webhook (`Workers/Workers.cs` → `NotificationWorker.Send`)
 - [x] อัปโหลดเอกสารจากพอร์ทัล → HR ตรวจ (ไฟล์อยู่ใน volume `documents`)
+- [x] Pulse Check ความรู้สึกน้องใหม่ + ธงเตือนและแจ้งเตือนถึง HR/หัวหน้า (`pulse_responses`)
 - [ ] ย้ายไฟล์ไป object storage + เข้ารหัสไฟล์ + อ่านด้วย Mistral OCR
-- [ ] Pulse check ความรู้สึก, แผนอบรมรายสัปดาห์, AI ถาม-ตอบสวัสดิการ (ตารางมีแล้ว)
+- [ ] แผนอบรมรายสัปดาห์, AI ถาม-ตอบสวัสดิการแบบต่อ LLM จริง (ตารางมีแล้ว)
 - [ ] ยืนยันกับพี่เลี้ยง: จุดที่ Manpower ส่งข้อมูลมา, รูปแบบ callback, รายการเอกสาร/สวัสดิการ/ระยะทดลองงานจริง, วันหยุดบริษัท

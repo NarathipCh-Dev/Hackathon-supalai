@@ -67,6 +67,9 @@ export function hireExtras(d: NewHireDetail) {
         ? d.statusHistory?.filter((s) => s.to === "passed").at(-1)?.at ?? null
         : null,
     issues: open.filter((t) => t.status === "blocked").length,
+    pulseAlert: Boolean(d.pulses?.some((p) => p.followUpStatus === "needed")),
+    lastMood: d.pulses?.[0]?.moodScore ?? null,
+    lastMoodComment: d.pulses?.[0]?.comment ?? null,
   };
 }
 
@@ -87,9 +90,10 @@ export function day1OwnersText(day1Open: NonNullable<NewHireSummary["day1Open"]>
   return [...counts].map(([owner, n]) => `${owner} ${n}`).join(" · ");
 }
 
-/** พนักงานที่รอ HR ทำอะไรสักอย่าง: ยืนยันรับเข้า ยืนยันผลประเมิน หรือตรวจเอกสาร */
+/** พนักงานที่รอ HR ทำอะไรสักอย่าง: ยืนยันรับเข้า ยืนยันผลประเมิน ตรวจเอกสาร หรือมีธงความรู้สึก */
 export const needsHr = (h: NewHireSummary) =>
-  h.status === "pending_confirmation" || Boolean(h.reviewPending || h.docsWaiting);
+  h.status === "pending_confirmation" ||
+  Boolean(h.reviewPending || h.docsWaiting || h.pulseAlert || h.moodDropFlag);
 
 /**
  * ฐานข้อมูลที่ยังไม่อัปเดตจะไม่มีแจ้งเตือนผลประเมิน: เติมจากรายชื่อพนักงานแทน

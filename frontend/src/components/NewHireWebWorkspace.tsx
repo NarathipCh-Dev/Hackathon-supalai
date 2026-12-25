@@ -53,10 +53,12 @@ import {
 } from "@/lib/types";
 import { pollWhileVisible } from "@/lib/viewState";
 import { DocStatusChip } from "./DocStatusChip";
+import { OnboardingJourneyStepper } from "./OnboardingJourneyStepper";
 import { PortalAiBuddy, type PortalTabId } from "./PortalAiBuddy";
 import { PortalCalendarView } from "./PortalCalendarView";
 import { PortalDocOcrModal } from "./PortalDocOcrModal";
 import { PortalQrCard } from "./PortalQrCard";
+import { PulseCheckCard } from "./PulseCheckCard";
 
 interface NewHireWebWorkspaceProps {
   employeeId: string;
@@ -167,6 +169,31 @@ export function NewHireWebWorkspace({
     setToast(`ส่ง "${docName}" ให้ HR ตรวจสอบแล้ว`);
   }
 
+  async function submitPulse(payload: {
+    checkpointCode?: string;
+    moodScore: 1 | 2 | 3;
+    comment: string;
+  }) {
+    const res = await fetch(
+      `/api/portal-pulse?emp=${encodeURIComponent(employeeId)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      }
+    );
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { error?: string } | null;
+      throw new Error(body?.error ?? "ส่งความรู้สึกไม่สำเร็จ");
+    }
+    await loadPortal(true);
+    setToast(
+      payload.moodScore === 1
+        ? "ส่งสัญญาณถึง HR และหัวหน้าแล้ว ทีมจะรีบติดต่อดูแลคุณครับ"
+        : "บันทึกความรู้สึกของคุณเรียบร้อยแล้วครับ"
+    );
+  }
+
   const preparedDone = data?.preparedForYou?.filter((p) => p.done).length ?? 0;
   const preparedTotal = data?.preparedForYou?.length ?? 0;
   const readyPct =
@@ -248,20 +275,6 @@ export function NewHireWebWorkspace({
               onClick={() => setQrOpen(true)}
             >
               เปิดบนมือถือ (QR)
-            </Button>
-            <Button
-              size="small"
-              variant="contained"
-              startIcon={<Bot size={15} />}
-              onClick={() => setAiOpen(true)}
-              sx={{
-                background: isDark
-                  ? "linear-gradient(90deg, #E6C567, #C89B3C)"
-                  : "#0D2545",
-                color: isDark ? "#08182E" : "#F5DF99",
-              }}
-            >
-              ถาม AI Buddy
             </Button>
           </Stack>
         </Stack>
@@ -563,6 +576,13 @@ export function NewHireWebWorkspace({
                           </Paper>
                         </Grid>
                       </Grid>
+
+                      {/* New Hire Pulse Check Card */}
+                      <PulseCheckCard
+                        pulse={data.pulse}
+                        lightSurface={lightSurface}
+                        onSubmit={submitPulse}
+                      />
                     </Stack>
                   </Grid>
 
@@ -592,22 +612,30 @@ export function NewHireWebWorkspace({
 
             {/* ==================== TAB 3: DAY 1 & 119-DAY TIMELINE ==================== */}
             {activeTab === "day1" && (
-              <Grid container spacing={2.5} key="nh-day1" className="animate-view-enter">
-                <Grid size={{ xs: 12, lg: 6 }}>
-                  <Paper variant="outlined" sx={{ p: 3, borderRadius: "24px", height: "100%" }}>
-                    <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
-                      <Typography sx={{ fontSize: 17, fontWeight: 700 }}>
-                        คู่มือเริ่มงานวันแรก (Day 1)
-                      </Typography>
-                      <Chip
-                        size="small"
-                        label={formatThaiDate(data.startDate)}
-                        sx={{ bgcolor: "#0D2545", color: "#F0D588", fontWeight: 600 }}
-                      />
-                    </Stack>
+              <Stack spacing={2.5} key="nh-day1" className="animate-view-enter">
+                {/* 119-Day Circular Progress Ring Stepper */}
+                <OnboardingJourneyStepper
+                  timeline={data.timeline ?? []}
+                  startDate={data.startDate}
+                  daysToStart={data.daysToStart}
+                />
 
-                    {data.day1 ? (
-                      <Stack spacing={1.5}>
+                {/* Day 1 Arrival Guide */}
+                <Paper variant="outlined" sx={{ p: 3, borderRadius: "24px" }}>
+                  <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
+                    <Typography sx={{ fontSize: 17, fontWeight: 700 }}>
+                      คู่มือเริ่มงานวันแรก (Day 1)
+                    </Typography>
+                    <Chip
+                      size="small"
+                      label={formatThaiDate(data.startDate)}
+                      sx={{ bgcolor: "#0D2545", color: "#F0D588", fontWeight: 600 }}
+                    />
+                  </Stack>
+
+                  {data.day1 ? (
+                    <Stack spacing={2}>
+                      <Grid container spacing={1.5}>
                         {[
                           {
                             icon: Clock,
@@ -624,143 +652,83 @@ export function NewHireWebWorkspace({
                           .map((row) => {
                             const Icon = row.icon;
                             return (
-                              <Stack
-                                key={row.label}
-                                direction="row"
-                                spacing={1.75}
-                                alignItems="flex-start"
-                                sx={{
-                                  p: 1.75,
-                                  borderRadius: "16px",
-                                  bgcolor: isDark
-                                    ? "rgba(255,255,255,0.04)"
-                                    : "rgba(13,37,69,0.035)",
-                                }}
-                              >
-                                <Box
+                              <Grid size={{ xs: 12, sm: 6 }} key={row.label}>
+                                <Stack
+                                  direction="row"
+                                  spacing={1.75}
+                                  alignItems="flex-start"
                                   sx={{
-                                    width: 40,
-                                    height: 40,
-                                    flexShrink: 0,
-                                    borderRadius: "12px",
-                                    bgcolor: "#0D2545",
-                                    color: "#F0D588",
-                                    display: "flex",
-                                    alignItems: "center",
-                                    justifyContent: "center",
+                                    p: 1.75,
+                                    height: "100%",
+                                    borderRadius: "16px",
+                                    bgcolor: isDark
+                                      ? "rgba(255,255,255,0.04)"
+                                      : "rgba(13,37,69,0.035)",
                                   }}
                                 >
-                                  <Icon size={18} />
-                                </Box>
-                                <Box>
-                                  <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>
-                                    {row.label}
-                                  </Typography>
-                                  <Typography sx={{ mt: 0.25, fontSize: 14, fontWeight: 600 }}>
-                                    {row.value}
-                                  </Typography>
-                                </Box>
-                              </Stack>
+                                  <Box
+                                    sx={{
+                                      width: 40,
+                                      height: 40,
+                                      flexShrink: 0,
+                                      borderRadius: "12px",
+                                      bgcolor: "#0D2545",
+                                      color: "#F0D588",
+                                      display: "flex",
+                                      alignItems: "center",
+                                      justifyContent: "center",
+                                    }}
+                                  >
+                                    <Icon size={18} />
+                                  </Box>
+                                  <Box>
+                                    <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>
+                                      {row.label}
+                                    </Typography>
+                                    <Typography sx={{ mt: 0.25, fontSize: 14, fontWeight: 600 }}>
+                                      {row.value}
+                                    </Typography>
+                                  </Box>
+                                </Stack>
+                              </Grid>
                             );
                           })}
+                      </Grid>
 
-                        {bringList.length > 0 && (
-                          <Box
-                            sx={{
-                              p: 1.75,
-                              borderRadius: "16px",
-                              bgcolor: isDark
-                                ? "rgba(255,255,255,0.04)"
-                                : "rgba(13,37,69,0.035)",
-                            }}
-                          >
-                            <Stack
-                              direction="row"
-                              spacing={1}
-                              alignItems="center"
-                              sx={{ color: isDark ? "#F0D588" : "#9A7422", fontSize: 12.5, fontWeight: 700 }}
-                            >
-                              <Backpack size={16} />
-                              <span>สิ่งที่ต้องนำมาในวันแรก</span>
-                            </Stack>
-                            <Box component="ul" sx={{ m: 0, mt: 0.75, pl: 2.5, fontSize: 13.5 }}>
-                              {bringList.map((b, i) => (
-                                <li key={i}>{b}</li>
-                              ))}
-                            </Box>
-                          </Box>
-                        )}
-                      </Stack>
-                    ) : (
-                      <Typography sx={{ py: 4, textAlign: "center", color: "text.secondary" }}>
-                        กำลังจัดเตรียมข้อมูลวันแรกให้คุณ
-                      </Typography>
-                    )}
-                  </Paper>
-                </Grid>
-
-                <Grid size={{ xs: 12, lg: 6 }}>
-                  <Paper variant="outlined" sx={{ p: 3, borderRadius: "24px", height: "100%" }}>
-                    <Typography sx={{ mb: 2.5, fontSize: 17, fontWeight: 700 }}>
-                      เส้นทาง Onboarding 119 วันของคุณ
-                    </Typography>
-                    <Stack spacing={2.25} sx={{ position: "relative", pl: 4 }}>
-                      <Box
-                        sx={{
-                          position: "absolute",
-                          left: 13,
-                          top: 10,
-                          bottom: 10,
-                          width: 2,
-                          bgcolor: "rgba(212,175,55,0.35)",
-                        }}
-                      />
-                      {(data.timeline ?? []).map((m, idx) => (
-                        <Stack
-                          key={m.code}
-                          direction="row"
-                          justifyContent="space-between"
-                          alignItems="flex-start"
-                          spacing={2}
-                          sx={{ position: "relative" }}
+                      {bringList.length > 0 && (
+                        <Box
+                          sx={{
+                            p: 1.75,
+                            borderRadius: "16px",
+                            bgcolor: isDark
+                              ? "rgba(255,255,255,0.04)"
+                              : "rgba(13,37,69,0.035)",
+                          }}
                         >
-                          <Box
-                            sx={{
-                              position: "absolute",
-                              left: -32,
-                              top: 2,
-                              width: 26,
-                              height: 26,
-                              borderRadius: "50%",
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              fontSize: 11,
-                              fontWeight: 700,
-                              bgcolor: m.done ? "#C89B3C" : "#0D2545",
-                              color: m.done ? "#08182E" : "#F0D588",
-                              border: "2px solid rgba(212,175,55,0.4)",
-                            }}
+                          <Stack
+                            direction="row"
+                            spacing={1}
+                            alignItems="center"
+                            sx={{ color: isDark ? "#F0D588" : "#9A7422", fontSize: 12.5, fontWeight: 700 }}
                           >
-                            {idx + 1}
+                            <Backpack size={16} />
+                            <span>สิ่งที่ต้องนำมาในวันแรก</span>
+                          </Stack>
+                          <Box component="ul" sx={{ m: 0, mt: 0.75, pl: 2.5, fontSize: 13.5 }}>
+                            {bringList.map((b, i) => (
+                              <li key={i}>{b}</li>
+                            ))}
                           </Box>
-                          <Box>
-                            <Typography sx={{ fontSize: 14.5, fontWeight: 600 }}>
-                              {m.name}
-                            </Typography>
-                            <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-                              {m.done ? "ผ่านหมุดหมายนี้แล้ว" : "กำหนดการตามแผน"}
-                            </Typography>
-                          </Box>
-                          <Typography className="tabular-nums" sx={{ fontSize: 12.5, fontWeight: 600, color: isDark ? "#F0D588" : "#8C6D23", flexShrink: 0 }}>
-                            {formatThaiDate(m.dueDate)}
-                          </Typography>
-                        </Stack>
-                      ))}
+                        </Box>
+                      )}
                     </Stack>
-                  </Paper>
-                </Grid>
-              </Grid>
+                  ) : (
+                    <Typography sx={{ py: 4, textAlign: "center", color: "text.secondary" }}>
+                      กำลังจัดเตรียมข้อมูลวันแรกให้คุณ
+                    </Typography>
+                  )}
+                </Paper>
+              </Stack>
             )}
 
             {/* ==================== TAB 4: DOCUMENTS & OCR UPLOAD ==================== */}
@@ -1016,13 +984,62 @@ export function NewHireWebWorkspace({
         ) : null}
       </Stack>
 
-      {/* AI Onboarding Buddy Drawer (Desktop & Mobile) */}
+      {/* Floating Bottom-Right AI Buddy Toggle Pill */}
+      <ButtonBase
+        onClick={() => setAiOpen((v) => !v)}
+        aria-label={aiOpen ? "ปิดแชท AI Buddy" : "ถาม AI Buddy"}
+        sx={{
+          position: "fixed",
+          right: { xs: 16, md: 28 },
+          bottom: { xs: 88, md: 28 },
+          zIndex: 1210,
+          px: 2.25,
+          py: 1.25,
+          borderRadius: 9999,
+          display: "flex",
+          alignItems: "center",
+          gap: 1,
+          fontFamily: "inherit",
+          background: isDark
+            ? "linear-gradient(135deg, #E6C567 0%, #C89B3C 100%)"
+            : "linear-gradient(135deg, #0D2545 0%, #163B6B 100%)",
+          color: isDark ? "#08182E" : "#F5DF99",
+          border: isDark
+            ? "1px solid rgba(255, 245, 210, 0.55)"
+            : "1px solid rgba(212, 175, 55, 0.55)",
+          boxShadow: isDark
+            ? "0 14px 32px -6px rgba(212, 175, 55, 0.45), 0 4px 12px rgba(0,0,0,0.4)"
+            : "0 16px 34px -8px rgba(8, 24, 46, 0.5), 0 0 0 1px rgba(255,255,255,0.22) inset",
+          transition:
+            "transform 180ms cubic-bezier(0.22,1,0.36,1), box-shadow 180ms ease",
+          "&:hover": {
+            transform: "translateY(-2px) scale(1.02)",
+            boxShadow: isDark
+              ? "0 18px 36px -6px rgba(212, 175, 55, 0.58), 0 6px 16px rgba(0,0,0,0.45)"
+              : "0 20px 38px -8px rgba(8, 24, 46, 0.6), 0 0 0 1px rgba(240,213,136,0.45) inset",
+          },
+          "&:active": {
+            transform: "translateY(0) scale(0.98)",
+          },
+        }}
+      >
+        {aiOpen ? <X size={18} /> : <Bot size={18} />}
+        <Typography
+          component="span"
+          sx={{ fontSize: 13.5, fontWeight: 700, lineHeight: 1 }}
+        >
+          {aiOpen ? "ปิดแชท" : "ถาม AI Buddy"}
+        </Typography>
+      </ButtonBase>
+
+      {/* AI Onboarding Buddy Floating Corner Popup */}
       <PortalAiBuddy
         open={aiOpen}
         onClose={() => setAiOpen(false)}
         data={data}
         lightPhone={lightSurface}
         standalone
+        placement="corner"
         uploadedDocsCount={docsSent - docsApproved}
         onNavigateTab={onSelectTab}
       />

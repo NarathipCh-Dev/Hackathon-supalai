@@ -12,6 +12,7 @@ public static class NewHireEndpoints
     public sealed record ProbationBody(string Outcome, JsonElement Scores, string? Comment,
         DateOnly? ExtendUntil, string? ExtensionGoals, string? FailReason);
     public sealed record NoteBody(string? Note);
+    public sealed record PulseFollowUpBody(string? Status, string? Note);
 
     public static void MapNewHireEndpoints(this RouteGroupBuilder api)
     {
@@ -95,6 +96,16 @@ public static class NewHireEndpoints
             var user = await me.RequireAsync(ctx, ct, "HR");
             return await db.JsonResultAsync("select onboarding.hr_confirm_probation(@id, @by, @note)", ct,
                 ("id", id), ("by", user.Id), ("note", body.Note));
+        });
+
+        // HR หรือหัวหน้าบันทึกว่าติดต่อดูแลน้องจาก Pulse Alert แล้ว
+        api.MapPost("/pulse-responses/{id:guid}/follow-up", async (Guid id, PulseFollowUpBody body, HttpContext ctx,
+            CurrentUser me, Db db, CancellationToken ct) =>
+        {
+            var user = await me.RequireAsync(ctx, ct, "HR", "MANAGER");
+            return await db.JsonResultAsync(
+                "select onboarding.resolve_pulse_followup(@id, @by, @status, @note)", ct,
+                ("id", id), ("by", user.Id), ("status", body.Status ?? "resolved"), ("note", body.Note));
         });
 
         api.MapGet("/dashboard", async (HttpContext ctx, CurrentUser me, Db db, CancellationToken ct) =>

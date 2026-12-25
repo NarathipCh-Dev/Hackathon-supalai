@@ -31,8 +31,9 @@ import {
   Link2,
   Award,
   UserCheck,
+  HeartPulse,
 } from "lucide-react";
-import { api, formatThaiDate } from "@/lib/api";
+import { api, formatThaiDate, formatThaiDateTime } from "@/lib/api";
 import { HireStatusChip, PassedBanner } from "@/components/HireStatusChip";
 import { DocumentReviewList } from "@/components/DocumentReviewList";
 import { GlassDatePicker } from "@/components/GlassDatePicker";
@@ -358,6 +359,26 @@ export function NewHireDetailModal({
     }
   }
 
+  async function handleResolvePulse(pulseId: string) {
+    if (!detail) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.resolvePulseFollowUp(
+        demoUser,
+        pulseId,
+        "resolved",
+        `${persona.label} ติดต่อดูแลและรับฟังน้องแล้ว`
+      );
+      await refresh();
+      onChanged(`บันทึกการติดต่อดูแลความรู้สึกของ ${detail.name} เรียบร้อยแล้ว`);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const taskCount = countTasks(detail?.tasks ?? null);
   const day1Tasks = (detail?.tasks ?? []).filter(
     (t) => t.blocksDay1 && !["cancelled", "skipped"].includes(t.status)
@@ -619,6 +640,116 @@ export function NewHireDetailModal({
                   </Stack>
                 </Paper>
               )}
+
+              {/* Pulse Check Sentiment Card (Alert or Latest Mood) */}
+              {detail.pulses && detail.pulses.length > 0 && (() => {
+                const latestPulse = detail.pulses[0];
+                const needsCare = latestPulse.followUpStatus === "needed";
+                const moodText =
+                  latestPulse.moodScore === 3
+                    ? "😊 สบายดี / ปรับตัวราบรื่น"
+                    : latestPulse.moodScore === 2
+                    ? "😐 เฉยๆ / พอไหว"
+                    : "😟 กังวล / ต้องการความช่วยเหลือ";
+                return (
+                  <Paper
+                    variant="outlined"
+                    sx={{
+                      p: 2,
+                      borderRadius: "18px",
+                      borderColor: needsCare ? "error.main" : "divider",
+                      bgcolor: needsCare
+                        ? isDark
+                          ? "rgba(229,72,77,0.14)"
+                          : "rgba(229,72,77,0.06)"
+                        : undefined,
+                    }}
+                  >
+                    <Stack
+                      direction={{ xs: "column", sm: "row" }}
+                      alignItems={{ xs: "flex-start", sm: "center" }}
+                      justifyContent="space-between"
+                      gap={1.25}
+                    >
+                      <Stack direction="row" spacing={1.25} alignItems="flex-start">
+                        <Box
+                          sx={{
+                            width: 34,
+                            height: 34,
+                            flexShrink: 0,
+                            borderRadius: "10px",
+                            bgcolor: needsCare
+                              ? "rgba(229,72,77,0.18)"
+                              : isDark
+                              ? "rgba(212,175,55,0.18)"
+                              : "rgba(13,37,69,0.08)",
+                            color: needsCare
+                              ? "#E5484D"
+                              : isDark
+                              ? "#F0D588"
+                              : "#0D2545",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                          }}
+                        >
+                          <HeartPulse size={17} />
+                        </Box>
+                        <Box>
+                          <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap">
+                            <Typography sx={{ fontSize: 13.5, fontWeight: 700 }}>
+                              Pulse Check ({latestPulse.checkpointName}): {moodText}
+                            </Typography>
+                            {needsCare && (
+                              <Chip
+                                size="small"
+                                color="error"
+                                label="รอ HR/หัวหน้า ดูแล"
+                                sx={{ height: 20, fontSize: 10.5, fontWeight: 700 }}
+                              />
+                            )}
+                            {latestPulse.followUpStatus === "resolved" && (
+                              <Chip
+                                size="small"
+                                label={`ดูแลแล้วโดย ${latestPulse.followUpBy ?? "HR"}`}
+                                sx={{
+                                  height: 20,
+                                  fontSize: 10.5,
+                                  fontWeight: 700,
+                                  bgcolor: "#0D2545",
+                                  color: "#F0D588",
+                                }}
+                              />
+                            )}
+                          </Stack>
+                          {latestPulse.comment && (
+                            <Typography sx={{ mt: 0.4, fontSize: 12.5, color: "text.primary" }}>
+                              &ldquo;{latestPulse.comment}&rdquo;
+                            </Typography>
+                          )}
+                          <Typography sx={{ mt: 0.35, fontSize: 11, color: "text.secondary" }}>
+                            ส่งเมื่อ {formatThaiDateTime(latestPulse.respondedAt)}
+                            {latestPulse.followUpNote ? ` · ${latestPulse.followUpNote}` : ""}
+                          </Typography>
+                        </Box>
+                      </Stack>
+
+                      {needsCare && (isHr || persona.email.startsWith("manager.")) && (
+                        <Button
+                          size="small"
+                          variant="contained"
+                          color="error"
+                          disabled={busy}
+                          onClick={() => handleResolvePulse(latestPulse.id)}
+                          sx={{ flexShrink: 0 }}
+                        >
+                          ติดต่อดูแลน้องแล้ว
+                        </Button>
+                      )}
+                    </Stack>
+                  </Paper>
+                );
+              })()}
 
               {/* PDPA Card */}
               <Paper
