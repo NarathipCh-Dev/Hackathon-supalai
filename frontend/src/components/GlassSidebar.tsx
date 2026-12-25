@@ -189,7 +189,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
         top: 16,
         bottom: 16,
         zIndex: 40,
-        display: { xs: "none", lg: "flex" },
+        display: { xs: "none", md: "flex" },
         flexDirection: "column",
         width: expanded ? 280 : 64,
         borderRadius: expanded ? "28px" : "32px",
