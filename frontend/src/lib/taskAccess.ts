@@ -87,6 +87,42 @@ export function day1OwnersText(day1Open: NonNullable<NewHireSummary["day1Open"]>
   return [...counts].map(([owner, n]) => `${owner} ${n}`).join(" · ");
 }
 
+/** พนักงานที่รอ HR ทำอะไรสักอย่าง: ยืนยันรับเข้า ยืนยันผลประเมิน หรือตรวจเอกสาร */
+export const needsHr = (h: NewHireSummary) =>
+  h.status === "pending_confirmation" || Boolean(h.reviewPending || h.docsWaiting);
+
+/**
+ * ฐานข้อมูลที่ยังไม่อัปเดตจะไม่มีแจ้งเตือนผลประเมิน: เติมจากรายชื่อพนักงานแทน
+ * ถ้ามีแจ้งเตือนจริงอยู่แล้วจะไม่เติมซ้ำ
+ */
+export function withReviewNotices(
+  list: NotificationItem[],
+  hires: NewHireSummary[]
+): NotificationItem[] {
+  const have = new Set(
+    list.filter((n) => n.template === "REVIEW_SUBMITTED" && n.open).map((n) => n.newHireId)
+  );
+  const extra = hires
+    .filter((h) => h.reviewPending && !have.has(h.id))
+    .map((h): NotificationItem => ({
+      id: `review-${h.id}`,
+      template: "REVIEW_SUBMITTED",
+      channel: "portal",
+      status: "queued",
+      toTeam: "HR",
+      payload: { newHire: h.name, reviewer: h.manager },
+      createdAt: "",
+      sentAt: null,
+      mine: true,
+      open: true,
+      newHireId: h.id,
+      newHireName: h.name,
+      area: "review",
+      ref: `review-${h.id}`,
+    }));
+  return [...extra, ...list];
+}
+
 /** เรื่องที่ฉันต้องทำ: ส่งถึงฉันและยังไม่เสร็จ (เรื่องเดียวเตือนหลายครั้งนับครั้งเดียว) */
 export function countTodo(list: NotificationItem[]): number {
   return new Set(list.filter((n) => n.mine && n.open).map((n) => n.ref ?? n.id)).size;

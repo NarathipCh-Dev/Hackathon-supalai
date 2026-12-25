@@ -207,6 +207,9 @@ export function formatNotification(n: NotificationItem): FormattedNotif {
   }
 }
 
+const urgencyRank = (n: NotificationItem) =>
+  n.area === "review" ? 0 : n.area === "documents" ? 1 : 2;
+
 interface NotificationsViewProps {
   notifications: NotificationItem[];
   onOpenHire: (hireId: string, tab: HireFocus) => void;
@@ -243,7 +246,11 @@ export const NotificationsView = React.memo(function NotificationsView({
         seen.add(key);
         return true;
       })
-      .map((raw) => ({ raw, view: formatNotification(raw) }));
+      .map((raw) => ({ raw, view: formatNotification(raw) }))
+      .sort((a, b) =>
+        // แท็บต้องทำ: เรื่องที่คนอื่นรอผลจากเราขึ้นก่อนงานทั่วไป
+        scope === "todo" ? urgencyRank(a.raw) - urgencyRank(b.raw) : 0
+      );
   }, [notifications, scope]);
 
   const counts = useMemo(() => {
