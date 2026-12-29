@@ -1218,7 +1218,7 @@ export default function OnboardingApp() {
                     </Typography>
                     <Typography sx={{ mt: 0.5, maxWidth: 420, fontSize: 12.5, color: "text.secondary" }}>
                       {currentPersona.isHr
-                        ? "จำลองระบบ Manpower ส่งพนักงานตัวอย่าง 3 คน (ปาล์ม · บีม · ฟ้า) เข้ามาทดสอบได้ทันที"
+                        ? "จำลองระบบ Manpower ส่งพนักงานตัวอย่าง 3 คน (กิต · บีม · ฟ้า) เข้ามาทดสอบได้ทันที"
                         : "เมื่อ HR รับพนักงานและยืนยันแผนแล้ว คนที่คุณมีงานจะแสดงที่นี่"}
                     </Typography>
                     {currentPersona.isHr && (
