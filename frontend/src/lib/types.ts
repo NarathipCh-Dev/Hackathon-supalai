@@ -375,9 +375,9 @@ export const DEMO_PERSONAS: DemoPersona[] = [
 export const NEW_HIRE_PERSONAS: DemoPersona[] = [
   {
     email: "newhire:EMP-DEMO-0001",
-    label: "ปาล์ม ตัวอย่าง",
+    label: "กิต ตัวอย่าง",
     roleLabel: "พนักงานใหม่ · ประจำ / ออฟฟิศ",
-    shortCode: "ปา",
+    shortCode: "กิ",
     accent: "from-amber-400 to-blue-900",
     isNewHire: true,
     employeeId: "EMP-DEMO-0001",
