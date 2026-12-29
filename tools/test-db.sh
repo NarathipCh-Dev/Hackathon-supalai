@@ -36,7 +36,7 @@ PALM=$(hire EMP-DEMO-0001); BEAM=$(hire EMP-DEMO-0002); FAH=$(hire EMP-DEMO-0003
 task(){ Q "select id from onboarding.tasks where new_hire_id='$1' and code='$2'"; }
 
 echo "2) HR ยืนยัน + สร้างแผน"
-expect "ปาล์ม 18 งาน"  "$(Q "select onboarding.confirm_new_hire('$PALM','$HR',null,null,'$BUD')->>'tasks'")" 18
+expect "กิต 18 งาน"  "$(Q "select onboarding.confirm_new_hire('$PALM','$HR',null,null,'$BUD')->>'tasks'")" 18
 expect "บีม (ไซต์ สัญญาจ้าง) เป็นแผนเร่ง" "$(Q "select onboarding.confirm_new_hire('$BEAM','$HR',null,null,null)->>'isUrgent'")" true
 expect "ฟ้า (ฝึกงาน) 14 งาน" "$(Q "select onboarding.confirm_new_hire('$FAH','$HR',null,null,null)->>'tasks'")" 14
 expect "บีมได้งาน PPE + จป. ไม่มีที่จอดรถ" "$(Q "select string_agg(code,',' order by code) from onboarding.tasks where new_hire_id='$BEAM' and code in ('GA_PPE','SAFETY_INDUCTION','GA_PARKING_DESK')")" "GA_PPE,SAFETY_INDUCTION"
@@ -69,8 +69,8 @@ Q "select onboarding.create_action_link('$ACC','$HR','complete')" >/dev/null
 expect "ลิงก์ที่ HR สร้างผูกกับหัวหน้า IT" "$(Q "select user_id from onboarding.action_links where task_id='$ACC'")" "$ITLEAD"
 expect_err "ทำงานที่ต้องรอก่อนไม่ได้" "select onboarding.complete_task('$LAPTOP','$IT','web','{\"serial\":\"X\"}')" "ต้องทำงานนี้ให้เสร็จก่อน"
 expect_err "งานต้องแนบหลักฐาน" "select onboarding.complete_task('$ACC','$IT','web',null)" "ต้องแนบหลักฐาน"
-expect "IT สร้างบัญชีเสร็จ" "$(Q "select onboarding.complete_task('$ACC','$IT','web','{\"companyEmail\":\"palm.s@company.example\"}')->>'status'")" done
-expect "อีเมลบริษัทถูกบันทึก" "$(Q "select company_email from onboarding.new_hires where id='$PALM'")" palm.s@company.example
+expect "IT สร้างบัญชีเสร็จ" "$(Q "select onboarding.complete_task('$ACC','$IT','web','{\"companyEmail\":\"kit.s@company.example\"}')->>'status'")" done
+expect "อีเมลบริษัทถูกบันทึก" "$(Q "select company_email from onboarding.new_hires where id='$PALM'")" kit.s@company.example
 expect "ทำซ้ำได้ผลเดิม" "$(Q "select onboarding.complete_task('$ACC','$IT','web','{\"x\":1}')->>'alreadyDone'")" true
 TOKEN=$(Q "select onboarding.create_action_link('$LAPTOP','$IT','complete')")
 expect "ดูงานจากลิงก์" "$(Q "select onboarding.use_action_link('$TOKEN','view',null,null)->>'title'")" "ส่งมอบโน้ตบุ๊ก + เปิดสิทธิ์ระบบภายใน"

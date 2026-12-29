@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # เล่น flow ตัวอย่างครบทั้งเส้น (ใช้ซ้อม demo / ตรวจว่า API ทำงาน)
-# ปาล์ม (Frontend Dev ประจำ) ตั้งแต่ Manpower ส่งมา -> HR ยืนยัน -> IT/ธุรการทำงาน -> พร้อมวันแรก
+# กิต (Frontend Dev ประจำ) ตั้งแต่ Manpower ส่งมา -> HR ยืนยัน -> IT/ธุรการทำงาน -> พร้อมวันแรก
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [ -f .env ] && set -a && . ./.env && set +a
@@ -14,10 +14,10 @@ step "1) Manpower ส่งพนักงานใหม่ 3 คน"
 step "2) HR เห็นรายชื่อรอยืนยัน"
 as hr@demo.local "$API/new-hires?status=pending_confirmation" | jq -r '.[] | "\(.name)  เริ่ม \(.startDate)  \(.employmentType)/\(.workMode)"'
 
-PALM=$(as hr@demo.local "$API/new-hires" | jq -r '.[] | select(.name | startswith("ปาล์ม")) | .id')
+PALM=$(as hr@demo.local "$API/new-hires" | jq -r '.[] | select(.name | startswith("กิต")) | .id')
 BUDDY=$(as buddy@demo.local "$API/me" | jq -r .id)
 
-step "3) HR ยืนยันทุกคน (ปาล์มได้ Buddy) -> ระบบสร้างแผนให้อัตโนมัติ"
+step "3) HR ยืนยันทุกคน (กิตได้ Buddy) -> ระบบสร้างแผนให้อัตโนมัติ"
 for id in $(as hr@demo.local "$API/new-hires?status=pending_confirmation" | jq -r '.[].id'); do
   body='{}'; [ "$id" = "$PALM" ] && body="{\"buddyId\":\"$BUDDY\"}"
   as hr@demo.local -X POST "$API/new-hires/$id/confirm" -d "$body" | jq -c '{status, tasks, isUrgent}'
@@ -33,7 +33,7 @@ step "5) IT ส่งโน้ตบุ๊กก่อนสร้างบั�
 as it@demo.local -X POST "$API/tasks/$LAPTOP/complete" -d '{"evidence":{"serial":"PF3X-0001"}}' -w ' [HTTP %{http_code}]\n'
 
 step "6) IT สร้างบัญชี (ใส่อีเมลบริษัท)"
-as it@demo.local -X POST "$API/tasks/$ACC/complete" -d '{"evidence":{"companyEmail":"palm.s@company.example"}}' | jq -c .
+as it@demo.local -X POST "$API/tasks/$ACC/complete" -d '{"evidence":{"companyEmail":"kit.s@company.example"}}' | jq -c .
 
 step "7) ส่งลิงก์ให้ IT กดทำเสร็จจากอีเมล/Google Chat โดยไม่ต้อง login"
 LINK=$(as it.lead@demo.local -X POST "$API/tasks/$LAPTOP/action-links" -d '{}' | jq -r .url)
@@ -41,10 +41,10 @@ echo "ลิงก์: ${LINK%%/action-links/*}/action-links/<token>"
 curl -sS "$LINK" | jq -c '{title, newHire, dueDate}'
 curl -sS -X POST "$LINK/complete" -H "Content-Type: application/json" -d '{"evidence":{"serial":"PF3X-0001"}}' | jq -c .
 
-step "8) ความพร้อมวันแรกของปาล์ม"
+step "8) ความพร้อมวันแรกของกิต"
 as hr@demo.local "$API/new-hires/$PALM" | jq -c '{name, readiness, nationalIdMasked}'
 
-step "9) พอร์ทัลของปาล์ม (มือถือ)"
+step "9) พอร์ทัลของกิต (มือถือ)"
 curl -sS -H "X-Demo-NewHire: EMP-DEMO-0001" "$API/portal/home" | jq -c '{name, daysToStart, buddy, preparedForYou: [.preparedForYou[] | "\(if .done then "✓" else "·" end) \(.title)"]}'
 
 step "10) ข้ามไปอีก 10 วัน: งานค้างถูกยกระดับ คนที่ถึงวันเริ่มงานเปลี่ยนสถานะ"

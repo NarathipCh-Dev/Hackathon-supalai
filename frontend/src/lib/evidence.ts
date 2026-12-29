@@ -1,7 +1,7 @@
 /** ช่องกรอกหลักฐานของแต่ละงาน ใช้ร่วมกันทั้งหน้าต่างปิดงานและหน้าลิงก์ทำเสร็จ */
 export function evidenceField(code: string | null | undefined, evidenceType: string | undefined) {
   if (code === "IT_CREATE_ACCOUNT")
-    return { key: "companyEmail", type: "email", label: "อีเมลบริษัทที่สร้างให้", placeholder: "เช่น palm.s@company.example", required: true };
+    return { key: "companyEmail", type: "email", label: "อีเมลบริษัทที่สร้างให้", placeholder: "เช่น kit.s@company.example", required: true };
   if (evidenceType === "serial")
     return { key: "serial", type: "text", label: "Serial Number / เลขอุปกรณ์", placeholder: "เช่น PF3X-0001", required: true };
   if (evidenceType === "score")

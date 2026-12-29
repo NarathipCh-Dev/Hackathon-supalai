@@ -62,7 +62,7 @@ import { PortalQrCard } from "./PortalQrCard";
 import { PulseCheckCard } from "./PulseCheckCard";
 
 const DEMO_HIRES = [
-  { id: "EMP-DEMO-0001", short: "ปาล์ม", tag: "ประจำ · ออฟฟิศ" },
+  { id: "EMP-DEMO-0001", short: "กิต", tag: "ประจำ · ออฟฟิศ" },
   { id: "EMP-DEMO-0002", short: "บีม", tag: "สัญญาจ้าง · ไซต์งาน" },
   { id: "EMP-DEMO-0003", short: "ฟ้า", tag: "ฝึกงาน · ออฟฟิศ" },
 ];
