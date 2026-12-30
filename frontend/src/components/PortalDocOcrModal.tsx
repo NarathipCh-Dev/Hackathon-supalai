@@ -8,6 +8,7 @@ import {
   Chip,
   IconButton,
   LinearProgress,
+  Portal,
   Stack,
   Typography,
 } from "@mui/material";
@@ -45,6 +46,8 @@ interface PortalDocOcrModalProps {
   employeeName: string;
   lightPhone: boolean;
   standalone?: boolean;
+  /** หน้าเว็บจอคอม: ขึ้นกลางจอ (ค่าปกติเป็นแผ่นเลื่อนขึ้นจากขอบล่างแบบมือถือ) */
+  centered?: boolean;
   onClose: () => void;
   /** ส่งไฟล์จริงไปที่ HR (โยน error ถ้าไม่สำเร็จ) */
   onSubmitFile: (docName: string, file: File) => Promise<void>;
@@ -144,6 +147,7 @@ export function PortalDocOcrModal({
   employeeName,
   lightPhone,
   standalone = false,
+  centered = false,
   onClose,
   onSubmitFile,
 }: PortalDocOcrModalProps) {
@@ -281,36 +285,37 @@ export function PortalDocOcrModal({
   const strongColor = lightPhone ? "#0D2545" : "#F5F3EE";
   const mutedColor = lightPhone ? "#637082" : "#94A3B8";
 
-  return (
+  const modal = (
     <Box
       sx={{
         position: standalone ? "fixed" : "absolute",
         inset: 0,
-        zIndex: 55,
+        zIndex: centered ? 1300 : 55,
+        p: centered ? 2 : 0,
         display: "flex",
         flexDirection: "column",
-        justifyContent: "flex-end",
+        justifyContent: centered ? "center" : "flex-end",
         alignItems: "center",
         bgcolor: "rgba(5, 11, 22, 0.62)",
         backdropFilter: "blur(4px)",
       }}
+      onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <Box sx={{ flex: 1, width: "100%" }} onClick={onClose} />
+      {!centered && <Box sx={{ flex: 1, width: "100%" }} onClick={onClose} />}
 
       <Box
         className="animate-view-enter"
         sx={{
           width: "100%",
-          maxWidth: standalone ? 448 : "100%",
-          maxHeight: "86%",
+          maxWidth: centered ? 480 : standalone ? 448 : "100%",
+          maxHeight: centered ? "90%" : "86%",
           display: "flex",
           flexDirection: "column",
-          borderTopLeftRadius: "28px",
-          borderTopRightRadius: "28px",
+          borderRadius: centered ? "28px" : "28px 28px 0 0",
           overflow: "hidden",
           bgcolor: sheetBg,
           borderTop: "1px solid rgba(212, 175, 55, 0.38)",
-          boxShadow: "0 -18px 48px rgba(0, 0, 0, 0.5)",
+          boxShadow: centered ? "0 28px 72px rgba(0, 0, 0, 0.45)" : "0 -18px 48px rgba(0, 0, 0, 0.5)",
         }}
       >
         {/* Header */}
@@ -653,4 +658,5 @@ export function PortalDocOcrModal({
       </Box>
     </Box>
   );
+  return centered ? <Portal>{modal}</Portal> : modal;
 }
