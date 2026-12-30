@@ -177,6 +177,8 @@ export function HrOverview({
     setBusy(null);
   }
 
+  const column = { display: { xs: "contents", lg: "flex" }, flexDirection: "column", gap: 2.5, minWidth: 0 } as const;
+
   return (
     <Stack spacing={2.5} className="animate-view-enter">
       <Stack direction="row" flexWrap="wrap" alignItems="flex-end" justifyContent="space-between" gap={2}>
@@ -218,154 +220,159 @@ export function HrOverview({
         ))}
       </Box>
 
-      <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: isHr ? "minmax(0, 1.35fr) minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))" } }}>
-        {isHr && (
-          <Paper component="section" variant="outlined" sx={card}>
-            {heading("รอ HR จัดการ")}
-            {todos.length === 0 && empty(hires.length ? "จัดการครบทุกเรื่องแล้ว" : "ยังไม่มีพนักงานใหม่ กด “+ รับพนักงานใหม่” เพื่อเริ่ม")}
-            {(showAll ? todos : todos.slice(0, TODO_LIMIT)).map((t, i) => (
-              <Stack key={t.key} direction="row" flexWrap="wrap" alignItems="center" justifyContent="space-between" gap={1.5} sx={{ ...line, py: 1.5 }}>
-                <Box sx={{ flex: "1 1 240px", minWidth: 0 }}>
-                  <Typography sx={{ fontSize: 12.5, fontWeight: 600, color: t.color }}>{t.kind}</Typography>
-                  <Typography sx={{ fontSize: 15, fontWeight: 600 }}>{t.title}</Typography>
-                  <Typography sx={muted}>{t.note}</Typography>
-                </Box>
-                <Button variant={i === 0 ? "contained" : "outlined"} disabled={busy === t.key} onClick={() => runTodo(t)} sx={{ minWidth: 124, height: 42 }}>
-                  {t.action}
+      <Box sx={{ display: "grid", alignItems: "start", gap: 2.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: isHr ? "minmax(0, 1.35fr) minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))" } }}>
+        {/* จอใหญ่แยกเป็นสองคอลัมน์อิสระ กรอบจึงสูงเท่าเนื้อหาของตัวเอง จอเล็กเรียงตาม order */}
+        <Box sx={isHr ? column : { display: "none" }}>
+          {isHr && (
+            <Paper component="section" variant="outlined" sx={{ ...card, order: 1 }}>
+              {heading("รอ HR จัดการ")}
+              {todos.length === 0 && empty(hires.length ? "จัดการครบทุกเรื่องแล้ว" : "ยังไม่มีพนักงานใหม่ กด “+ รับพนักงานใหม่” เพื่อเริ่ม")}
+              {(showAll ? todos : todos.slice(0, TODO_LIMIT)).map((t, i) => (
+                <Stack key={t.key} direction="row" flexWrap="wrap" alignItems="center" justifyContent="space-between" gap={1.5} sx={{ ...line, py: 1.5 }}>
+                  <Box sx={{ flex: "1 1 240px", minWidth: 0 }}>
+                    <Typography sx={{ fontSize: 12.5, fontWeight: 600, color: t.color }}>{t.kind}</Typography>
+                    <Typography sx={{ fontSize: 15, fontWeight: 600 }}>{t.title}</Typography>
+                    <Typography sx={muted}>{t.note}</Typography>
+                  </Box>
+                  <Button variant={i === 0 ? "contained" : "outlined"} disabled={busy === t.key} onClick={() => runTodo(t)} sx={{ minWidth: 124, height: 42 }}>
+                    {t.action}
+                  </Button>
+                </Stack>
+              ))}
+              {todos.length > TODO_LIMIT && (
+                <Button size="small" onClick={() => setShowAll((v) => !v)} sx={{ mt: 1.5 }}>
+                  {showAll ? "ย่อรายการ" : `ดูทั้งหมด ${todos.length} เรื่อง`}
                 </Button>
-              </Stack>
-            ))}
-            {todos.length > TODO_LIMIT && (
-              <Button size="small" onClick={() => setShowAll((v) => !v)} sx={{ mt: 1.5 }}>
-                {showAll ? "ย่อรายการ" : `ดูทั้งหมด ${todos.length} เรื่อง`}
-              </Button>
-            )}
-          </Paper>
-        )}
+              )}
+            </Paper>
+          )}
 
-        <Paper component="section" variant="outlined" sx={card}>
-          {heading("ใครกำลังจะเริ่มงาน")}
-          {starters.length === 0 && empty("ไม่มีคนที่กำลังจะเริ่มงาน")}
-          {starters.slice(0, LIST_LIMIT).map((h) => {
-            const days = dayDiff(today, h.startDate);
-            const waiting = h.status === "pending_confirmation";
-            const missing = h.day1Open ?? [];
-            const urgent = days <= 7 && (waiting || missing.length > 0);
-            return (
-              <ButtonBase key={h.id} onClick={() => onOpenHire(h.id, "tasks")} sx={personSx}>
-                <Stack direction="row" justifyContent="space-between" alignItems="baseline" spacing={1.5}>
-                  <Typography sx={{ fontSize: 15, fontWeight: 600 }}>{h.name}</Typography>
-                  <Typography sx={{ flexShrink: 0, fontSize: 13, fontWeight: 600, color: urgent ? c.red : "text.secondary" }}>{startsText(days)}</Typography>
-                </Stack>
-                <Typography sx={muted}>{h.position ?? "—"} · {formatThaiDate(h.startDate)}</Typography>
-                {waiting ? (
-                  <Typography sx={{ mt: 0.75, fontSize: 13, color: c.gold }}>ยังไม่มีแผน รอ HR ยืนยันเข้าทำงาน</Typography>
-                ) : (
-                  <>
-                    {progress(h.readinessPct ?? 0, `พร้อม ${h.readinessPct ?? 0}%`, c.bar)}
-                    <Typography sx={{ mt: 0.5, fontSize: 13, color: missing.length ? (urgent ? c.red : "text.secondary") : c.green }}>
-                      {missing.length
-                        ? `ขาด: ${missing.slice(0, 3).map((t) => `${t.title} (${ownerLabel(t.team, t.ownerType)})`).join(", ")}${missing.length > 3 ? ` และอีก ${missing.length - 3} งาน` : ""}`
-                        : "ของพร้อมสำหรับวันแรกแล้ว"}
-                    </Typography>
-                  </>
-                )}
-              </ButtonBase>
-            );
-          })}
-          {more(starters.length)}
-        </Paper>
-
-        {isHr && (
-          <Paper component="section" variant="outlined" sx={card}>
-            {heading("แต่ละฝ่ายรับเรื่องแล้วหรือยัง", "กดชื่อฝ่ายเพื่อดูงาน")}
-            {owners.length === 0 ? (
-              empty("ยังไม่มีงานที่แจกไป")
-            ) : (
-              <Box sx={{ overflowX: "auto" }}>
-                <Box
-                  component="table"
-                  sx={{
-                    width: "100%",
-                    minWidth: 460,
-                    borderCollapse: "collapse",
-                    fontSize: 14,
-                    "& th, & td": { py: 1.1, px: 1, textAlign: "right", borderBottom: "1px solid", borderColor: "divider" },
-                    "& th:first-of-type": { textAlign: "left", pl: 0 },
-                    "& thead th": { fontSize: 12.5, fontWeight: 600, color: "text.secondary" },
-                    "& tbody tr:last-child > *": { borderBottom: 0 },
-                  }}
-                >
-                  <thead>
-                    <tr>
-                      <th scope="col">ฝ่าย</th>
-                      <th scope="col">ยังไม่รับทราบ</th>
-                      <th scope="col">กำลังทำ</th>
-                      <th scope="col">ติดปัญหา/เลยกำหนด</th>
-                      <th scope="col">เสร็จ</th>
-                    </tr>
-                  </thead>
-                  <tbody className="tabular-nums">
-                    {owners.map((o) => {
-                      const isTeam = TEAM_CODES.some((t) => t.code === o.code);
-                      return (
-                        <tr key={o.code}>
-                          <th scope="row">
-                            {isTeam ? (
-                              <ButtonBase onClick={() => onOpenTeam(o.code)} sx={{ fontSize: 14, fontWeight: 600, fontFamily: "inherit", textDecoration: "underline", textDecorationColor: "rgba(200,155,60,0.6)", textUnderlineOffset: "4px" }}>
-                                {ownerLabel(o.code)}
-                              </ButtonBase>
-                            ) : (
-                              ownerLabel(o.code)
-                            )}
-                          </th>
-                          <Box component="td" sx={o.waitingAck ? { fontWeight: 700, color: c.gold } : { color: "text.secondary" }}>{o.waitingAck}</Box>
-                          <Box component="td" sx={o.working ? {} : { color: "text.secondary" }}>{o.working}</Box>
-                          <Box component="td" sx={o.problem ? { fontWeight: 700, color: c.red } : { color: "text.secondary" }}>{o.problem}</Box>
-                          <td>{o.done}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
+          {isHr && (
+            <Paper component="section" variant="outlined" sx={{ ...card, order: 3 }}>
+              {heading("แต่ละฝ่ายรับเรื่องแล้วหรือยัง", "กดชื่อฝ่ายเพื่อดูงาน")}
+              {owners.length === 0 ? (
+                empty("ยังไม่มีงานที่แจกไป")
+              ) : (
+                <Box sx={{ overflowX: "auto" }}>
+                  <Box
+                    component="table"
+                    sx={{
+                      width: "100%",
+                      minWidth: 460,
+                      borderCollapse: "collapse",
+                      fontSize: 14,
+                      "& th, & td": { py: 1.1, px: 1, textAlign: "right", borderBottom: "1px solid", borderColor: "divider" },
+                      "& th:first-of-type": { textAlign: "left", pl: 0 },
+                      "& thead th": { fontSize: 12.5, fontWeight: 600, color: "text.secondary" },
+                      "& tbody tr:last-child > *": { borderBottom: 0 },
+                    }}
+                  >
+                    <thead>
+                      <tr>
+                        <th scope="col">ฝ่าย</th>
+                        <th scope="col">ยังไม่รับทราบ</th>
+                        <th scope="col">กำลังทำ</th>
+                        <th scope="col">ติดปัญหา/เลยกำหนด</th>
+                        <th scope="col">เสร็จ</th>
+                      </tr>
+                    </thead>
+                    <tbody className="tabular-nums">
+                      {owners.map((o) => {
+                        const isTeam = TEAM_CODES.some((t) => t.code === o.code);
+                        return (
+                          <tr key={o.code}>
+                            <th scope="row">
+                              {isTeam ? (
+                                <ButtonBase onClick={() => onOpenTeam(o.code)} sx={{ fontSize: 14, fontWeight: 600, fontFamily: "inherit", textDecoration: "underline", textDecorationColor: "rgba(200,155,60,0.6)", textUnderlineOffset: "4px" }}>
+                                  {ownerLabel(o.code)}
+                                </ButtonBase>
+                              ) : (
+                                ownerLabel(o.code)
+                              )}
+                            </th>
+                            <Box component="td" sx={o.waitingAck ? { fontWeight: 700, color: c.gold } : { color: "text.secondary" }}>{o.waitingAck}</Box>
+                            <Box component="td" sx={o.working ? {} : { color: "text.secondary" }}>{o.working}</Box>
+                            <Box component="td" sx={o.problem ? { fontWeight: 700, color: c.red } : { color: "text.secondary" }}>{o.problem}</Box>
+                            <td>{o.done}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </Box>
                 </Box>
-              </Box>
-            )}
-          </Paper>
-        )}
+              )}
+            </Paper>
+          )}
+        </Box>
 
-        <Paper component="section" variant="outlined" sx={card}>
-          {heading("ช่วงทดลองงาน")}
-          {probation.length === 0 && empty("ยังไม่มีคนที่อยู่ช่วงทดลองงาน")}
-          {probation.slice(0, LIST_LIMIT).map((h) => {
-            const day = Math.max(0, dayDiff(h.startDate, today));
-            const total = h.probationEndDate ? dayDiff(h.startDate, h.probationEndDate) : null;
-            const mood = h.pulseAlert || h.lastMood === 1
-              ? { text: "กังวล", color: c.red }
-              : h.lastMood === 2
-              ? { text: "พอไหว", color: c.gold }
-              : h.lastMood === 3
-              ? { text: "สบายดี", color: c.green }
-              : null;
-            const next = !total
-              ? "ไม่มีทดลองงาน"
-              : h.reviewPending
-              ? "หัวหน้าประเมินแล้ว รอ HR ยืนยัน"
-              : h.reviewOpensOn && dayDiff(h.reviewOpensOn, today) >= 0
-              ? `ถึงช่วงประเมินแล้ว · ครบกำหนด ${formatThaiDate(h.probationEndDate)}`
-              : `หัวหน้าประเมินได้ตั้งแต่ ${formatThaiDate(h.reviewOpensOn)}`;
-            return (
-              <ButtonBase key={h.id} onClick={() => onOpenHire(h.id, h.reviewPending ? "review" : "tasks")} sx={personSx}>
-                <Stack direction="row" justifyContent="space-between" alignItems="baseline" spacing={1.5}>
-                  <Typography sx={{ fontSize: 15, fontWeight: 600 }}>{h.name}</Typography>
-                  {mood && <Typography sx={{ flexShrink: 0, fontSize: 13, fontWeight: 600, color: mood.color }}>{mood.text}</Typography>}
-                </Stack>
-                {total ? progress((day / total) * 100, `${day}/${total} วัน`, "#C89B3C") : null}
-                <Typography sx={{ ...muted, mt: 0.5 }}>{next}</Typography>
-              </ButtonBase>
-            );
-          })}
-          {more(probation.length)}
-        </Paper>
+        <Box sx={isHr ? column : { display: "contents" }}>
+          <Paper component="section" variant="outlined" sx={{ ...card, order: 2 }}>
+            {heading("ใครกำลังจะเริ่มงาน")}
+            {starters.length === 0 && empty("ไม่มีคนที่กำลังจะเริ่มงาน")}
+            {starters.slice(0, LIST_LIMIT).map((h) => {
+              const days = dayDiff(today, h.startDate);
+              const waiting = h.status === "pending_confirmation";
+              const missing = h.day1Open ?? [];
+              const urgent = days <= 7 && (waiting || missing.length > 0);
+              return (
+                <ButtonBase key={h.id} onClick={() => onOpenHire(h.id, "tasks")} sx={personSx}>
+                  <Stack direction="row" justifyContent="space-between" alignItems="baseline" spacing={1.5}>
+                    <Typography sx={{ fontSize: 15, fontWeight: 600 }}>{h.name}</Typography>
+                    <Typography sx={{ flexShrink: 0, fontSize: 13, fontWeight: 600, color: urgent ? c.red : "text.secondary" }}>{startsText(days)}</Typography>
+                  </Stack>
+                  <Typography sx={muted}>{h.position ?? "—"} · {formatThaiDate(h.startDate)}</Typography>
+                  {waiting ? (
+                    <Typography sx={{ mt: 0.75, fontSize: 13, color: c.gold }}>ยังไม่มีแผน รอ HR ยืนยันเข้าทำงาน</Typography>
+                  ) : (
+                    <>
+                      {progress(h.readinessPct ?? 0, `พร้อม ${h.readinessPct ?? 0}%`, c.bar)}
+                      <Typography sx={{ mt: 0.5, fontSize: 13, color: missing.length ? (urgent ? c.red : "text.secondary") : c.green }}>
+                        {missing.length
+                          ? `ขาด: ${missing.slice(0, 3).map((t) => `${t.title} (${ownerLabel(t.team, t.ownerType)})`).join(", ")}${missing.length > 3 ? ` และอีก ${missing.length - 3} งาน` : ""}`
+                          : "ของพร้อมสำหรับวันแรกแล้ว"}
+                      </Typography>
+                    </>
+                  )}
+                </ButtonBase>
+              );
+            })}
+            {more(starters.length)}
+          </Paper>
+
+          <Paper component="section" variant="outlined" sx={{ ...card, order: 4 }}>
+            {heading("ช่วงทดลองงาน")}
+            {probation.length === 0 && empty("ยังไม่มีคนที่อยู่ช่วงทดลองงาน")}
+            {probation.slice(0, LIST_LIMIT).map((h) => {
+              const day = Math.max(0, dayDiff(h.startDate, today));
+              const total = h.probationEndDate ? dayDiff(h.startDate, h.probationEndDate) : null;
+              const mood = h.pulseAlert || h.lastMood === 1
+                ? { text: "กังวล", color: c.red }
+                : h.lastMood === 2
+                ? { text: "พอไหว", color: c.gold }
+                : h.lastMood === 3
+                ? { text: "สบายดี", color: c.green }
+                : null;
+              const next = !total
+                ? "ไม่มีทดลองงาน"
+                : h.reviewPending
+                ? "หัวหน้าประเมินแล้ว รอ HR ยืนยัน"
+                : h.reviewOpensOn && dayDiff(h.reviewOpensOn, today) >= 0
+                ? `ถึงช่วงประเมินแล้ว · ครบกำหนด ${formatThaiDate(h.probationEndDate)}`
+                : `หัวหน้าประเมินได้ตั้งแต่ ${formatThaiDate(h.reviewOpensOn)}`;
+              return (
+                <ButtonBase key={h.id} onClick={() => onOpenHire(h.id, h.reviewPending ? "review" : "tasks")} sx={personSx}>
+                  <Stack direction="row" justifyContent="space-between" alignItems="baseline" spacing={1.5}>
+                    <Typography sx={{ fontSize: 15, fontWeight: 600 }}>{h.name}</Typography>
+                    {mood && <Typography sx={{ flexShrink: 0, fontSize: 13, fontWeight: 600, color: mood.color }}>{mood.text}</Typography>}
+                  </Stack>
+                  {total ? progress((day / total) * 100, `${day}/${total} วัน`, "#C89B3C") : null}
+                  <Typography sx={{ ...muted, mt: 0.5 }}>{next}</Typography>
+                </ButtonBase>
+              );
+            })}
+            {more(probation.length)}
+          </Paper>
+        </Box>
       </Box>
     </Stack>
   );
