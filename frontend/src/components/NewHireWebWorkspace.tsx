@@ -966,6 +966,7 @@ export function NewHireWebWorkspace({
         employeeName={data?.name ?? employeeLabel}
         lightPhone={lightSurface}
         standalone
+        centered
         onClose={() => setOcrDocName(null)}
         onSubmitFile={submitFile}
       />
