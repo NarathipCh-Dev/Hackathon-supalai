@@ -26,6 +26,7 @@ import {
 } from "@mui/material";
 import {
   X,
+  AlertTriangle,
   Eye,
   ShieldCheck,
   CalendarClock,
@@ -126,6 +127,7 @@ interface Props {
   onClose: () => void;
   onChanged: (toastMessage: string) => void;
   onOpenTaskComplete: (task: OnboardingTask) => void;
+  onOpenTaskIssue?: (task: OnboardingTask) => void;
   onGenerateActionLink: (task: OnboardingTask) => void;
 }
 
@@ -138,6 +140,7 @@ export function NewHireDetailModal({
   onClose,
   onChanged,
   onOpenTaskComplete,
+  onOpenTaskIssue,
   onGenerateActionLink,
 }: Props) {
   const demoUser = persona.email;
@@ -277,14 +280,7 @@ export function NewHireDetailModal({
     if (!detail) return;
     setBusy(true);
     try {
-      let buddyId: string | undefined;
-      try {
-        const buddy = await api.getMe("buddy@demo.local");
-        buddyId = buddy.id;
-      } catch {
-        // optional
-      }
-      const res = await api.confirmNewHire(demoUser, detail.id, { buddyId });
+      const res = await api.confirmNewHire(demoUser, detail.id, {});
       await refresh();
       onChanged(
         `ยืนยัน ${detail.name} สำเร็จ · สร้างแผนอัตโนมัติ ${res.tasks} งาน${
@@ -1124,13 +1120,13 @@ export function NewHireDetailModal({
                       <Grid size={{ xs: 12, sm: 6 }}>
                         <Paper variant="outlined" sx={{ p: 2.25, borderRadius: "20px", height: "100%" }}>
                           <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-                            หัวหน้างาน · พี่เลี้ยง (Buddy)
+                            หัวหน้างาน
                           </Typography>
                           <Typography sx={{ mt: 0.75, fontSize: 16, fontWeight: 700 }}>
                             {detail.manager || "—"}
                           </Typography>
                           <Typography sx={{ mt: 0.5, fontSize: 12.5, color: "text.secondary" }}>
-                            Buddy: {detail.buddy || "ยังไม่กำหนด"}
+                            {detail.orgUnit || "ผู้ดูแลและประเมินผลทดลองงาน"}
                           </Typography>
                         </Paper>
                       </Grid>
@@ -2041,17 +2037,43 @@ export function NewHireDetailModal({
                               </Box>
                             </Stack>
 
-                            {isOpenTask(t) && reviewTask && canReview && (
-                              <Button
-                                size="small"
-                                variant="contained"
-                                color="secondary"
-                                startIcon={<Award size={14} />}
-                                onClick={openProbationInStats}
-                                sx={{ flexShrink: 0 }}
-                              >
-                                เปิดหน้าประเมิน
-                              </Button>
+                            {isOpenTask(t) && (
+                              <Stack direction="row" spacing={0.75} alignItems="center" flexShrink={0}>
+                                {reviewTask && canReview && (
+                                  <Button
+                                    size="small"
+                                    variant="contained"
+                                    color="secondary"
+                                    startIcon={<Award size={14} />}
+                                    onClick={openProbationInStats}
+                                  >
+                                    เปิดหน้าประเมิน
+                                  </Button>
+                                )}
+                                {onOpenTaskIssue && (isHr || (canAct && !reviewTask)) && (
+                                  <Tooltip title="แจ้งปัญหา / ใส่หมายเหตุ" arrow>
+                                    <Button
+                                      size="small"
+                                      variant="text"
+                                      color="inherit"
+                                      startIcon={<AlertTriangle size={13} />}
+                                      onClick={() => onOpenTaskIssue(t)}
+                                      sx={{
+                                        height: 30,
+                                        px: 1.1,
+                                        fontSize: 11.5,
+                                        color: "text.secondary",
+                                        "&:hover": {
+                                          color: "#E5484D",
+                                          bgcolor: "rgba(229,72,77,0.08)",
+                                        },
+                                      }}
+                                    >
+                                      แจ้งปัญหา
+                                    </Button>
+                                  </Tooltip>
+                                )}
+                              </Stack>
                             )}
                           </Paper>
                         );

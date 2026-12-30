@@ -429,7 +429,7 @@ export function NewHireWebWorkspace({
                     <Paper variant="outlined" sx={{ p: 2.5, height: "100%", borderRadius: "20px" }}>
                       <Stack direction="row" justifyContent="space-between" alignItems="center">
                         <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-                          หัวหน้างาน & Buddy
+                          หัวหน้างาน
                         </Typography>
                         <Users size={17} color="#C89B3C" />
                       </Stack>
@@ -437,7 +437,7 @@ export function NewHireWebWorkspace({
                         {data.manager || "กำลังยืนยัน"}
                       </Typography>
                       <Typography noWrap sx={{ mt: 0.5, fontSize: 12.5, color: "text.secondary" }}>
-                        Buddy: {data.buddy || "กำลังจับคู่ให้คุณ"}
+                        ผู้ดูแลตลอดช่วงทดลองงาน
                       </Typography>
                     </Paper>
                   </Grid>
