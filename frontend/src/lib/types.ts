@@ -76,7 +76,7 @@ export interface NewHireSummary {
   /** null = ไม่มีทดลองงาน (ฝึกงาน / รายวัน) */
   probationEndDate?: string | null;
   reviewOpensOn?: string | null;
-  openIssues?: Array<{ title: string; body: string }>;
+  openIssues?: Array<{ title: string; body: string; team?: string | null; ownerType?: string; received?: boolean }>;
   waitingDocs?: string[];
   reviewOutcome?: "pass" | "extend" | "fail" | null;
 }
@@ -107,6 +107,16 @@ export interface OnboardingTask {
   completedVia?: "web" | "action_link" | "portal" | "system" | null;
   waitingFor: string[] | null;
   openIssue: string | null;
+  /** ปัญหาที่ยังไม่แก้ (receivedAt ว่าง = เจ้าของงานยังไม่รับเรื่อง) */
+  issue?: {
+    body: string;
+    reportedAt: string;
+    reportedBy: string | null;
+    receivedAt: string | null;
+    receivedBy: string | null;
+  } | null;
+  /** ปัญหาล่าสุดที่แก้ไปแล้ว */
+  lastFix?: { body: string; resolution: string; resolvedAt: string; resolvedBy: string | null } | null;
   /** เหตุผลที่ยังกดทำเสร็จไม่ได้ (null = กดได้) */
   lockReason?: string | null;
   /** เจ้าของงานกดรับทราบเมื่อไร (null = ยังไม่รับทราบ, ไม่มีค่า = ฐานข้อมูลรุ่นเก่า) */
@@ -218,7 +228,7 @@ export interface PulseResponseItem {
 }
 
 /** รุ่นของ db/03_functions.sql ที่หน้าเว็บนี้ต้องใช้ */
-export const DB_VERSION = 21;
+export const DB_VERSION = 22;
 
 /** ความเคลื่อนไหวล่าสุดในพอร์ทัลของน้องใหม่ */
 export interface PortalActivity {
@@ -289,6 +299,8 @@ export interface PortalHomeData {
       code: string;
       name: string;
       question: string;
+      /** ถึงรอบแล้วและยังไม่ได้เช็กอินในรอบนี้ */
+      due?: boolean;
     } | null;
     latest: PulseResponseItem | null;
     history: PulseResponseItem[];

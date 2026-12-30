@@ -98,6 +98,16 @@ expect_err "สร้างลิงก์งานที่ยังล็อ�
 BADGE=$(task $PALM GA_BADGE)
 Q "select onboarding.report_task_issue('$BADGE','$HR','เครื่องพิมพ์บัตรเสีย')" >/dev/null
 expect "HR แจ้งปัญหา -> แจ้งทีมเจ้าของงานด้วย" "$(Q "select count(*) from onboarding.notifications n join onboarding.support_teams s on s.id=n.recipient_team_id where n.related_task_id='$BADGE' and n.template_code='TASK_ISSUE' and s.code='GA'")" 1
+iss(){ Q "select onboarding.api_task_json(t)#>>'{$2}' from onboarding.tasks t where id='$1'"; }
+expect "HR แจ้ง -> รอเจ้าของงานรับเรื่อง" "$(iss $BADGE issue,receivedAt)" ""
+expect_err "HR รับเรื่องแทนไม่ได้" "select onboarding.receive_task_issue('$BADGE','$HR')" "เฉพาะผู้รับผิดชอบงาน"
+expect "ธุรการรับเรื่อง -> นับว่ารับทราบงานด้วย" "$(Q "select (r#>>'{issue,receivedBy}' is not null)||'/'||(r->>'acknowledgedAt' is not null)||'/'||(r->>'status') from onboarding.receive_task_issue('$BADGE','$GA') r")" "true/true/blocked"
+expect_err "แก้แล้วต้องบอกวิธีแก้" "select onboarding.resolve_task_issue('$BADGE','$GA',' ')" "แก้ไขอย่างไร"
+expect "แก้ไขแล้ว -> งานทำต่อได้ ยังไม่ปิด" "$(Q "select onboarding.resolve_task_issue('$BADGE','$GA','ยืมเครื่องสำรองจากชั้น 5')->>'status'")" in_progress
+expect "HR ได้แจ้งเตือนว่าแก้แล้ว และไม่นับเป็นงานค้าง" "$(Q "select count(*)||'/'||count(*) filter (where (x->>'open')::bool) from jsonb_array_elements(onboarding.api_notifications(500,'$HR')) x where x->>'template'='ISSUE_RESOLVED' and (x->>'mine')::bool")" "1/0"
+expect "เห็นวิธีแก้ล่าสุด" "$(iss $BADGE lastFix,resolution)" "ยืมเครื่องสำรองจากชั้น 5"
+expect_err "ไม่ติดปัญหาแล้วรับเรื่องไม่ได้" "select onboarding.receive_task_issue('$BADGE','$GA')" "ไม่มีปัญหา"
+Q "select onboarding.report_task_issue('$BADGE','$HR','เครื่องพิมพ์บัตรเสีย')" >/dev/null
 PARKING=$(task $PALM GA_PARKING_DESK)
 Q "select onboarding.report_task_issue('$PARKING','$GA','โต๊ะเต็ม')" >/dev/null
 expect "เจ้าของงานแจ้งเอง -> แจ้ง HR อย่างเดียว" "$(Q "select count(*) from onboarding.notifications where related_task_id='$PARKING' and template_code='TASK_ISSUE'")" 1
@@ -151,7 +161,7 @@ Q "select onboarding.receive_original('$PALM','CONTRACT','$HR')" >/dev/null
 expect "เซ็นตัวจริงแล้ว สัญญาผ่าน" "$(Q "select (x->>'done') from jsonb_array_elements(onboarding.api_portal_home('$PALM')->'onsiteDocuments') x")" true
 
 own(){ Q "select x->>'$2' from jsonb_array_elements(onboarding.api_dashboard()->'owners') x where x->>'code'='$1'"; }
-B4=$(own GA waitingAck); ack $BADGE $GA >/dev/null
+B4=$(own GA waitingAck); ack $(task $PALM GA_DESK) $GA >/dev/null
 expect "ภาพรวม: รับทราบแล้วยอดของฝ่ายลดลง" "$(own GA waitingAck)" "$((B4-1))"
 [ "$(own GA problem)" -ge 1 ] && ok "ภาพรวม: นับงานติดปัญหาของฝ่าย" || bad "owners problem" 0
 expect "ภาพรวม: บอกว่าติดเรื่องอะไร" "$(Q "select x->'openIssues'->0->>'body' from jsonb_array_elements(onboarding.api_new_hires(null)) x where x->>'id'='$PALM'")" "เครื่องพิมพ์บัตรเสีย"
@@ -181,6 +191,21 @@ expect "งานที่เพิ่มเป็นของหัวหน้
 expect_err "ฝ่ายไม่ถูกต้อง" "select onboarding.add_plan_task('$PALM','$HR',null,'x','XX',current_date+3,false,null)" "ไม่พบฝ่าย"
 Q "select onboarding.skip_task('$NEWT','$HR','ไม่ใช้แล้ว')" >/dev/null
 expect "เอางานออกแล้วประวัติยังอยู่" "$(Q "select status||'/'||skip_reason from onboarding.tasks where id='$NEWT'")" "skipped/ไม่ใช้แล้ว"
+
+echo "3.4) เช็กอินความรู้สึก"
+pulse(){ Q "select onboarding.submit_pulse_check('$PALM',null,$1::smallint,'$2')->>'followUpStatus'"; }
+cp(){ Q "select onboarding.api_portal_home('$PALM')#>>'{pulse,currentCheckpoint,due}'"; }
+expect "ยังไม่ถึงรอบแรก ไม่เตือน แต่เช็กอินได้" "$(cp)/$(pulse 3 '')" "false/none"
+expect "กังวล -> แจ้ง HR" "$(pulse 1 'งานเยอะ')" needed
+pulse 3 'ดีขึ้นแล้ว' >/dev/null
+expect "เก็บทุกครั้ง ไม่ทับของเดิม" "$(Q "select string_agg(mood_score::text,',' order by responded_at) from onboarding.pulse_responses where new_hire_id='$PALM'")" "3,1,3"
+expect "ส่งสบายดีทีหลัง เรื่องกังวลยังรอดูแลพร้อมข้อความเดิม" "$(Q "select (x->>'pulseAlert')||'/'||(x->>'lastMoodComment') from jsonb_array_elements(onboarding.api_new_hires(null)) x where x->>'id'='$PALM'")" "true/งานเยอะ"
+Q "select onboarding.resolve_pulse_followup((select id from onboarding.pulse_responses where new_hire_id='$PALM' and follow_up_status='needed'),'$HR','resolved','โทรคุยแล้ว')" >/dev/null
+expect "HR ติดต่อแล้ว ธงหาย" "$(Q "select x->>'pulseAlert' from jsonb_array_elements(onboarding.api_new_hires(null)) x where x->>'id'='$PALM'")" false
+Q "update onboarding.pulse_checkpoints set offset_days=-300 where code='DAY1'" >/dev/null
+expect "ถึงรอบแล้วยังไม่เช็กอินในรอบนี้ -> เตือน" "$(Q "select onboarding.api_portal_home('$PALM')#>>'{pulse,currentCheckpoint,code}'")/$(cp)" "DAY1/true"
+pulse 2 '' >/dev/null; expect "เช็กอินแล้วเลิกเตือน" "$(cp)" false
+Q "update onboarding.pulse_checkpoints set offset_days=0 where code='DAY1'" >/dev/null
 
 echo "4) เลื่อนวันเริ่มงาน"
 OLD=$(Q "select due_date from onboarding.tasks where id='$BADGE'")

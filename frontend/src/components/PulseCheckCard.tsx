@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
   Box,
   Button,
@@ -72,25 +72,11 @@ export function PulseCheckCard({
 }: PulseCheckCardProps) {
   const checkpoint = pulse?.currentCheckpoint;
   const latest = pulse?.latest ?? null;
-  const sameCheckpoint =
-    latest && checkpoint ? latest.checkpointCode === checkpoint.code : false;
-
-  const [selectedMood, setSelectedMood] = useState<1 | 2 | 3 | null>(
-    sameCheckpoint && latest && [1, 2, 3].includes(latest.moodScore)
-      ? (latest.moodScore as 1 | 2 | 3)
-      : null
-  );
-  const [comment, setComment] = useState(
-    sameCheckpoint && latest?.comment ? latest.comment : ""
-  );
+  // เช็กอินได้ทุกเมื่อ เก็บทุกครั้ง จึงเริ่มจากช่องว่างเสมอ
+  const [selectedMood, setSelectedMood] = useState<1 | 2 | 3 | null>(null);
+  const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (sameCheckpoint && latest && [1, 2, 3].includes(latest.moodScore)) {
-      setSelectedMood(latest.moodScore as 1 | 2 | 3);
-      setComment(latest.comment ?? "");
-    }
-  }, [sameCheckpoint, latest?.id, latest?.moodScore, latest?.comment]);
+  const [error, setError] = useState<string | null>(null);
 
   const strongColor = lightSurface ? "#0D2545" : "#F5F3EE";
   const mutedColor = lightSurface ? "#5E6B7D" : "#94A3B8";
@@ -111,12 +97,17 @@ export function PulseCheckCard({
   async function handleSave() {
     if (!selectedMood || busy) return;
     setBusy(true);
+    setError(null);
     try {
       await onSubmit({
         checkpointCode: checkpoint?.code,
         moodScore: selectedMood,
         comment: comment.trim(),
       });
+      setSelectedMood(null);
+      setComment("");
+    } catch (err) {
+      setError((err as Error).message);
     } finally {
       setBusy(false);
     }
@@ -172,29 +163,29 @@ export function PulseCheckCard({
                 lineHeight: 1.25,
               }}
             >
-              เช็กอินความรู้สึก (Pulse Check)
+              เช็กอินความรู้สึก
             </Typography>
             <Typography sx={{ fontSize: compact ? 11 : 12, color: mutedColor }}>
-              {checkpoint?.question ?? "ตอนนี้รู้สึกอย่างไรกับงานใหม่?"}
+              {checkpoint?.due ? checkpoint.question : "วันนี้คุณรู้สึกอย่างไร?"}
             </Typography>
           </Box>
         </Stack>
 
-        {checkpoint && (
-          <Chip
-            size="small"
-            label={checkpoint.name}
-            sx={{
-              height: 22,
-              fontSize: 10.5,
-              fontWeight: 700,
-              bgcolor: lightSurface
-                ? "rgba(13,37,69,0.07)"
-                : "rgba(212,175,55,0.18)",
-              color: lightSurface ? "#0D2545" : "#F5DF99",
-            }}
-          />
-        )}
+        <Chip
+          size="small"
+          label={checkpoint?.due ? `ถึงรอบ ${checkpoint.name}` : "เช็กอินได้ทุกวัน"}
+          sx={{
+            height: 22,
+            fontSize: 10.5,
+            fontWeight: 700,
+            bgcolor: checkpoint?.due
+              ? "#E6C567"
+              : lightSurface
+              ? "rgba(13,37,69,0.07)"
+              : "rgba(212,175,55,0.18)",
+            color: checkpoint?.due ? "#08182E" : lightSurface ? "#0D2545" : "#F5DF99",
+          }}
+        />
       </Stack>
 
       {/* 3 Mood Options */}
@@ -349,13 +340,13 @@ export function PulseCheckCard({
             >
               {busy
                 ? "กำลังส่ง..."
-                : sameCheckpoint
-                ? "อัปเดตความรู้สึก"
                 : "ส่งความรู้สึก"}
             </Button>
           </Stack>
         </Stack>
       )}
+
+      {error && <Typography role="alert" sx={{ mt: 1, fontSize: 12.5, color: "error.main" }}>{error}</Typography>}
 
       {/* Latest Saved Status Footer */}
       {latest && (
@@ -382,7 +373,7 @@ export function PulseCheckCard({
               }
             />
             <Typography sx={{ fontSize: 11.5, color: mutedColor }}>
-              บันทึกล่าสุด ({latest.checkpointName}):{" "}
+              ครั้งล่าสุด:{" "}
               <strong style={{ color: strongColor }}>
                 {latest.moodScore === 3
                   ? "😊 สบายดี"

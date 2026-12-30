@@ -91,6 +91,22 @@ public static class TaskEndpoints
             return Results.NoContent();
         });
 
+        // เจ้าของงานรับเรื่อง / บันทึกว่าแก้ปัญหาแล้ว
+        api.MapPost("/tasks/{id:guid}/issues/receive", async (Guid id, HttpContext ctx, CurrentUser me,
+            Db db, CancellationToken ct) =>
+        {
+            var user = await me.RequireAsync(ctx, ct);
+            return await db.JsonResultAsync("select onboarding.receive_task_issue(@id, @by)", ct, ("id", id), ("by", user.Id));
+        });
+
+        api.MapPost("/tasks/{id:guid}/issues/resolve", async (Guid id, IssueBody body, HttpContext ctx, CurrentUser me,
+            Db db, CancellationToken ct) =>
+        {
+            var user = await me.RequireAsync(ctx, ct);
+            return await db.JsonResultAsync("select onboarding.resolve_task_issue(@id, @by, @body)", ct,
+                ("id", id), ("by", user.Id), ("body", body.Body));
+        });
+
         // สร้างลิงก์ "กดทำเสร็จ" ไว้แนบอีเมล/Google Chat (ผู้รับไม่ต้อง login)
         api.MapPost("/tasks/{id:guid}/action-links", async (Guid id, LinkBody body, HttpContext ctx, CurrentUser me,
             Db db, IConfiguration config, CancellationToken ct) =>

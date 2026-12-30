@@ -23,6 +23,18 @@ ALTER TABLE onboarding.new_hires   ADD COLUMN IF NOT EXISTS vehicle_plate text;
 ALTER TABLE onboarding.new_hire_documents
   ADD COLUMN IF NOT EXISTS original_received_at timestamptz,
   ADD COLUMN IF NOT EXISTS original_received_by uuid REFERENCES onboarding.staff_users(id);
+-- ปัญหาของงาน: รอรับเรื่อง -> กำลังแก้ไข (received_at) -> แก้ไขแล้ว (resolved_at + resolution)
+ALTER TABLE onboarding.task_comments
+  ADD COLUMN IF NOT EXISTS received_at timestamptz,
+  ADD COLUMN IF NOT EXISTS received_by uuid REFERENCES onboarding.staff_users(id),
+  ADD COLUMN IF NOT EXISTS resolution  text;
+INSERT INTO onboarding.notification_templates (code, channel, subject_th, body_th) VALUES
+ ('ISSUE_RESOLVED', 'portal', 'แก้ปัญหาแล้ว: {{task}}', '{{resolution}}')
+ON CONFLICT (code) DO NOTHING;
+-- เช็กอินความรู้สึกได้ทุกเมื่อ เก็บทุกครั้ง ไม่ทับของเดิม
+ALTER TABLE onboarding.pulse_responses DROP CONSTRAINT IF EXISTS pulse_responses_new_hire_id_checkpoint_code_key;
+CREATE INDEX IF NOT EXISTS pulse_responses_hire_time_idx ON onboarding.pulse_responses (new_hire_id, responded_at DESC);
+UPDATE onboarding.pulse_checkpoints SET question_th = 'ใกล้ครบทดลองงานแล้ว รู้สึกอย่างไรบ้าง?' WHERE code = 'DAY90' AND question_th = 'พร้อมสำหรับการประเมินไหม?';
 -- online = อัปโหลดอย่างเดียว / copy_then_original = อัปโหลดสำเนาก่อน นำตัวจริงมาวันเริ่มงาน / onsite = ส่งออนไลน์ไม่ได้ เซ็นตัวจริงวันเริ่มงาน
 ALTER TABLE onboarding.document_types ADD COLUMN IF NOT EXISTS submission_mode text NOT NULL DEFAULT 'online'
   CHECK (submission_mode IN ('online', 'copy_then_original', 'onsite'));
@@ -1088,19 +1100,81 @@ BEGIN
     RAISE EXCEPTION 'แจ้งปัญหาได้เฉพาะงานที่ยังเปิดอยู่' USING ERRCODE = 'OB409';
   END IF;
   UPDATE onboarding.tasks SET status = 'blocked', row_version = row_version + 1 WHERE id = p_task;
-  INSERT INTO onboarding.task_comments (task_id, author_user_id, body, is_issue) VALUES (p_task, p_by, p_body, true);
+  -- เจ้าของงานแจ้งเอง = รู้เรื่องแล้ว ไม่ต้องกดรับเรื่องอีก
+  INSERT INTO onboarding.task_comments (task_id, author_user_id, body, is_issue, received_at, received_by)
+  SELECT p_task, p_by, trim(p_body), true, CASE WHEN x.own THEN now() END, CASE WHEN x.own THEN p_by END
+    FROM (SELECT p_by IS NOT NULL AND onboarding.can_complete_task(t, p_by) AS own) x;
   INSERT INTO onboarding.task_events (task_id, event_type, from_value, to_value, actor_user_id, payload)
   VALUES (p_task, 'status_changed', t.status, 'blocked', p_by, jsonb_build_object('issue', p_body));
   PERFORM onboarding.queue_notification('TASK_ISSUE', 'portal', h.hr_owner_user_id, NULL, NULL, p_task,
             jsonb_build_object('task', t.title_th, 'newHire', onboarding.hire_display_name(t.new_hire_id), 'body', p_body),
             'issue:' || p_task || ':' || extract(epoch FROM now())::bigint)
-  FROM onboarding.new_hires h WHERE h.id = t.new_hire_id;
+  FROM onboarding.new_hires h WHERE h.id = t.new_hire_id AND h.hr_owner_user_id IS DISTINCT FROM p_by;
   -- คนอื่น (HR) เป็นคนแจ้ง: บอกเจ้าของงานด้วย เพราะเป็นคนที่ต้องแก้
   IF p_by IS NOT NULL AND NOT onboarding.can_complete_task(t, p_by) THEN
     PERFORM onboarding.queue_notification('TASK_ISSUE', 'email', onboarding.task_owner_user(t), t.owner_team_id, NULL, p_task,
               jsonb_build_object('task', t.title_th, 'newHire', onboarding.hire_display_name(t.new_hire_id), 'body', p_body),
               'issue-owner:' || p_task || ':' || extract(epoch FROM now())::bigint);
   END IF;
+END $$;
+
+-- เจ้าของงานรับเรื่องปัญหา (นับว่ารับทราบงานแล้วด้วย)
+CREATE OR REPLACE FUNCTION onboarding.receive_task_issue(p_task uuid, p_by uuid) RETURNS jsonb
+LANGUAGE plpgsql AS $$
+DECLARE t onboarding.tasks%ROWTYPE;
+BEGIN
+  SELECT * INTO t FROM onboarding.tasks WHERE id = p_task FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'ไม่พบงาน' USING ERRCODE = 'OB404'; END IF;
+  IF NOT onboarding.can_complete_task(t, p_by) THEN
+    RAISE EXCEPTION 'รับเรื่องได้เฉพาะผู้รับผิดชอบงาน' USING ERRCODE = 'OB403';
+  END IF;
+  IF t.status <> 'blocked' THEN RAISE EXCEPTION 'งานนี้ไม่มีปัญหาที่รอรับเรื่อง' USING ERRCODE = 'OB409'; END IF;
+  UPDATE onboarding.task_comments SET received_at = now(), received_by = p_by
+   WHERE task_id = p_task AND is_issue AND resolved_at IS NULL AND received_at IS NULL;
+  UPDATE onboarding.tasks
+     SET acknowledged_at = coalesce(acknowledged_at, now()), acknowledged_by = coalesce(acknowledged_by, p_by),
+         started_at = coalesce(started_at, now()), row_version = row_version + 1
+   WHERE id = p_task RETURNING * INTO t;
+  INSERT INTO onboarding.task_events (task_id, event_type, from_value, to_value, actor_user_id, payload)
+  VALUES (p_task, 'status_changed', 'blocked', 'blocked', p_by, jsonb_build_object('issueReceived', true));
+  RETURN onboarding.api_task_json(t);
+END $$;
+
+-- แก้ปัญหาแล้ว งานกลับมาทำต่อได้ (ยังไม่ใช่การปิดงาน) และแจ้งกลับคนที่แจ้งกับ HR ที่ดูแลน้อง
+CREATE OR REPLACE FUNCTION onboarding.resolve_task_issue(p_task uuid, p_by uuid, p_resolution text) RETURNS jsonb
+LANGUAGE plpgsql AS $$
+DECLARE
+  t     onboarding.tasks%ROWTYPE;
+  v_txt text := trim(coalesce(p_resolution, ''));
+BEGIN
+  SELECT * INTO t FROM onboarding.tasks WHERE id = p_task FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'ไม่พบงาน' USING ERRCODE = 'OB404'; END IF;
+  IF NOT onboarding.can_complete_task(t, p_by) THEN
+    RAISE EXCEPTION 'บันทึกการแก้ไขได้เฉพาะผู้รับผิดชอบงาน' USING ERRCODE = 'OB403';
+  END IF;
+  IF t.status <> 'blocked' THEN RAISE EXCEPTION 'งานนี้ไม่ได้ติดปัญหา' USING ERRCODE = 'OB409'; END IF;
+  IF v_txt = '' THEN RAISE EXCEPTION 'ต้องบอกว่าแก้ไขอย่างไร' USING ERRCODE = 'OB400'; END IF;
+
+  PERFORM onboarding.queue_notification('ISSUE_RESOLVED', 'portal', r.uid, NULL, NULL, p_task,
+            jsonb_build_object('task', t.title_th, 'newHire', onboarding.hire_display_name(t.new_hire_id), 'resolution', v_txt,
+                               'by', (SELECT display_name FROM onboarding.staff_users WHERE id = p_by)),
+            'issue-resolved:' || p_task || ':' || r.uid || ':' || extract(epoch FROM now())::bigint)
+  FROM (SELECT c.author_user_id AS uid FROM onboarding.task_comments c
+         WHERE c.task_id = p_task AND c.is_issue AND c.resolved_at IS NULL
+        UNION SELECT h.hr_owner_user_id FROM onboarding.new_hires h WHERE h.id = t.new_hire_id) r
+  WHERE r.uid IS NOT NULL AND r.uid <> p_by;
+
+  UPDATE onboarding.task_comments
+     SET resolved_at = now(), resolved_by = p_by, resolution = v_txt,
+         received_at = coalesce(received_at, now()), received_by = coalesce(received_by, p_by)
+   WHERE task_id = p_task AND is_issue AND resolved_at IS NULL;
+  UPDATE onboarding.tasks
+     SET status = 'in_progress', acknowledged_at = coalesce(acknowledged_at, now()), acknowledged_by = coalesce(acknowledged_by, p_by),
+         started_at = coalesce(started_at, now()), row_version = row_version + 1
+   WHERE id = p_task RETURNING * INTO t;
+  INSERT INTO onboarding.task_events (task_id, event_type, from_value, to_value, actor_user_id, payload)
+  VALUES (p_task, 'status_changed', 'blocked', 'in_progress', p_by, jsonb_build_object('resolution', v_txt));
+  RETURN onboarding.api_task_json(t);
 END $$;
 
 -- ---------------------------------------------------------------------
@@ -1756,7 +1830,16 @@ LANGUAGE sql STABLE AS $$
                      JOIN onboarding.tasks x ON x.id = d.depends_on_task_id
                     WHERE d.task_id = t.id AND x.status NOT IN ('done','skipped')),
     'openIssue', (SELECT c.body FROM onboarding.task_comments c WHERE c.task_id = t.id AND c.is_issue AND c.resolved_at IS NULL
-                   ORDER BY c.created_at DESC LIMIT 1));
+                   ORDER BY c.created_at DESC LIMIT 1),
+    'issue', (SELECT jsonb_build_object('body', c.body, 'reportedAt', c.created_at, 'receivedAt', c.received_at,
+                       'reportedBy', (SELECT display_name FROM onboarding.staff_users WHERE id = c.author_user_id),
+                       'receivedBy', (SELECT display_name FROM onboarding.staff_users WHERE id = c.received_by))
+                FROM onboarding.task_comments c WHERE c.task_id = t.id AND c.is_issue AND c.resolved_at IS NULL
+               ORDER BY c.created_at DESC LIMIT 1),
+    'lastFix', (SELECT jsonb_build_object('body', c.body, 'resolution', c.resolution, 'resolvedAt', c.resolved_at,
+                         'resolvedBy', (SELECT display_name FROM onboarding.staff_users WHERE id = c.resolved_by))
+                  FROM onboarding.task_comments c WHERE c.task_id = t.id AND c.is_issue AND c.resolution IS NOT NULL
+                 ORDER BY c.resolved_at DESC LIMIT 1));
 $$;
 
 -- ---------------------------------------------------------------------
@@ -1813,14 +1896,6 @@ BEGIN
 
   INSERT INTO onboarding.pulse_responses (new_hire_id, checkpoint_code, mood_score, comment, responded_at, follow_up_status, follow_up_by, follow_up_at, follow_up_note)
   VALUES (p_hire, v_cp, p_mood, v_clean, now(), v_follow, NULL, NULL, NULL)
-  ON CONFLICT (new_hire_id, checkpoint_code) DO UPDATE
-    SET mood_score       = EXCLUDED.mood_score,
-        comment          = EXCLUDED.comment,
-        responded_at     = now(),
-        follow_up_status = EXCLUDED.follow_up_status,
-        follow_up_by     = NULL,
-        follow_up_at     = NULL,
-        follow_up_note   = NULL
   RETURNING id INTO v_id;
 
   IF p_mood = 1 THEN
@@ -1867,7 +1942,8 @@ BEGIN
          follow_up_by     = p_by,
          follow_up_at     = now(),
          follow_up_note   = nullif(trim(coalesce(p_note, '')), '')
-   WHERE id = p_pulse;
+   -- ติดต่อน้องครั้งเดียว ปิดทุกครั้งที่น้องส่งสัญญาณกังวลค้างไว้
+   WHERE id = p_pulse OR (new_hire_id = pr.new_hire_id AND follow_up_status = 'needed');
 
   RETURN jsonb_build_object(
     'id', p_pulse,
@@ -1899,14 +1975,16 @@ LANGUAGE sql STABLE AS $$
            'passedAt', (SELECT max(s.changed_at) FROM onboarding.new_hire_status_history s
                          WHERE s.new_hire_id = o.id AND s.to_status = 'passed' AND o.status = 'passed'),
            -- เลขรุ่นของไฟล์นี้ หน้าเว็บใช้เตือนเมื่อฐานข้อมูลเก่า (เพิ่มเลขพร้อม DB_VERSION ใน lib/types.ts)
-           'dbVersion', 21,
+           'dbVersion', 22,
            'reviewPending', EXISTS (SELECT 1 FROM onboarding.probation_reviews r
                                      WHERE r.new_hire_id = o.id AND r.status = 'submitted'),
            'probationEndDate', h.probation_end_date,
            'reviewOpensOn', onboarding.review_opens_on(h.probation_end_date),
-           'openIssues', (SELECT coalesce(jsonb_agg(jsonb_build_object('title', t.title_th, 'body', c.body) ORDER BY c.created_at DESC), '[]'::jsonb)
+           'openIssues', (SELECT coalesce(jsonb_agg(jsonb_build_object('title', t.title_th, 'body', c.body, 'team', st.code, 'ownerType', t.owner_type,
+                                                    'received', c.received_at IS NOT NULL) ORDER BY c.created_at DESC), '[]'::jsonb)
                           FROM onboarding.tasks t JOIN onboarding.onboarding_plans pl ON pl.id = t.plan_id AND pl.status = 'active'
-                          CROSS JOIN LATERAL (SELECT tc.body, tc.created_at FROM onboarding.task_comments tc
+                          LEFT JOIN onboarding.support_teams st ON st.id = t.owner_team_id
+                          CROSS JOIN LATERAL (SELECT tc.body, tc.created_at, tc.received_at FROM onboarding.task_comments tc
                                                WHERE tc.task_id = t.id AND tc.is_issue AND tc.resolved_at IS NULL
                                                ORDER BY tc.created_at DESC LIMIT 1) c
                           WHERE t.new_hire_id = o.id AND t.status = 'blocked'),
@@ -1921,7 +1999,7 @@ LANGUAGE sql STABLE AS $$
            'pulseAlert', EXISTS (SELECT 1 FROM onboarding.pulse_responses pr
                                   WHERE pr.new_hire_id = o.id AND pr.follow_up_status = 'needed'),
            'lastMoodComment', (SELECT pr.comment FROM onboarding.pulse_responses pr
-                                WHERE pr.new_hire_id = o.id ORDER BY pr.responded_at DESC LIMIT 1),
+                                WHERE pr.new_hire_id = o.id ORDER BY (pr.follow_up_status = 'needed') DESC, pr.responded_at DESC LIMIT 1),
            'isUrgent', h.is_urgent_plan) ORDER BY o.start_date), '[]'::jsonb)
   FROM onboarding.v_new_hire_overview o
   JOIN onboarding.new_hires h ON h.id = o.id
@@ -2158,7 +2236,11 @@ LANGUAGE sql STABLE AS $$
                  FROM onboarding.new_hire_benefits nb JOIN onboarding.benefit_types bt ON bt.id = nb.benefit_type_id
                  WHERE nb.new_hire_id = h.id AND nb.status <> 'not_eligible'),
     'pulse', jsonb_build_object(
-      'currentCheckpoint', (SELECT jsonb_build_object('code', pc.code, 'name', pc.name_th, 'question', pc.question_th)
+      'currentCheckpoint', (SELECT jsonb_build_object('code', pc.code, 'name', pc.name_th, 'question', pc.question_th,
+                              -- ถึงรอบแล้วและยังไม่ได้เช็กอินในรอบนี้
+                              'due', onboarding.app_today() >= h.start_date + pc.offset_days
+                                     AND NOT EXISTS (SELECT 1 FROM onboarding.pulse_responses x
+                                                      WHERE x.new_hire_id = h.id AND x.checkpoint_code = pc.code))
                             FROM onboarding.pulse_checkpoints pc
                             WHERE pc.code = onboarding.current_pulse_checkpoint(h.id)),
       'latest', (SELECT jsonb_build_object('id', pr.id, 'checkpointCode', pr.checkpoint_code, 'checkpointName', pc.name_th,
@@ -2198,7 +2280,8 @@ LANGUAGE sql STABLE AS $$
   ), rows AS (
     SELECT b.*, su.display_name AS to_user, st.code AS to_team, dt.code AS doc_code, dt.name_th AS doc_name,
            coalesce(t.new_hire_id, d.new_hire_id, rv.new_hire_id, pr.new_hire_id, b.hire_id) AS ref_hire,
-           CASE WHEN t.id IS NOT NULL THEN t.status IN ('pending', 'in_progress', 'blocked')
+           CASE WHEN b.template_code = 'ISSUE_RESOLVED' THEN false  -- แจ้งให้ทราบ ไม่ต้องทำต่อ
+                WHEN t.id IS NOT NULL THEN t.status IN ('pending', 'in_progress', 'blocked')
                                            AND (b.template_code <> 'TASK_ISSUE' OR t.status = 'blocked')
                                            -- หัวหน้าส่งผลแล้ว ลูกบอลอยู่ที่ HR
                                            AND NOT (t.code LIKE 'MGR_PROBATION_REVIEW%' AND EXISTS (
