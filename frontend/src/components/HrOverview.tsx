@@ -45,7 +45,7 @@ interface Todo {
   run: () => Promise<void> | void;
 }
 
-/** หน้าแรกของ HR: ต้องทำอะไรต่อ ใครกำลังจะเริ่มงาน ฝ่ายไหนยังไม่รับเรื่อง และใครอยู่ช่วงทดลองงาน/ผ่านแล้ว */
+/** หน้าแรกของ HR: ต้องทำอะไรต่อ ใครกำลังจะเริ่มงาน ฝ่ายไหนยังไม่รับเรื่อง และใครอยู่ช่วงทดลองงาน */
 export function HrOverview({
   hires,
   dashboard,
@@ -185,7 +185,7 @@ export function HrOverview({
             {new Date(`${today.slice(0, 10)}T00:00:00`).toLocaleDateString("th-TH", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
           </Typography>
           <Typography variant="h1" sx={{ mt: 0.25, fontSize: 30, color: c.strong }}>
-            {!isHr ? "พนักงานใหม่ที่คุณดูแล" : todos.length ? `วันนี้มี ${todos.length} เรื่องรอคุณ` : "วันนี้ไม่มีเรื่องค้าง"}
+            {!isHr ? "พนักงานใหม่ที่คุณดูแล" : todos.length ? `วันนี้มี ${todos.length} เรื่องรอคุณ` : overdue ? `ไม่มีเรื่องรอ HR แต่มีงานเลยกำหนด ${overdue} งาน` : "วันนี้ไม่มีเรื่องค้าง"}
           </Typography>
         </Box>
         <Stack direction="row" spacing={1}>
@@ -208,18 +208,15 @@ export function HrOverview({
         </Paper>
       )}
 
-      <Paper
-        variant="outlined"
-        sx={{ borderRadius: "18px", overflow: "hidden", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(168px, 1fr))", gap: "1px", bgcolor: "divider", backgroundImage: "none" }}
-      >
-        {stats.map((s) => (
-          <Box key={s.label} sx={{ "&:last-child:nth-of-type(odd)": { gridColumn: { xs: "1 / -1", sm: "auto" } }, px: 2.5, py: 2, bgcolor: isDark ? "#0F1D33" : "#FFFFFF" }}>
-            <Typography sx={muted}>{s.label}</Typography>
-            <Typography className="tabular-nums" sx={{ fontSize: 26, lineHeight: 1.35, fontWeight: 700, color: c.strong }}>{s.value}</Typography>
-            <Typography sx={{ fontSize: 12.5, fontWeight: s.warn ? 600 : 400, color: s.warn ? c.red : "text.secondary" }}>{s.note}</Typography>
-          </Box>
+      <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(156px, 1fr))", gap: 2 }}>
+        {stats.map((st) => (
+          <Paper key={st.label} variant="outlined" sx={{ "&:last-of-type:nth-of-type(odd)": { gridColumn: { xs: "1 / -1", sm: "auto" } }, px: 2.5, py: 2, borderRadius: "18px" }}>
+            <Typography sx={muted}>{st.label}</Typography>
+            <Typography className="tabular-nums" sx={{ fontSize: 26, lineHeight: 1.35, fontWeight: 700, color: c.strong }}>{st.value}</Typography>
+            <Typography sx={{ fontSize: 12.5, fontWeight: st.warn ? 600 : 400, color: st.warn ? c.red : "text.secondary" }}>{st.note}</Typography>
+          </Paper>
         ))}
-      </Paper>
+      </Box>
 
       <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: isHr ? "minmax(0, 1.35fr) minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))" } }}>
         {isHr && (
@@ -370,35 +367,6 @@ export function HrOverview({
           {more(probation.length)}
         </Paper>
       </Box>
-
-      <Paper component="section" variant="outlined" sx={card}>
-        {heading("ผ่านทดลองงานแล้ว")}
-        {passed.length === 0 ? (
-          empty("ยังไม่มีคนที่ผ่านทดลองงาน เมื่อ HR ยืนยันผล ชื่อจะมาอยู่ที่นี่")
-        ) : (
-          <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
-            {passed.slice(0, LIST_LIMIT + 1).map((h) => (
-              <ButtonBase
-                key={h.id}
-                onClick={() => onOpenHire(h.id, "review")}
-                sx={{ display: "block", textAlign: "left", p: 2, borderRadius: "14px", fontFamily: "inherit", bgcolor: isDark ? "rgba(110,190,140,0.12)" : "#EDF6F0" }}
-              >
-                <Typography sx={{ fontSize: 15, fontWeight: 600 }}>{h.name}</Typography>
-                <Typography sx={muted}>{h.position ?? "—"}</Typography>
-                <Typography sx={{ mt: 1, fontSize: 13, fontWeight: 600, color: c.green }}>
-                  ผ่านเมื่อ {formatThaiDate(h.passedAt)}
-                  {h.reviewAvg != null && ` · คะแนนเฉลี่ย ${Number(h.reviewAvg).toFixed(1)}/5`}
-                </Typography>
-                {h.manpowerSync && (
-                  <Typography sx={{ ...muted, color: ["failed", "dead"].includes(h.manpowerSync) ? c.red : "text.secondary" }}>
-                    {h.manpowerSync === "sent" ? "ส่งผลให้ Manpower แล้ว" : h.manpowerSync === "pending" ? "รอส่งผลให้ Manpower" : "ส่งผลให้ Manpower ไม่สำเร็จ"}
-                  </Typography>
-                )}
-              </ButtonBase>
-            ))}
-          </Box>
-        )}
-      </Paper>
     </Stack>
   );
 }

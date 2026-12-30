@@ -101,11 +101,9 @@ export function countTasks(tasks: OnboardingTask[] | null) {
 /** ตัวเลขประกอบการ์ดพนักงาน คำนวณจากรายละเอียดรายคน */
 export function hireExtras(d: NewHireDetail) {
   const open = (d.tasks ?? []).filter(isOpenTask);
-  const scores = d.latestReview?.scores ?? [];
   return {
     probationEndDate: d.probationEndDate,
     reviewOpensOn: d.probation?.opensOn ?? null,
-    reviewAvg: scores.length ? scores.reduce((n, s) => n + s.score, 0) / scores.length : null,
     ...countTasks(d.tasks),
     day1Open: open
       .filter((t) => t.blocksDay1)
