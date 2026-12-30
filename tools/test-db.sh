@@ -136,6 +136,12 @@ expect "ครบโดยไม่ต้องรอสัญญาที่เ
 Q "select onboarding.receive_original('$PALM','CONTRACT','$HR')" >/dev/null
 expect "เซ็นตัวจริงแล้ว สัญญาผ่าน" "$(Q "select (x->>'done') from jsonb_array_elements(onboarding.api_portal_home('$PALM')->'onsiteDocuments') x")" true
 
+own(){ Q "select x->>'$2' from jsonb_array_elements(onboarding.api_dashboard()->'owners') x where x->>'code'='$1'"; }
+B4=$(own GA waitingAck); ack $BADGE $GA >/dev/null
+expect "ภาพรวม: รับทราบแล้วยอดของฝ่ายลดลง" "$(own GA waitingAck)" "$((B4-1))"
+[ "$(own GA problem)" -ge 1 ] && ok "ภาพรวม: นับงานติดปัญหาของฝ่าย" || bad "owners problem" 0
+expect "ภาพรวม: บอกว่าติดเรื่องอะไร" "$(Q "select x->'openIssues'->0->>'body' from jsonb_array_elements(onboarding.api_new_hires(null)) x where x->>'id'='$PALM'")" "เครื่องพิมพ์บัตรเสีย"
+
 echo "3.2) ขอที่จอดรถ (ไม่บังคับ)"
 expect "ไม่ขอก็ไม่นับว่าค้าง" "$(Q "select docs_ok||'/'||docs_total from onboarding.v_new_hire_overview where id='$PALM'")" 7/7
 expect_err "ต้องกรอกทะเบียนรถก่อน" "$(sd PARKING 1)" "กรอกทะเบียนรถ"
