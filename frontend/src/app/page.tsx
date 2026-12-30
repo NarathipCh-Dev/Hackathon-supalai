@@ -97,7 +97,7 @@ import {
 } from "@/components/TaskActionModal";
 import { MobilePortalView } from "@/components/MobilePortalView";
 import { NewHireWebWorkspace } from "@/components/NewHireWebWorkspace";
-import type { PortalTabId } from "@/components/PortalAiBuddy";
+import type { NewHireTabId, PortalTabId } from "@/components/PortalAiBuddy";
 import { NotificationsView, formatNotification } from "@/components/NotificationsView";
 import { TasksByHireBoard } from "@/components/TasksByHireBoard";
 
@@ -132,7 +132,7 @@ export default function OnboardingApp() {
   const { darkMode, toggleDarkMode } = useColorMode();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>("overview");
-  const [newHireTab, setNewHireTab] = useState<PortalTabId>("home");
+  const [newHireTab, setNewHireTab] = useState<NewHireTabId>("home");
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
   const [currentPersona, setCurrentPersona] = useState<DemoPersona>(
     DEMO_PERSONAS[0]

@@ -35,7 +35,7 @@ import {
   FileText,
   Gift,
 } from "lucide-react";
-import type { PortalTabId } from "./PortalAiBuddy";
+import type { NewHireTabId } from "./PortalAiBuddy";
 import { getAllowedTabs, getDefaultTab, readinessText } from "@/lib/taskAccess";
 import {
   DEMO_PERSONAS,
@@ -69,8 +69,8 @@ const PERSONA_GRADIENTS: Record<string, string> = {
 interface GlassSidebarProps {
   activeTab: ActiveTab;
   onSelectTab: (tab: ActiveTab) => void;
-  newHireTab?: PortalTabId;
-  onSelectNewHireTab?: (tab: PortalTabId) => void;
+  newHireTab?: NewHireTabId;
+  onSelectNewHireTab?: (tab: NewHireTabId) => void;
   expanded: boolean;
   onToggleExpand: () => void;
   darkMode: boolean;
@@ -189,6 +189,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
         { id: "day1", label: "ไทม์ไลน์", icon: MapPin },
         { id: "docs", label: "ส่งเอกสาร", icon: FileText },
         { id: "benefits", label: "สวัสดิการ", icon: Gift },
+        { id: "portal", label: "พอร์ทัล", icon: Smartphone },
       ]
     : allStaffNavItems.filter((item) => allowedTabs.includes(item.id));
 
@@ -654,7 +655,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                       ref={setMenuItemRef(item.id)}
                       onClick={() => {
                         if (isNewHireUser) {
-                          onSelectNewHireTab?.(item.id as PortalTabId);
+                          onSelectNewHireTab?.(item.id as NewHireTabId);
                         } else {
                           onSelectTab(item.id as ActiveTab);
                         }

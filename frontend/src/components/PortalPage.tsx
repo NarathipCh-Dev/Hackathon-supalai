@@ -5,24 +5,30 @@ import { Box, useMediaQuery } from "@mui/material";
 import { GlassSidebar } from "@/components/GlassSidebar";
 import { MobilePortalView } from "@/components/MobilePortalView";
 import { NewHireWebWorkspace } from "@/components/NewHireWebWorkspace";
-import type { PortalTabId } from "@/components/PortalAiBuddy";
+import type { NewHireTabId } from "@/components/PortalAiBuddy";
 import { buildNewHirePersonas, type DemoPersona, type NewHireSummary } from "@/lib/types";
-import { PORTAL_VIEW_KEY, readView, saveView } from "@/lib/viewState";
+import { readView, saveView } from "@/lib/viewState";
 import { useColorMode } from "@/theme/ThemeRegistry";
 
 const noop = () => {};
+// แยกจากหน้าจอมือถือ เพราะจอคอมมีเมนู "พอร์ทัล" เพิ่มมา
+const DESKTOP_VIEW_KEY = "c2c-onboarding:portal-web";
 
 /** /portal: จอคอมมีแถบเมนูของพนักงานใหม่ จอมือถือเป็นหน้าแบบแอปเหมือนเดิม */
 export function PortalPage() {
   // 900px = จุดที่แถบด้านข้างเริ่มแสดง (ตรงกับ .workspace-shell)
   const isDesktop = useMediaQuery("(min-width: 900px)", { noSsr: true });
+  // ปุ่ม "เปิดเต็มจอมือถือ" ใส่ ?view=phone มา ให้เห็นแบบมือถือแม้เปิดบนจอคอม
+  const [forcePhone, setForcePhone] = useState(false);
   const [ready, setReady] = useState(false);
   const [hires, setHires] = useState<NewHireSummary[]>([]);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setForcePhone(params.get("view") === "phone");
     setReady(true);
     // เปิดจากลิงก์ของคนใดคนหนึ่ง (?emp=) เห็นแค่ของตัวเอง ไม่ต้องโหลดรายชื่อคนอื่น
-    if (new URLSearchParams(window.location.search).get("emp")?.trim()) return;
+    if (params.get("emp")?.trim()) return;
     fetch("/api/portal-people", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : []))
       .then(setHires)
@@ -30,20 +36,20 @@ export function PortalPage() {
   }, []);
 
   if (!ready) return null;
-  return isDesktop ? <PortalDesktop hires={hires} /> : <MobilePortalView standalone hires={hires} />;
+  return isDesktop && !forcePhone ? <PortalDesktop hires={hires} /> : <MobilePortalView standalone hires={hires} />;
 }
 
 function PortalDesktop({ hires }: { hires: NewHireSummary[] }) {
   const { darkMode, toggleDarkMode } = useColorMode();
   const [linkedEmp] = useState(() => new URLSearchParams(window.location.search).get("emp")?.trim() || null);
   const [employeeId, setEmployeeId] = useState(
-    () => linkedEmp ?? readView<{ employeeId: string }>(PORTAL_VIEW_KEY).employeeId ?? "EMP-DEMO-0001"
+    () => linkedEmp ?? readView<{ employeeId: string }>(DESKTOP_VIEW_KEY).employeeId ?? "EMP-DEMO-0001"
   );
-  const [tab, setTab] = useState<PortalTabId>(() => readView<{ tab: PortalTabId }>(PORTAL_VIEW_KEY).tab ?? "home");
+  const [tab, setTab] = useState<NewHireTabId>(() => readView<{ tab: NewHireTabId }>(DESKTOP_VIEW_KEY).tab ?? "home");
   const [expanded, setExpanded] = useState(() => window.innerWidth >= 1200);
   const [linkedName, setLinkedName] = useState<string | null>(null);
 
-  useEffect(() => saveView(PORTAL_VIEW_KEY, { employeeId, tab }), [employeeId, tab]);
+  useEffect(() => saveView(DESKTOP_VIEW_KEY, { employeeId, tab }), [employeeId, tab]);
 
   useEffect(() => {
     if (!linkedEmp) return;

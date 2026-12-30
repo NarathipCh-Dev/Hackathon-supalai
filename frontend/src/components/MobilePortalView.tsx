@@ -1509,12 +1509,12 @@ export function MobilePortalView({
             variant="h1"
             sx={{ fontSize: 28, color: outerDark ? "#FFF" : "#0D2545" }}
           >
-            พอร์ทัลน้องใหม่ (Mobile App)
+            พอร์ทัลของฉัน (หน้าจอมือถือ)
           </Typography>
           <Typography sx={{ mt: 0.25, fontSize: 13, color: "text.secondary" }}>
             ออกแบบสำหรับหน้าจอมือถือโดยเฉพาะ แบ่ง 5 แท็บพร้อมปฏิทินกำหนดการ · เปิดเต็มจอได้ที่{" "}
             <Link
-              href="/portal"
+              href={`/portal?emp=${encodeURIComponent(employeeId)}&view=phone`}
               target="_blank"
               style={{
                 fontWeight: 600,
@@ -1554,7 +1554,7 @@ export function MobilePortalView({
           )}
           <Button
             component={Link}
-            href={`/portal?emp=${encodeURIComponent(employeeId)}`}
+            href={`/portal?emp=${encodeURIComponent(employeeId)}&view=phone`}
             target="_blank"
             size="small"
             variant="contained"
