@@ -25,6 +25,7 @@ import {
 } from "@mui/material";
 import {
   X,
+  AlertTriangle,
   Eye,
   ShieldCheck,
   CalendarClock,
@@ -134,6 +135,7 @@ interface Props {
   onChanged: (toastMessage: string) => void;
   onOpenTaskComplete: (task: OnboardingTask) => void;
   onAcknowledge: (tasks: OnboardingTask[]) => Promise<void>;
+  onOpenTaskIssue?: (task: OnboardingTask) => void;
   onGenerateActionLink: (task: OnboardingTask) => void;
 }
 
@@ -147,6 +149,7 @@ export function NewHireDetailModal({
   onChanged,
   onOpenTaskComplete,
   onAcknowledge,
+  onOpenTaskIssue,
   onGenerateActionLink,
 }: Props) {
   const demoUser = persona.email;
@@ -296,14 +299,7 @@ export function NewHireDetailModal({
     if (!detail) return;
     setBusy(true);
     try {
-      let buddyId: string | undefined;
-      try {
-        const buddy = await api.getMe("buddy@demo.local");
-        buddyId = buddy.id;
-      } catch {
-        // optional
-      }
-      const res = await api.confirmNewHire(demoUser, detail.id, { buddyId });
+      const res = await api.confirmNewHire(demoUser, detail.id, {});
       await refresh();
       onChanged(
         `ยืนยัน ${detail.name} สำเร็จ · สร้างแผนอัตโนมัติ ${res.tasks} งาน${
@@ -450,6 +446,13 @@ export function NewHireDetailModal({
     refreshDetail().catch(() => {});
     onChanged(msg);
   };
+  const ackable = visibleTasks.filter((t) => needsAck(t) && canCompleteTask(t, persona));
+  async function acknowledge(tasks: OnboardingTask[]) {
+    setBusy(true);
+    await onAcknowledge(tasks);
+    await refreshDetail().catch(() => {});
+    setBusy(false);
+  }
   const waitingAck = visibleTasks.filter(needsAck).length;
   const canEditPlan =
     isHr && ["preboarding", "onboarding", "probation_extended"].includes(detail?.status ?? "");
@@ -1140,13 +1143,13 @@ export function NewHireDetailModal({
                       <Grid size={{ xs: 12, sm: 6 }}>
                         <Paper variant="outlined" sx={{ p: 2.25, borderRadius: "20px", height: "100%" }}>
                           <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-                            หัวหน้างาน · พี่เลี้ยง (Buddy)
+                            หัวหน้างาน
                           </Typography>
                           <Typography sx={{ mt: 0.75, fontSize: 16, fontWeight: 700 }}>
                             {detail.manager || "—"}
                           </Typography>
                           <Typography sx={{ mt: 0.5, fontSize: 12.5, color: "text.secondary" }}>
-                            Buddy: {detail.buddy || "ยังไม่กำหนด"}
+                            {detail.orgUnit || "ผู้ดูแลและประเมินผลทดลองงาน"}
                           </Typography>
                         </Paper>
                       </Grid>
@@ -1865,6 +1868,12 @@ export function NewHireDetailModal({
                         <Typography sx={{ fontSize: 12.5, color: "text.secondary" }}>
                           {waitingAck > 0 ? `ยังไม่รับทราบ ${waitingAck} งาน` : "รับทราบครบทุกงานแล้ว"}
                         </Typography>
+                        <Stack direction="row" spacing={1}>
+                        {ackable.length > 1 && !editingPlan && (
+                          <Button size="small" variant="contained" disabled={busy} onClick={() => acknowledge(ackable)}>
+                            รับทราบทั้งหมด ({ackable.length})
+                          </Button>
+                        )}
                         {canEditPlan && (
                           <Button
                             size="small"
@@ -1878,6 +1887,7 @@ export function NewHireDetailModal({
                             {editingPlan ? "เสร็จแล้ว" : "แก้ไขแผนงาน"}
                           </Button>
                         )}
+                        </Stack>
                       </Stack>
                     )}
                     {canEditPlan && editingPlan && (
@@ -2102,33 +2112,48 @@ export function NewHireDetailModal({
                                 onCancel={() => setEditingTaskId(null)}
                               />
                             )}
-                            {!editingPlan && canAct && needsAck(t) && (
-                              <Button
-                                size="small"
-                                variant="contained"
-                                disabled={busy}
-                                onClick={async () => {
-                                  setBusy(true);
-                                  await onAcknowledge([t]);
-                                  await refreshDetail().catch(() => {});
-                                  setBusy(false);
-                                }}
-                                sx={{ flexShrink: 0 }}
-                              >
-                                รับทราบงาน
-                              </Button>
-                            )}
-                            {isOpenTask(t) && reviewTask && canReview && (
-                              <Button
-                                size="small"
-                                variant="contained"
-                                color="secondary"
-                                startIcon={<Award size={14} />}
-                                onClick={openProbationInStats}
-                                sx={{ flexShrink: 0 }}
-                              >
-                                เปิดหน้าประเมิน
-                              </Button>
+                            {isOpenTask(t) && !editingPlan && (
+                              <Stack direction="row" spacing={0.75} alignItems="center" flexShrink={0}>
+                                {canAct && needsAck(t) && (
+                                  <Button size="small" variant="contained" disabled={busy} onClick={() => acknowledge([t])}>
+                                    รับทราบงาน
+                                  </Button>
+                                )}
+                                {reviewTask && canReview && (
+                                  <Button
+                                    size="small"
+                                    variant="contained"
+                                    color="secondary"
+                                    startIcon={<Award size={14} />}
+                                    onClick={openProbationInStats}
+                                  >
+                                    เปิดหน้าประเมิน
+                                  </Button>
+                                )}
+                                {onOpenTaskIssue && (isHr || (canAct && !reviewTask)) && (
+                                  <Tooltip title="แจ้งปัญหา / ใส่หมายเหตุ" arrow>
+                                    <Button
+                                      size="small"
+                                      variant="text"
+                                      color="inherit"
+                                      startIcon={<AlertTriangle size={13} />}
+                                      onClick={() => onOpenTaskIssue(t)}
+                                      sx={{
+                                        height: 30,
+                                        px: 1.1,
+                                        fontSize: 11.5,
+                                        color: "text.secondary",
+                                        "&:hover": {
+                                          color: "#E5484D",
+                                          bgcolor: "rgba(229,72,77,0.08)",
+                                        },
+                                      }}
+                                    >
+                                      แจ้งปัญหา
+                                    </Button>
+                                  </Tooltip>
+                                )}
+                              </Stack>
                             )}
                           </Paper>
                         );

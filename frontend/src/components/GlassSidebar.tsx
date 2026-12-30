@@ -987,7 +987,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
               color: "rgba(255,255,255,0.62)",
             }}
           >
-            เจ้าหน้าที่ / หัวหน้า / พี่เลี้ยง (หลังบ้าน)
+            เจ้าหน้าที่ / หัวหน้างาน (หลังบ้าน)
           </Typography>
           <Stack spacing={0.25}>
             {DEMO_PERSONAS.map((p) => {

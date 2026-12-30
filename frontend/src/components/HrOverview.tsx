@@ -27,11 +27,8 @@ const dayDiff = (from: string, to: string) =>
 
 const ownerLabel = (code: string | null, ownerType?: string) =>
   TEAM_CODES.find((t) => t.code === code)?.label ??
-  (code === "MANAGER" || ownerType === "manager"
-    ? "หัวหน้างาน"
-    : code === "BUDDY" || ownerType === "buddy"
-    ? "Buddy"
-    : code ?? "HR");
+  // ทีมเลิกใช้ป้าย Buddy แล้ว งานพี่เลี้ยงเดิมที่ยังอยู่ในแผนให้หัวหน้างานดูแลแทน
+  (["MANAGER", "BUDDY"].includes(code ?? "") || ["manager", "buddy"].includes(ownerType ?? "") ? "หัวหน้างาน" : code ?? "HR");
 
 const startsText = (days: number) =>
   days > 0 ? `อีก ${days} วัน` : days === 0 ? "วันนี้" : `เลยกำหนด ${-days} วัน`;
@@ -125,7 +122,25 @@ export function HrOverview({
     })),
   ];
 
-  const owners = dashboard?.owners ?? [];
+  const rows = dashboard?.owners ?? [];
+  const buddy = rows.find((o) => o.code === "BUDDY");
+  const add = (a: number, b?: number) => a + (b ?? 0);
+  const owners = rows.some((o) => o.code === "MANAGER")
+    ? rows
+        .filter((o) => o.code !== "BUDDY")
+        .map((o) =>
+          o.code !== "MANAGER"
+            ? o
+            : {
+                ...o,
+                waitingAck: add(o.waitingAck, buddy?.waitingAck),
+                working: add(o.working, buddy?.working),
+                problem: add(o.problem, buddy?.problem),
+                overdue: add(o.overdue, buddy?.overdue),
+                done: add(o.done, buddy?.done),
+              }
+        )
+    : rows;
   const waitingAck = owners.reduce((n, o) => n + o.waitingAck, 0);
   const overdue = owners.reduce((n, o) => n + o.overdue, 0);
   const soon = starters.filter((h) => dayDiff(today, h.startDate) <= 14);

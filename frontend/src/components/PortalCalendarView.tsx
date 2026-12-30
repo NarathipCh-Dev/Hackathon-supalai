@@ -158,7 +158,7 @@ function buildPortalEvents(data: PortalHomeData): PortalCalendarEvent[] {
       subtitle: isDay1
         ? data.day1?.arrivalTime
           ? `รายงานตัว ${data.day1.arrivalTime.slice(0, 5)} น. · ${data.day1.meetingPoint || "ตามจุดนัดพบ"}`
-          : "ปฐมนิเทศและพบ Buddy พี่เลี้ยง"
+          : "ปฐมนิเทศและพบหัวหน้างาน"
         : isProbation
         ? "หัวหน้าประเมินผลงาน 6 ด้าน และปลดล็อกสิทธิ์หลังผ่านโปร"
         : m.done
@@ -176,7 +176,7 @@ function buildPortalEvents(data: PortalHomeData): PortalCalendarEvent[] {
       id: "ms-start",
       date: data.startDate.slice(0, 10),
       title: "วันเริ่มงานวันแรก (Day 1)",
-      subtitle: data.day1?.meetingPoint || "ปฐมนิเทศและพบ Buddy พี่เลี้ยง",
+      subtitle: data.day1?.meetingPoint || "ปฐมนิเทศและพบหัวหน้างาน",
       category: "milestone",
       important: true,
       action: { label: "ดูคู่มือวันแรก", tab: "day1" },
@@ -254,8 +254,8 @@ function buildPortalEvents(data: PortalHomeData): PortalCalendarEvent[] {
     events.push({
       id: "chk-week1",
       date: shiftIsoDate(base, 5),
-      title: "Check-in สัปดาห์แรกกับ Buddy",
-      subtitle: `พูดคุยการปรับตัวสัปดาห์แรกกับ ${data.buddy || "Buddy พี่เลี้ยง"}`,
+      title: "Check-in สัปดาห์แรกกับหัวหน้างาน",
+      subtitle: `พูดคุยการปรับตัวสัปดาห์แรกกับ ${data.manager || "หัวหน้างาน"}`,
       category: "checkin",
     });
 

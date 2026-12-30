@@ -1,18 +1,18 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   Box,
   Button,
   Checkbox,
   Chip,
   CircularProgress,
-  Divider,
+  Dialog,
   Grid,
+  Grow,
   IconButton,
   LinearProgress,
   Paper,
-  Portal,
   Stack,
   Tooltip,
   Typography,
@@ -21,6 +21,7 @@ import {
 import {
   AlertTriangle,
   ArrowUpRight,
+  Award,
   Check,
   CheckCircle2,
   ClipboardCheck,
@@ -36,7 +37,6 @@ import {
   canCompleteTask,
   isOpenTask,
   isReviewTask,
-  linkButtonLabel,
   needsAck,
   taskOwnerLabel,
 } from "@/lib/taskAccess";
@@ -92,18 +92,7 @@ export function TasksByHireBoard({
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const [popupPhase, setPopupPhase] = useState<"entering" | "open" | "exiting">("entering");
-  const [flipOrigin, setFlipOrigin] = useState<{
-    dx: number;
-    dy: number;
-    scale: number;
-  }>({
-    dx: 0,
-    dy: 0,
-    scale: 0.42,
-  });
   const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
-  const closeTimerRef = useRef<number | null>(null);
   const [acking, setAcking] = useState(false);
 
   async function acknowledge(tasks: OnboardingTask[]) {
@@ -198,55 +187,13 @@ export function TasksByHireBoard({
   );
   const activeGroup = activeGroupIndex >= 0 ? groups[activeGroupIndex] : null;
 
-  function openCardPopup(key: string, el: HTMLElement | null) {
-    if (closeTimerRef.current) {
-      window.clearTimeout(closeTimerRef.current);
-      closeTimerRef.current = null;
-    }
-    if (el && typeof window !== "undefined") {
-      const rect = el.getBoundingClientRect();
-      const cardCx = rect.left + rect.width / 2;
-      const cardCy = rect.top + rect.height / 2;
-      const viewCx = window.innerWidth / 2;
-      const viewCy = window.innerHeight / 2;
-      const targetW = Math.min(700, window.innerWidth - 32);
-      const startScale = Math.max(0.32, Math.min(0.65, rect.width / targetW));
-      setFlipOrigin({
-        dx: Math.round(cardCx - viewCx),
-        dy: Math.round(cardCy - viewCy),
-        scale: Number(startScale.toFixed(2)),
-      });
-    } else {
-      setFlipOrigin({ dx: 0, dy: 0, scale: 0.42 });
-    }
-    setPopupPhase("entering");
+  function openCardPopup(key: string, _el?: HTMLElement | null) {
     setSelectedKey(key);
   }
 
   function closeCardPopup() {
-    if (!selectedKey || popupPhase === "exiting") return;
-    setPopupPhase("exiting");
-    closeTimerRef.current = window.setTimeout(() => {
-      setSelectedKey(null);
-      setPopupPhase("entering");
-      closeTimerRef.current = null;
-    }, 280);
+    setSelectedKey(null);
   }
-
-  useEffect(() => {
-    if (!selectedKey) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeCardPopup();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  });
-
-  useEffect(() => {
-    return () => {
-      if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
-    };
-  }, []);
 
   async function handleCheckboxToggle(t: OnboardingTask) {
     if (busyTaskId) return;
@@ -267,10 +214,6 @@ export function TasksByHireBoard({
       setBusyTaskId(null);
     }
   }
-
-  const ackable = (activeGroup?.visibleTasks ?? []).filter(
-    (t) => needsAck(t) && canCompleteTask(t, currentPersona)
-  );
 
   function renderTaskRow(t: OnboardingTask, idx: number, showHireName: boolean) {
     const isDone = t.status === "done" || t.status === "skipped";
@@ -298,30 +241,35 @@ export function TasksByHireBoard({
       : "คลิกเพื่อติ๊กปิดงานทันที";
 
     return (
-      <React.Fragment key={t.id}>
-        {idx > 0 && <Divider />}
-        <Stack
-          direction="row"
-          flexWrap="wrap"
-          alignItems="center"
-          justifyContent="space-between"
-          gap={1.5}
-          sx={{
-            px: { xs: 2, sm: 2.75 },
-            py: 1.75,
-            transition: "background-color 160ms ease",
-            bgcolor: isDone
-              ? isDark
-                ? "rgba(52, 211, 153, 0.04)"
-                : "rgba(16, 185, 129, 0.035)"
-              : "transparent",
-            "&:hover": {
-              bgcolor: isDark
-                ? "rgba(255,255,255,0.03)"
-                : "rgba(13,37,69,0.025)",
-            },
-          }}
-        >
+      <Paper
+        key={t.id}
+        variant="outlined"
+        sx={{
+          p: 1.75,
+          borderRadius: "18px",
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 1.5,
+          transition: "background-color 160ms ease, border-color 160ms ease",
+          bgcolor: isDone
+            ? isDark
+              ? "rgba(52, 211, 153, 0.05)"
+              : "rgba(16, 185, 129, 0.04)"
+            : isDark
+            ? "rgba(255, 255, 255, 0.03)"
+            : "rgba(255, 255, 255, 0.92)",
+          borderColor: isDark
+            ? "rgba(255, 255, 255, 0.09)"
+            : "rgba(13, 37, 69, 0.09)",
+          "&:hover": {
+            borderColor: isDark
+              ? "rgba(212, 175, 55, 0.3)"
+              : "rgba(13, 37, 69, 0.18)",
+          },
+        }}
+      >
           {/* Left: Tactile Checkbox + Task Info */}
           <Stack
             direction="row"
@@ -478,7 +426,6 @@ export function TasksByHireBoard({
                   variant="contained"
                   disabled={acking}
                   onClick={() => acknowledge([t])}
-                  sx={{ height: 30, px: 1.5, fontSize: 11.5 }}
                 >
                   รับทราบงาน
                 </Button>
@@ -487,11 +434,12 @@ export function TasksByHireBoard({
                 <Button
                   size="small"
                   variant="contained"
+                  color="secondary"
+                  startIcon={<Award size={14} />}
                   onClick={() => {
                     setSelectedKey(null);
                     onOpenHireDetail(t.newHireId!);
                   }}
-                  sx={{ height: 30, px: 1.5, fontSize: 11.5 }}
                 >
                   เปิดหน้าประเมิน
                 </Button>
@@ -521,8 +469,7 @@ export function TasksByHireBoard({
               )}
             </Stack>
           )}
-        </Stack>
-      </React.Fragment>
+      </Paper>
     );
   }
 
@@ -537,16 +484,20 @@ export function TasksByHireBoard({
       ) : (
         <>
           {/* 4-Column Employee Profile Cards Grid */}
-          <Grid container spacing={2} sx={{ perspective: "1200px" }}>
-            {groups.map((g, idx) => {
-              const isFlippedOpen =
-                activeGroup?.key === g.key && popupPhase !== "exiting";
+          <Grid container spacing={2}>
+            {groups.map((g) => {
               const allDone = g.openCount === 0 && g.totalCount > 0;
               return (
                 <Grid size={{ xs: 12, sm: 6, md: 4, lg: 3 }} key={g.key}>
                   <Paper
                     variant="outlined"
-                    onClick={(e) => openCardPopup(g.key, e.currentTarget)}
+                    onClick={() => {
+                      if (g.hireId) {
+                        onOpenHireDetail(g.hireId);
+                      } else {
+                        openCardPopup(g.key);
+                      }
+                    }}
                     sx={{
                       p: 2.5,
                       height: "100%",
@@ -557,19 +508,15 @@ export function TasksByHireBoard({
                       alignItems: "center",
                       textAlign: "center",
                       position: "relative",
-                      transform: isFlippedOpen ? "scale(0.96)" : "scale(1)",
-                      opacity: isFlippedOpen ? 0.14 : 1,
                       transition:
                         "transform 200ms cubic-bezier(0.22,1,0.36,1), opacity 160ms ease, border-color 200ms ease, box-shadow 200ms ease",
-                      "&:hover": isFlippedOpen
-                        ? undefined
-                        : {
-                            transform: "translateY(-4px)",
-                            borderColor: "rgba(212, 175, 55, 0.58)",
-                            boxShadow: isDark
-                              ? "0 18px 36px -12px rgba(212, 175, 55, 0.26)"
-                              : "0 18px 36px -12px rgba(13, 37, 69, 0.18)",
-                          },
+                      "&:hover": {
+                        transform: "translateY(-4px)",
+                        borderColor: "rgba(212, 175, 55, 0.58)",
+                        boxShadow: isDark
+                          ? "0 18px 36px -12px rgba(212, 175, 55, 0.26)"
+                          : "0 18px 36px -12px rgba(13, 37, 69, 0.18)",
+                      },
                     }}
                   >
                     {/* Top-right open task badge */}
@@ -659,7 +606,7 @@ export function TasksByHireBoard({
                     >
                       <ClipboardCheck size={12} />
                       <Typography sx={{ fontSize: 10.5, fontWeight: 600 }}>
-                        คลิกเพื่อพลิกดูเช็กลิสต์
+                        คลิกเพื่อดูเช็กลิสต์
                       </Typography>
                     </Stack>
 
@@ -709,179 +656,63 @@ export function TasksByHireBoard({
             })}
           </Grid>
 
-          {/* True Two-Sided 3D Flipping Profile Card -> Crisp Flat Checkbox Checklist Popup (Mounted in Portal on document.body!) */}
-          {activeGroup && (
-            <Portal>
-              <Box
-                className={
-                  popupPhase === "exiting"
-                    ? "card-flip-backdrop-exit"
-                    : "card-flip-backdrop-enter"
-                }
-                onClick={closeCardPopup}
-                sx={{
-                  position: "fixed",
-                  inset: 0,
-                  zIndex: 1250,
+          {/* Centered Frosted Glass Popup (เหมือน NewHireDetailModal ไม่มีอนิเมชันพลิกการ์ด) */}
+          <Dialog
+            open={Boolean(activeGroup)}
+            onClose={closeCardPopup}
+            fullWidth
+            maxWidth="md"
+            slots={{ transition: Grow }}
+            transitionDuration={260}
+            slotProps={{
+              backdrop: {
+                sx: {
+                  backdropFilter: "blur(10px)",
+                  WebkitBackdropFilter: "blur(10px)",
+                  backgroundColor: isDark
+                    ? "rgba(4, 10, 20, 0.72)"
+                    : "rgba(13, 37, 69, 0.28)",
+                },
+              },
+              paper: {
+                sx: {
+                  width: "100%",
+                  maxWidth: 840,
+                  maxHeight: "min(84vh, 750px)",
+                  borderRadius: "28px",
+                  overflow: "hidden",
                   display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  p: { xs: 1.5, sm: 3 },
-                  perspective: "1800px",
+                  flexDirection: "column",
                   bgcolor: isDark
-                    ? "rgba(3, 8, 18, 0.68)"
-                    : "rgba(8, 22, 42, 0.38)",
-                  backdropFilter: "blur(6px)",
-                  WebkitBackdropFilter: "blur(6px)",
-                }}
-              >
-                {/* 3D Two-Sided Container (flattens to crisp 2D when settled in "open" phase!) */}
-                <Box
-                  key={activeGroup.key}
-                  onClick={(e) => e.stopPropagation()}
-                  onAnimationEnd={(e) => {
-                    if (
-                      e.currentTarget === e.target &&
-                      popupPhase === "entering"
-                    ) {
-                      setPopupPhase("open");
-                    }
-                  }}
-                  className={
-                    popupPhase === "entering"
-                      ? "card-flip-3d-enter"
-                      : popupPhase === "exiting"
-                      ? "card-flip-3d-exit"
-                      : undefined
-                  }
-                  style={
-                    {
-                      "--flip-dx": `${flipOrigin.dx}px`,
-                      "--flip-dy": `${flipOrigin.dy}px`,
-                      "--flip-scale": String(flipOrigin.scale),
-                    } as React.CSSProperties
-                  }
-                  sx={{
-                    position: "relative",
-                    width: "100%",
-                    maxWidth: 700,
-                    transformStyle:
-                      popupPhase === "open" ? "flat" : "preserve-3d",
-                  }}
-                >
-                  {/* FRONT FACE (0deg): Profile Card visible during 3D flip only */}
-                  {popupPhase !== "open" && (
-                    <Box
-                      sx={{
-                        position: "absolute",
-                        inset: 0,
-                        backfaceVisibility: "hidden",
-                        WebkitBackfaceVisibility: "hidden",
-                        transform: "rotateY(0deg) translateZ(2px)",
-                        pointerEvents: "none",
-                      }}
-                    >
-                      <Paper
-                        sx={{
-                          width: "100%",
-                          height: "100%",
-                          borderRadius: "28px",
-                          display: "flex",
-                          flexDirection: "column",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          textAlign: "center",
-                          p: 4,
-                          bgcolor: isDark
-                            ? "rgba(13, 25, 45, 0.98)"
-                            : "rgba(255, 255, 255, 0.98)",
-                          border: isDark
-                            ? "1.5px solid rgba(212, 175, 55, 0.45)"
-                            : "1.5px solid rgba(212, 175, 55, 0.55)",
-                          boxShadow: isDark
-                            ? "0 34px 84px -16px rgba(0, 0, 0, 0.85)"
-                            : "0 34px 80px -18px rgba(13, 37, 69, 0.35)",
-                        }}
-                      >
-                        <HireAvatar name={activeGroup.name} size={112} gold dark={isDark} />
-                        <Typography
-                          sx={{
-                            mt: 2.25,
-                            fontSize: 24,
-                            fontWeight: 800,
-                            color: isDark ? "#FFF" : "#0D2545",
-                          }}
-                        >
-                          {activeGroup.name}
-                        </Typography>
-                        <Typography sx={{ mt: 0.5, fontSize: 14, color: "text.secondary" }}>
-                          {activeGroup.position || "พนักงานใหม่"}
-                        </Typography>
-                        <Box sx={{ mt: 3, width: "70%", maxWidth: 320 }}>
-                          <LinearProgress
-                            variant="determinate"
-                            value={activeGroup.pct}
-                            sx={{
-                              height: 10,
-                              borderRadius: 99,
-                              bgcolor: isDark
-                                ? "rgba(255,255,255,0.12)"
-                                : "rgba(13,37,69,0.1)",
-                              "& .MuiLinearProgress-bar": {
-                                borderRadius: 99,
-                                background:
-                                  "linear-gradient(90deg, #0D2545, #C89B3C, #F5DF99)",
-                              },
-                            }}
-                          />
-                        </Box>
-                      </Paper>
-                    </Box>
-                  )}
-
-                  {/* BACK FACE (180deg while animating -> flat 0deg when settled!): Expanded Checkbox Checklist Popup */}
-                  <Box
-                    sx={{
-                      width: "100%",
-                      backfaceVisibility:
-                        popupPhase === "open" ? "visible" : "hidden",
-                      WebkitBackfaceVisibility:
-                        popupPhase === "open" ? "visible" : "hidden",
-                      transform:
-                        popupPhase === "open"
-                          ? "none"
-                          : "rotateY(180deg) translateZ(2px)",
-                    }}
-                  >
-                    <Paper
-                      sx={{
-                        width: "100%",
-                        maxHeight: "min(84vh, 720px)",
-                        display: "flex",
-                        flexDirection: "column",
-                        borderRadius: "28px",
-                        overflow: "hidden",
-                        bgcolor: isDark
-                          ? "rgba(11, 21, 38, 0.97)"
-                          : "rgba(255, 255, 255, 0.96)",
-                        border: isDark
-                          ? "1px solid rgba(212, 175, 55, 0.36)"
-                          : "1px solid rgba(255, 255, 255, 0.92)",
-                        boxShadow: isDark
-                          ? "0 34px 84px -16px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(212,175,55,0.18)"
-                          : "0 34px 80px -18px rgba(13, 37, 69, 0.38), 0 0 0 1px rgba(13,37,69,0.08)",
-                      }}
-                    >
-                {/* Popup Header (Flipped Back of Profile Card) */}
+                    ? "rgba(10, 21, 39, 0.94)"
+                    : "rgba(249, 251, 255, 0.92)",
+                  backdropFilter: "blur(24px) saturate(160%)",
+                  WebkitBackdropFilter: "blur(24px) saturate(160%)",
+                  border: "1px solid",
+                  borderColor: isDark
+                    ? "rgba(255, 255, 255, 0.12)"
+                    : "rgba(255, 255, 255, 0.85)",
+                  boxShadow: isDark
+                    ? "0 32px 80px rgba(0,0,0,0.68), inset 0 1px 0 rgba(255,255,255,0.08)"
+                    : "0 28px 72px rgba(13, 37, 69, 0.22), inset 0 1px 0 rgba(255,255,255,0.95)",
+                },
+              },
+            }}
+          >
+            {activeGroup && (
+              <>
+                {/* Popup Header (สไตล์กระจกใสเข้ากับ NewHireDetailModal) */}
                 <Box
                   sx={{
-                    px: { xs: 2.25, sm: 3 },
+                    px: { xs: 2.25, sm: 3.25 },
                     py: 2.25,
                     borderBottom: "1px solid",
-                    borderColor: "divider",
-                    background: isDark
-                      ? "linear-gradient(135deg, rgba(16,45,84,0.68) 0%, rgba(11,21,38,0.92) 100%)"
-                      : "linear-gradient(135deg, rgba(13,37,69,0.05) 0%, rgba(212,175,55,0.07) 100%)",
+                    borderColor: isDark
+                      ? "rgba(255, 255, 255, 0.09)"
+                      : "rgba(13, 37, 69, 0.08)",
+                    bgcolor: isDark
+                      ? "rgba(12, 24, 44, 0.55)"
+                      : "rgba(255, 255, 255, 0.45)",
                   }}
                 >
                   <Stack
@@ -891,15 +722,16 @@ export function TasksByHireBoard({
                     spacing={1.5}
                   >
                     <Stack direction="row" spacing={1.75} alignItems="center" sx={{ minWidth: 0 }}>
-                      <HireAvatar name={activeGroup.name} size={52} gold dark={isDark} />
+                      <HireAvatar name={activeGroup.name} size={48} gold dark={isDark} />
 
                       <Box sx={{ minWidth: 0 }}>
                         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
                           <Typography
                             noWrap
                             sx={{
-                              fontSize: 18,
+                              fontSize: { xs: 18, sm: 20 },
                               fontWeight: 700,
+                              letterSpacing: "-0.02em",
                               color: isDark ? "#FFF" : "#0D2545",
                             }}
                           >
@@ -919,17 +751,24 @@ export function TasksByHireBoard({
                               fontWeight: 700,
                               bgcolor:
                                 activeGroup.openCount === 0
-                                  ? "#10B981"
-                                  : "#0D2545",
+                                  ? "rgba(16, 185, 129, 0.16)"
+                                  : isDark
+                                  ? "rgba(212, 175, 55, 0.18)"
+                                  : "rgba(13, 37, 69, 0.08)",
                               color:
                                 activeGroup.openCount === 0
-                                  ? "#062016"
-                                  : "#F5DF99",
+                                  ? isDark
+                                    ? "#34D399"
+                                    : "#047857"
+                                  : isDark
+                                  ? "#F0D588"
+                                  : "#0D2545",
                             }}
                           />
                         </Stack>
                         <Typography sx={{ mt: 0.25, fontSize: 12.5, color: "text.secondary" }}>
                           {activeGroup.position || "พนักงานใหม่"}
+                          {activeGroup.orgUnit ? ` · ${activeGroup.orgUnit}` : ""}
                           {activeGroup.startDate
                             ? ` · เริ่มงาน ${formatThaiDate(activeGroup.startDate)}`
                             : ""}
@@ -938,33 +777,44 @@ export function TasksByHireBoard({
                     </Stack>
 
                     <IconButton
-                      size="small"
                       onClick={closeCardPopup}
                       aria-label="ปิดหน้าต่างเช็กลิสต์"
                       sx={{
                         border: "1px solid",
                         borderColor: "divider",
                         bgcolor: isDark
-                          ? "rgba(255,255,255,0.06)"
-                          : "rgba(255,255,255,0.8)",
+                          ? "rgba(255,255,255,0.04)"
+                          : "rgba(255,255,255,0.7)",
                       }}
                     >
-                      <X size={17} />
+                      <X size={18} />
                     </IconButton>
                   </Stack>
+                </Box>
 
-                  {/* Live Progress Bar inside Flipped Card */}
-                  <Box sx={{ mt: 2 }}>
-                    <Stack
-                      direction="row"
-                      justifyContent="space-between"
-                      alignItems="center"
-                      sx={{ mb: 0.6 }}
-                    >
-                      <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>
-                        ความคืบหน้าเช็กลิสต์ · เสร็จแล้ว {activeGroup.doneCount}/
-                        {activeGroup.totalCount} งาน
-                      </Typography>
+                {/* Scrollable Checkbox Checklist Body */}
+                <Box sx={{ flex: 1, overflowY: "auto", p: { xs: 2.25, sm: 3.25 } }}>
+                  {/* Section Title & Progress */}
+                  <Stack
+                    direction="row"
+                    alignItems="center"
+                    justifyContent="space-between"
+                    spacing={1}
+                    sx={{ mb: 1.25 }}
+                  >
+                    <Typography sx={{ fontSize: 14.5, fontWeight: 700 }}>
+                      {currentPersona.isHr
+                        ? `งานทั้งหมด (${activeGroup.doneCount}/${activeGroup.totalCount})`
+                        : `งานของฉัน (${activeGroup.doneCount}/${activeGroup.totalCount})`}
+                    </Typography>
+                    <Stack direction="row" spacing={1} alignItems="center">
+                      {!currentPersona.isHr && (
+                        <Chip
+                          size="small"
+                          label={`เฉพาะหน้าที่ ${currentPersona.roleLabel}`}
+                          sx={{ height: 22, fontSize: 11 }}
+                        />
+                      )}
                       <Typography
                         className="tabular-nums"
                         sx={{
@@ -976,49 +826,49 @@ export function TasksByHireBoard({
                         {activeGroup.pct}%
                       </Typography>
                     </Stack>
-                    <LinearProgress
-                      variant="determinate"
-                      value={activeGroup.pct}
-                      sx={{
-                        height: 7,
-                        borderRadius: 99,
-                        bgcolor: isDark
-                          ? "rgba(255,255,255,0.12)"
-                          : "rgba(13,37,69,0.1)",
-                        "& .MuiLinearProgress-bar": {
-                          borderRadius: 99,
-                          background:
-                            activeGroup.pct === 100
-                              ? "linear-gradient(90deg, #10B981, #34D399)"
-                              : isDark
-                              ? "linear-gradient(90deg, #C89B3C, #F5DF99)"
-                              : "linear-gradient(90deg, #0D2545, #C89B3C)",
-                        },
-                      }}
-                    />
-                  </Box>
-                </Box>
+                  </Stack>
 
-                {/* Scrollable Checkbox Checklist Body */}
-                <Box sx={{ flex: 1, overflowY: "auto" }}>
+                  <LinearProgress
+                    variant="determinate"
+                    value={activeGroup.pct}
+                    sx={{
+                      mb: 2,
+                      height: 6,
+                      borderRadius: 99,
+                      bgcolor: isDark
+                        ? "rgba(255,255,255,0.09)"
+                        : "rgba(13,37,69,0.08)",
+                      "& .MuiLinearProgress-bar": {
+                        borderRadius: 99,
+                        background:
+                          activeGroup.pct === 100
+                            ? "linear-gradient(90deg, #10B981, #34D399)"
+                            : isDark
+                            ? "linear-gradient(90deg, #C89B3C, #F5DF99)"
+                            : "linear-gradient(90deg, #0D2545, #C89B3C)",
+                      },
+                    }}
+                  />
+
                   {(activeGroup.allTasks.length > 0
                     ? activeGroup.allTasks
                     : activeGroup.visibleTasks
                   ).length === 0 ? (
-                    <Stack
-                      alignItems="center"
-                      spacing={1}
-                      sx={{ py: 6, px: 3, textAlign: "center" }}
+                    <Paper
+                      variant="outlined"
+                      sx={{ p: 4, borderRadius: "20px", textAlign: "center" }}
                     >
                       <CheckCircle2 size={32} color="#10B981" />
-                      <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
+                      <Typography sx={{ mt: 1, fontSize: 14, fontWeight: 600 }}>
                         ไม่มีงานค้างสำหรับน้องคนนี้แล้ว
                       </Typography>
-                    </Stack>
+                    </Paper>
                   ) : (
-                    activeGroup.allTasks.map((t, idx) =>
-                      renderTaskRow(t, idx, false)
-                    )
+                    <Stack spacing={1.25}>
+                      {activeGroup.allTasks.map((t, idx) =>
+                        renderTaskRow(t, idx, false)
+                      )}
+                    </Stack>
                   )}
                 </Box>
 
@@ -1029,24 +879,21 @@ export function TasksByHireBoard({
                   justifyContent="space-between"
                   spacing={1.5}
                   sx={{
-                    px: { xs: 2.25, sm: 3 },
-                    py: 1.5,
+                    px: { xs: 2.25, sm: 3.25 },
+                    py: 1.75,
                     borderTop: "1px solid",
-                    borderColor: "divider",
+                    borderColor: isDark
+                      ? "rgba(255, 255, 255, 0.09)"
+                      : "rgba(13, 37, 69, 0.08)",
                     bgcolor: isDark
-                      ? "rgba(255,255,255,0.025)"
-                      : "rgba(13,37,69,0.025)",
+                      ? "rgba(12, 24, 44, 0.55)"
+                      : "rgba(255, 255, 255, 0.45)",
                   }}
                 >
                   <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>
-                    กดรับทราบก่อน แล้วติ๊กช่องหน้างานเมื่อทำเสร็จ
+                    ติ๊กช่องสี่เหลี่ยมหน้างานเพื่อทำเสร็จได้เลย
                   </Typography>
                   <Stack direction="row" spacing={1}>
-                    {ackable.length > 1 && (
-                      <Button size="small" variant="contained" disabled={acking} onClick={() => acknowledge(ackable)}>
-                        รับทราบทั้งหมด ({ackable.length})
-                      </Button>
-                    )}
                     {canOpenHireDetail && activeGroup.hireId && (
                       <Button
                         size="small"
@@ -1070,12 +917,9 @@ export function TasksByHireBoard({
                     </Button>
                   </Stack>
                 </Stack>
-                    </Paper>
-                  </Box>
-                </Box>
-              </Box>
-            </Portal>
-          )}
+              </>
+            )}
+          </Dialog>
         </>
       )}
     </Stack>
