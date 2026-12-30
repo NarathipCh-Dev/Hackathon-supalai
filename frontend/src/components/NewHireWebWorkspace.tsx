@@ -54,7 +54,8 @@ import {
 import { pollWhileVisible } from "@/lib/viewState";
 import { DocStatusChip } from "./DocStatusChip";
 import { OnboardingJourneyStepper } from "./OnboardingJourneyStepper";
-import { PortalAiBuddy, type PortalTabId } from "./PortalAiBuddy";
+import { MobilePortalView } from "./MobilePortalView";
+import { PortalAiBuddy, type NewHireTabId, type PortalTabId } from "./PortalAiBuddy";
 import { PortalCalendarView } from "./PortalCalendarView";
 import { PortalDocOcrModal } from "./PortalDocOcrModal";
 import { BringOriginalsCard, ContactManagerCard, ParkingRequestCard } from "./PortalExtras";
@@ -65,7 +66,7 @@ interface NewHireWebWorkspaceProps {
   employeeId: string;
   employeeLabel: string;
   roleLabel: string;
-  activeTab: PortalTabId;
+  activeTab: NewHireTabId;
   onSelectTab: (tab: PortalTabId) => void;
 }
 
@@ -220,6 +221,14 @@ export function NewHireWebWorkspace({
     : [];
 
   const firstName = (data?.name || employeeLabel).split(" ")[0];
+
+  // เมนู "พอร์ทัล": หน้าแบบจอมือถือ + QR ของคนที่เข้าสู่ระบบอยู่ (สลับไปดูของคนอื่นไม่ได้)
+  if (activeTab === "portal")
+    return (
+      <Box key="nh-portal" className="animate-view-enter">
+        <MobilePortalView forcedEmployeeId={employeeId} forcedEmployeeLabel={employeeLabel} />
+      </Box>
+    );
 
   return (
     <Box sx={{ position: "relative" }}>

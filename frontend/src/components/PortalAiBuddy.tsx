@@ -26,6 +26,8 @@ import {
 } from "@/lib/types";
 
 export type PortalTabId = "home" | "calendar" | "day1" | "docs" | "benefits";
+/** แถบเมนูพนักงานใหม่บนจอคอม: เพิ่มหน้าพอร์ทัลแบบจอมือถือ + QR */
+export type NewHireTabId = PortalTabId | "portal";
 
 interface ChatMessage {
   id: string;
