@@ -52,3 +52,8 @@ FROM support_team_members m WHERE m.team_id = t.id AND m.is_lead;
 
 -- อีเมลกลางของทีม (ใช้ตอนงานยังไม่มีคนรับ)
 UPDATE support_teams SET notify_email = lower(code) || '-team@demo.local';
+
+-- เบอร์ภายใน (สมมติ) แสดงในพอร์ทัลให้น้องใหม่ติดต่อหัวหน้า
+UPDATE staff_users u SET phone = v.ext
+FROM (VALUES ('manager.it@demo.local','1201'), ('manager.site@demo.local','1202'), ('manager.mkt@demo.local','1203')) AS v(email, ext)
+WHERE u.email = v.email::citext;

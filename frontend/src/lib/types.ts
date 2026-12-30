@@ -1,3 +1,5 @@
+import { avatarName } from "@/lib/avatar";
+
 export interface StaffProfile {
   id: string;
   email: string;
@@ -6,7 +8,20 @@ export interface StaffProfile {
   teams: string[];
 }
 
+/** งานของแต่ละฝ่าย: รับเรื่องแล้วหรือยัง ทำถึงไหน */
+export interface OwnerProgress {
+  code: string;
+  waitingAck: number;
+  working: number;
+  problem: number;
+  overdue: number;
+  done: number;
+}
+
 export interface DashboardData {
+  /** วันนี้ของระบบ (ตามวันที่จำลองตอน demo) */
+  today?: string;
+  owners?: OwnerProgress[];
   byStatus: Record<string, number> | null;
   startingIn14Days: Array<{
     id: string;
@@ -58,7 +73,16 @@ export interface NewHireSummary {
   lastMoodComment?: string | null;
   isUrgent: boolean;
   dbVersion?: number;
+  /** null = ไม่มีทดลองงาน (ฝึกงาน / รายวัน) */
+  probationEndDate?: string | null;
+  reviewOpensOn?: string | null;
+  openIssues?: Array<{ title: string; body: string }>;
+  waitingDocs?: string[];
+  reviewOutcome?: "pass" | "extend" | "fail" | null;
 }
+
+/** online = อัปโหลดอย่างเดียว, copy_then_original = อัปโหลดสำเนาแล้วนำตัวจริงมา, onsite = เซ็นตัวจริงวันเริ่มงาน */
+export type DocumentMode = "online" | "copy_then_original" | "onsite";
 
 export interface OnboardingTask {
   id: string;
@@ -85,6 +109,9 @@ export interface OnboardingTask {
   openIssue: string | null;
   /** เหตุผลที่ยังกดทำเสร็จไม่ได้ (null = กดได้) */
   lockReason?: string | null;
+  /** เจ้าของงานกดรับทราบเมื่อไร (null = ยังไม่รับทราบ, ไม่มีค่า = ฐานข้อมูลรุ่นเก่า) */
+  acknowledgedAt?: string | null;
+  acknowledgedBy?: string | null;
   newHireId?: string;
   newHire?: string;
   startDate?: string;
@@ -151,7 +178,16 @@ export interface NewHireDetail {
     dueDate: string | null;
     rejectReason: string | null;
     fileName?: string | null;
+    mode?: DocumentMode;
+    /** false = น้องขอเพิ่มเอง เช่น ที่จอดรถ */
+    required?: boolean;
+    /** เหตุผลที่ HR ยกเว้นเอกสารนี้ */
+    waivedReason?: string | null;
+    /** เอกสารเฉพาะประเภทพนักงาน HR ยกเว้นให้คนที่ไม่มีได้ */
+    waivable?: boolean;
+    originalReceivedAt?: string | null;
   }> | null;
+  vehiclePlate?: string | null;
   benefits: Array<{
     code: string;
     name: string;
@@ -182,7 +218,7 @@ export interface PulseResponseItem {
 }
 
 /** รุ่นของ db/03_functions.sql ที่หน้าเว็บนี้ต้องใช้ */
-export const DB_VERSION = 18;
+export const DB_VERSION = 21;
 
 /** ความเคลื่อนไหวล่าสุดในพอร์ทัลของน้องใหม่ */
 export interface PortalActivity {
@@ -201,6 +237,7 @@ export interface PortalHomeData {
   daysToStart: number;
   status: string;
   manager: string | null;
+  managerContact?: { email: string | null; phone: string | null } | null;
   buddy: string | null;
   day1: {
     arrivalTime: string | null;
@@ -232,7 +269,15 @@ export interface PortalHomeData {
     dueDate: string | null;
     rejectReason: string | null;
     fileName?: string | null;
+    mode?: DocumentMode;
+    /** คำแนะนำสั้นๆ เช่น ขอเอกสารได้จากที่ไหน */
+    note?: string | null;
+    originalReceivedAt?: string | null;
   }> | null;
+  /** ส่งออนไลน์ไม่ได้ ต้องเซ็นตัวจริงวันเริ่มงาน */
+  onsiteDocuments?: Array<{ code: string; name: string; done: boolean; dueDate: string }> | null;
+  /** ขอที่จอดรถ (ไม่บังคับ) */
+  parking?: { status: string; plate: string | null; rejectReason: string | null; ready: boolean } | null;
   benefits: Array<{
     name: string;
     status: string;
@@ -364,7 +409,7 @@ export function buildNewHirePersonas(hires?: NewHireSummary[]): DemoPersona[] {
       : `${
           h.employmentType === "intern" ? "นักศึกษาฝึกงาน" : "พนักงานใหม่"
         } · ${EMPLOYMENT_LABELS[h.employmentType] ?? h.employmentType}`,
-    shortCode: h.name.trim().slice(0, 2) || "NH",
+    shortCode: avatarName(h.name),
     accent: "from-amber-400 to-blue-900",
     isNewHire: true,
     employeeId: h.employeeId!,

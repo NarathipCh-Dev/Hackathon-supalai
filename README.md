@@ -40,7 +40,7 @@ c2c_frontend_onboarding    c2c_frontend_onboarding_management ◄──┘
 ```
 backend/c2c_backend_onboarding/   API .NET 10
 db/01_schema.sql                  ตาราง 59 + view 3 (schema "onboarding")
-db/02_seed.sql                    ข้อมูลตั้งต้น: ทีม 6, เอกสาร 8, สวัสดิการ 5, template 119 วัน (21 งาน)
+db/02_seed.sql                    ข้อมูลตั้งต้น: ทีม 6, เอกสาร 8 (เพิ่มใน 03 อีก 4), สวัสดิการ 5, template 119 วัน (21 งาน)
 db/03_functions.sql               business logic (สร้างแผน, งาน, เลื่อนวัน, ประเมินโปร, งานรายวัน)
 db/04_demo_data.sql               คน/สถานที่ตัวอย่างสำหรับ demo (ลบออกก่อนใช้จริง)
 tools/mock-manpower.sh            จำลอง Manpower ส่งพนักงานใหม่
@@ -115,6 +115,11 @@ dotnet run
 | POST | `/probation-reviews/{id}/confirm` | HR | ยืนยันผล → เปลี่ยนสถานะ + ส่งกลับ Manpower |
 | POST | `/portal/pulse` · `/pulse-responses/{id}/follow-up` | น้องใหม่ / HR | ส่ง Pulse Check ความรู้สึก (1–3) + ธงเตือน & บันทึกการดูแล |
 | GET | `/teams/{code}/tasks` · `/me/tasks` · `/me` | ฝ่ายต่างๆ / ทุกคน | งานของทีม · งานของฉัน |
+| POST | `/tasks/{id}/acknowledge` | ผู้รับงาน | รับทราบงาน (ต้องทำก่อนปิดงาน) |
+| POST | `/tasks/{id}/edit` · `/new-hires/{id}/tasks` | HR | แก้แผนรายคน: แก้ชื่อ/กำหนดส่ง · เพิ่มงาน (เอางานออกใช้ `/skip`) |
+| POST | `/new-hires/{id}/documents/{code}/original` | HR | รับเอกสารตัวจริง / เซ็นสัญญาตัวจริงแล้ว |
+| POST | `/new-hires/{id}/documents/{code}/waive` | HR | ยกเว้นเอกสารที่น้องไม่มี (ต้องมีเหตุผล) / เลิกยกเว้น |
+| POST | `/portal/parking` | น้องใหม่ | แจ้งทะเบียนรถเพื่อขอที่จอด (ไม่บังคับ) |
 | POST | `/tasks/{id}/complete` · `/skip` · `/issues` | ผู้รับงาน / HR | ทำเสร็จ (แนบหลักฐาน) · ข้าม (ต้องมีเหตุผล) · แจ้งปัญหา |
 | POST | `/tasks/{id}/action-links` | HR, ฝ่ายต่างๆ | สร้างลิงก์ "กดทำเสร็จ" สำหรับอีเมล/Google Chat |
 | GET/POST | `/action-links/{token}` · `/complete` · `/issue` | ไม่ต้อง login | ดู / ทำเสร็จ / แจ้งปัญหา จากลิงก์ (ใช้ครั้งเดียว มีวันหมดอายุ) |

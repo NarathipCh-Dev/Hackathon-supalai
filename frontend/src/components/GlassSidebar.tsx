@@ -35,7 +35,8 @@ import {
   FileText,
   Gift,
 } from "lucide-react";
-import type { PortalTabId } from "./PortalAiBuddy";
+import { avatarFont, avatarName } from "@/lib/avatar";
+import type { NewHireTabId } from "./PortalAiBuddy";
 import { getAllowedTabs, getDefaultTab, readinessText } from "@/lib/taskAccess";
 import {
   DEMO_PERSONAS,
@@ -69,8 +70,8 @@ const PERSONA_GRADIENTS: Record<string, string> = {
 interface GlassSidebarProps {
   activeTab: ActiveTab;
   onSelectTab: (tab: ActiveTab) => void;
-  newHireTab?: PortalTabId;
-  onSelectNewHireTab?: (tab: PortalTabId) => void;
+  newHireTab?: NewHireTabId;
+  onSelectNewHireTab?: (tab: NewHireTabId) => void;
   expanded: boolean;
   onToggleExpand: () => void;
   darkMode: boolean;
@@ -86,6 +87,8 @@ interface GlassSidebarProps {
   avgReadiness: number;
   onOpenSearch: () => void;
   onOpenImportModal: () => void;
+  /** หน้า /portal: มีแค่เมนูพนักงานใหม่ สลับได้เฉพาะพนักงานใหม่คนอื่น */
+  portalOnly?: boolean;
 }
 
 /**
@@ -112,6 +115,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
   avgReadiness,
   onOpenSearch,
   onOpenImportModal,
+  portalOnly = false,
 }: GlassSidebarProps) {
   const [drilldownOpen, setDrilldownOpen] = useState(false);
   const [roleAnchor, setRoleAnchor] = useState<HTMLElement | null>(null);
@@ -119,6 +123,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
   const isNewHireUser = Boolean(currentPersona.isNewHire);
   const allowedTabs = getAllowedTabs(currentPersona);
   const newHirePersonas = buildNewHirePersonas(newHires);
+  const canSwitch = !portalOnly || newHirePersonas.length > 1;
   const activeNavKey = isNewHireUser ? newHireTab : activeTab;
 
   const {
@@ -185,6 +190,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
         { id: "day1", label: "ไทม์ไลน์", icon: MapPin },
         { id: "docs", label: "ส่งเอกสาร", icon: FileText },
         { id: "benefits", label: "สวัสดิการ", icon: Gift },
+        { id: "portal", label: "พอร์ทัล", icon: Smartphone },
       ]
     : allStaffNavItems.filter((item) => allowedTabs.includes(item.id));
 
@@ -464,12 +470,12 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        fontSize: 11,
+                        fontSize: avatarFont(avatarName(h.name), 32),
                         fontWeight: 700,
                         color: "#FFF",
                       }}
                     >
-                      {h.name.slice(0, 2)}
+                      {avatarName(h.name)}
                     </Box>
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                       <Typography noWrap sx={{ fontSize: 12.5, fontWeight: 600, color: "#FFF" }}>
@@ -650,7 +656,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                       ref={setMenuItemRef(item.id)}
                       onClick={() => {
                         if (isNewHireUser) {
-                          onSelectNewHireTab?.(item.id as PortalTabId);
+                          onSelectNewHireTab?.(item.id as NewHireTabId);
                         } else {
                           onSelectTab(item.id as ActiveTab);
                         }
@@ -808,7 +814,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
           placement="right"
         >
           <ButtonBase
-            onClick={(e) => setRoleAnchor(e.currentTarget)}
+            onClick={(e) => canSwitch && setRoleAnchor(e.currentTarget)}
             sx={{
               display: "flex",
               alignItems: "center",
@@ -841,7 +847,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                fontSize: 11.5,
+                fontSize: currentPersona.isNewHire ? avatarFont(currentPersona.shortCode, 34) : 11.5,
                 fontWeight: 700,
                 color: currentPersona.shortCode === "HR" ? "#08182E" : "#FFFFFF",
                 boxShadow: "0 4px 12px rgba(0,0,0,0.35)",
@@ -860,7 +866,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                     {currentPersona.roleLabel}
                   </Typography>
                 </Box>
-                <ChevronsUpDown size={14} color="rgba(255,255,255,0.55)" />
+                {canSwitch && <ChevronsUpDown size={14} color="rgba(255,255,255,0.55)" />}
               </>
             )}
           </ButtonBase>
@@ -943,7 +949,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "center",
-                          fontSize: 10,
+                          fontSize: avatarFont(p.shortCode, 28),
                           fontWeight: 700,
                           color: "#F5DF99",
                         }}
@@ -964,11 +970,13 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                 })}
               </Stack>
 
-              <Divider sx={{ my: 0.75, borderColor: "rgba(255,255,255,0.12)" }} />
+              {!portalOnly && <Divider sx={{ my: 0.75, borderColor: "rgba(255,255,255,0.12)" }} />}
             </>
           )}
 
           {/* Section 2: Internal Staff Accounts */}
+          {!portalOnly && (
+            <>
           <Typography
             sx={{
               px: 1.25,
@@ -1036,6 +1044,8 @@ export const GlassSidebar = React.memo(function GlassSidebar({
               );
             })}
           </Stack>
+            </>
+          )}
         </Popover>
       </Stack>
     </Box>

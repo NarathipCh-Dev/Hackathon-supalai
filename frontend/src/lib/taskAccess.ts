@@ -54,6 +54,10 @@ export function getRoleScopeLabel(p: DemoPersona): string {
 export const isOpenTask = (t: OnboardingTask) =>
   ["pending", "in_progress", "blocked"].includes(t.status);
 
+/** เจ้าของงานยังไม่กดรับทราบ (งานของน้องใหม่ไม่ต้องรับทราบ, undefined = ฐานข้อมูลรุ่นเก่า) */
+export const needsAck = (t: OnboardingTask) =>
+  isOpenTask(t) && t.ownerType !== "new_hire" && t.acknowledgedAt === null;
+
 /**
  * บัญชีนี้ปิดงานนี้ได้ไหม — ใช้ซ่อน/แสดงปุ่มเท่านั้น
  * การบังคับจริงอยู่ที่ onboarding.can_complete_task ใน db/03_functions.sql (ต้องแก้ให้ตรงกัน)
@@ -98,6 +102,8 @@ export function countTasks(tasks: OnboardingTask[] | null) {
 export function hireExtras(d: NewHireDetail) {
   const open = (d.tasks ?? []).filter(isOpenTask);
   return {
+    probationEndDate: d.probationEndDate,
+    reviewOpensOn: d.probation?.opensOn ?? null,
     ...countTasks(d.tasks),
     day1Open: open
       .filter((t) => t.blocksDay1)
@@ -211,7 +217,8 @@ export function taskOwnerLabel(t: OnboardingTask): string {
 
 /** API รายชื่อพนักงานใหม่เปิดให้ HR เท่านั้น ฝ่ายอื่นจึงสรุปจากรายละเอียดของคนที่ตัวเองมีงาน */
 export function summaryFromDetail(d: NewHireDetail): NewHireSummary {
-  const docs = d.documents ?? [];
+  // ให้ตรงกับ v_new_hire_overview: ไม่นับที่เซ็นวันเริ่มงานและที่ขอเพิ่มเอง
+  const docs = (d.documents ?? []).filter((x) => x.mode !== "onsite" && x.required !== false);
   return {
     id: d.id,
     employeeId: d.employeeId,

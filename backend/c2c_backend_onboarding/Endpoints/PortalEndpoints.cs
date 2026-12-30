@@ -10,6 +10,7 @@ namespace C2C.Onboarding.Endpoints;
 public static class PortalEndpoints
 {
     public sealed record PulseBody(string? CheckpointCode, short MoodScore, string? Comment);
+    public sealed record ParkingBody(string? Plate);
 
     public static void MapPortalEndpoints(this RouteGroupBuilder api)
     {
@@ -17,6 +18,14 @@ public static class PortalEndpoints
         {
             var hireId = await RequireNewHireAsync(ctx, db, config, ct);
             return await db.JsonResultAsync("select onboarding.api_portal_home(@id)", ct, ("id", hireId));
+        });
+
+        // ขอที่จอดรถ (ไม่บังคับ): แจ้งทะเบียนรถก่อน แล้วส่งสำเนาทะเบียนรถที่ /portal/documents/PARKING/file
+        api.MapPost("/portal/parking", async (ParkingBody body, HttpContext ctx, Db db, IConfiguration config, CancellationToken ct) =>
+        {
+            var hireId = await RequireNewHireAsync(ctx, db, config, ct);
+            return await db.JsonResultAsync("select onboarding.request_parking(@id, @plate)", ct,
+                ("id", hireId), ("plate", body.Plate));
         });
 
         // Pulse Check ความรู้สึกน้องใหม่ (1 กังวล / 2 เฉยๆ / 3 สบายดี)

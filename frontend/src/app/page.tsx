@@ -6,15 +6,12 @@ import {
   Box,
   Button,
   ButtonBase,
-  Chip,
   Dialog,
   DialogContent,
-  Divider,
   Grid,
   Grow,
   IconButton,
   InputBase,
-  LinearProgress,
   Paper,
   Snackbar,
   Stack,
@@ -22,17 +19,11 @@ import {
   useTheme,
 } from "@mui/material";
 import {
-  Download,
-  ArrowUpRight,
   CheckCircle2,
   Clock,
   Link2,
-  UserCheck,
-  Sparkles,
   Search,
   X,
-  Play,
-  RefreshCw,
   Bell,
   BarChart3,
   Users,
@@ -56,10 +47,10 @@ import {
   hireExtras,
   isManagerPersona,
   isOpenTask,
+  needsAck,
   isReviewTask,
   linkButtonLabel,
   needsHr,
-  readinessText,
   summaryFromDetail,
   taskOwnerLabel,
   withRealReadiness,
@@ -83,12 +74,7 @@ import {
 } from "@/lib/types";
 import { GlassSidebar, type ActiveTab } from "@/components/GlassSidebar";
 import { MobileTopBar } from "@/components/MobileTopBar";
-import { LiquidSegmentedControl } from "@/components/LiquidSegmentedControl";
-import {
-  AnimatedNumber,
-  MonochromeAreaChart,
-  MonochromeBarChart,
-} from "@/components/TalmoCharts";
+import { HrOverview } from "@/components/HrOverview";
 import { NewHireDetailModal } from "@/components/NewHireDetailModal";
 import { TaskDoneNote } from "@/components/TaskDoneNote";
 import {
@@ -98,8 +84,7 @@ import {
   type TaskFilter,
 } from "@/components/TaskFilters";
 import { TaskIssueNote } from "@/components/TaskIssueNote";
-import { HireStatusChip, PassedBanner } from "@/components/HireStatusChip";
-import { HireAttention } from "@/components/HireAttention";
+import { HireCard } from "@/components/HireCard";
 import { ImportHireModal } from "@/components/ImportHireModal";
 import { GlassDatePicker } from "@/components/GlassDatePicker";
 import {
@@ -108,11 +93,9 @@ import {
 } from "@/components/TaskActionModal";
 import { MobilePortalView } from "@/components/MobilePortalView";
 import { NewHireWebWorkspace } from "@/components/NewHireWebWorkspace";
-import type { PortalTabId } from "@/components/PortalAiBuddy";
+import type { NewHireTabId, PortalTabId } from "@/components/PortalAiBuddy";
 import { NotificationsView, formatNotification } from "@/components/NotificationsView";
 import { TasksByHireBoard } from "@/components/TasksByHireBoard";
-
-type ReportMetricTab = "readiness" | "tasks" | "ontime" | "plan119";
 
 /** เรื่องที่คนอื่นส่งมาให้ทำต่อ */
 const POPUP_TEMPLATES = ["REVIEW_SUBMITTED", "DOC_SUBMITTED", "TASK_ISSUE", "PULSE_ALERT"];
@@ -125,8 +108,6 @@ interface SavedView {
   persona: string;
   team: string;
   taskFilter: TaskFilter;
-  metric: ReportMetricTab;
-  weeks: 6 | 12;
   hireId: string | null;
   sidebar: boolean;
   simDays: number;
@@ -135,8 +116,10 @@ interface SavedView {
 /** งานที่เพิ่งปิด/แจ้งปัญหา ใช้อัปเดตหน้าจอทันทีโดยไม่ต้องรอโหลดใหม่ */
 interface TaskPatch {
   taskId: string;
-  status: "done" | "blocked";
+  status: "done" | "blocked" | "in_progress";
   openIssue: string | null;
+  acknowledgedAt?: string | null;
+  acknowledgedBy?: string | null;
 }
 
 export default function OnboardingApp() {
@@ -145,15 +128,13 @@ export default function OnboardingApp() {
   const { darkMode, toggleDarkMode } = useColorMode();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>("overview");
-  const [newHireTab, setNewHireTab] = useState<PortalTabId>("home");
+  const [newHireTab, setNewHireTab] = useState<NewHireTabId>("home");
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
   const [currentPersona, setCurrentPersona] = useState<DemoPersona>(
     DEMO_PERSONAS[0]
   );
 
   // Reports controls
-  const [reportMetric, setReportMetric] = useState<ReportMetricTab>("readiness");
-  const [weeksSpan, setWeeksSpan] = useState<6 | 12>(12);
   const [selectedTeam, setSelectedTeam] = useState<string>("MY");
   const [taskFilter, setTaskFilter] = useState<TaskFilter>(DEFAULT_TASK_FILTER);
 
@@ -235,8 +216,6 @@ export default function OnboardingApp() {
       if (v.team) setSelectedTeam(v.team);
     }
     if (v.taskFilter) setTaskFilter({ ...DEFAULT_TASK_FILTER, ...v.taskFilter });
-    if (v.metric) setReportMetric(v.metric);
-    if (v.weeks === 6 || v.weeks === 12) setWeeksSpan(v.weeks);
     if (v.hireId) setSelectedHireId(v.hireId);
     // จอแคบเริ่มแบบย่อ จะได้มีที่ให้เนื้อหา
     if (typeof v.simDays === "number") setSimDays(v.simDays);
@@ -251,8 +230,6 @@ export default function OnboardingApp() {
       persona: currentPersona.email,
       team: selectedTeam,
       taskFilter,
-      metric: reportMetric,
-      weeks: weeksSpan,
       hireId: selectedHireId,
       sidebar: sidebarExpanded,
       simDays,
@@ -264,8 +241,6 @@ export default function OnboardingApp() {
     currentPersona.email,
     selectedTeam,
     taskFilter,
-    reportMetric,
-    weeksSpan,
     selectedHireId,
     sidebarExpanded,
     simDays,
@@ -387,6 +362,10 @@ export default function OnboardingApp() {
               ...t,
               status: patch.status,
               openIssue: patch.openIssue,
+              ...(patch.acknowledgedAt && {
+                acknowledgedAt: patch.acknowledgedAt,
+                acknowledgedBy: patch.acknowledgedBy,
+              }),
               completedAt: patch.status === "done" ? new Date().toISOString() : t.completedAt,
             }
           : t;
@@ -402,6 +381,26 @@ export default function OnboardingApp() {
     },
     [loadAll, showToast]
   );
+
+  async function handleAcknowledge(tasks: OnboardingTask[]) {
+    try {
+      for (const t of tasks) {
+        const res = await api.acknowledgeTask(currentPersona.email, t.id);
+        handleTaskDone(
+          tasks.length > 1 ? `รับทราบแล้ว ${tasks.length} งาน` : `รับทราบงาน "${t.title}" แล้ว`,
+          {
+            taskId: t.id,
+            status: res.status as TaskPatch["status"],
+            openIssue: res.openIssue,
+            acknowledgedAt: res.acknowledgedAt,
+            acknowledgedBy: res.acknowledgedBy,
+          }
+        );
+      }
+    } catch (err) {
+      showToast((err as Error).message);
+    }
+  }
 
   const handleSelectPersona = useCallback(
     (p: DemoPersona) => {
@@ -544,10 +543,6 @@ export default function OnboardingApp() {
   }
 
   // Live Aggregate Stats
-  const pendingCount = useMemo(
-    () => newHires.filter((h) => h.status === "pending_confirmation").length,
-    [newHires]
-  );
   // หน้าพนักงานใหม่: คนที่รอ HR จัดการขึ้นก่อน คนที่ผ่านทดลองงานแล้วอยู่ท้าย
   const hiresInOrder = useMemo(() => {
     const rank = (h: NewHireSummary) =>
@@ -572,202 +567,12 @@ export default function OnboardingApp() {
     () => Object.values(teamTasksMap).flat(),
     [teamTasksMap]
   );
-  const doneTaskCount = useMemo(
-    () => allTeamTasks.filter((t) => t.status === "done").length,
-    [allTeamTasks]
-  );
   const openTaskCount = useMemo(() => {
     const source = currentPersona.isHr ? allTeamTasks : myTasks;
     return source.filter((t) =>
       ["pending", "in_progress", "blocked"].includes(t.status)
     ).length;
   }, [allTeamTasks, myTasks, currentPersona.isHr]);
-  const totalOverdue = useMemo(
-    () => allTeamTasks.filter((t) => isOpenTask(t) && t.daysOverdue > 0).length,
-    [allTeamTasks]
-  );
-  const onTimePct = useMemo(() => {
-    const total = allTeamTasks.length;
-    if (total === 0) return 100;
-    return Math.max(0, Math.round(((total - totalOverdue) / total) * 100));
-  }, [allTeamTasks.length, totalOverdue]);
-
-  const reportView = useMemo(() => {
-    // ตัวเลขการ์ดและกราฟแท่งคำนวณจากข้อมูลจริงทั้งหมด
-    // กราฟเส้นย้อนหลังเป็นข้อมูลตัวอย่าง (ระบบเพิ่งเริ่มใช้) ยกเว้นจุดสุดท้ายที่เป็นค่าปัจจุบัน
-    const today = new Date();
-    const monday = new Date(today);
-    monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
-    const trend = (history: number[], live: number, baseline?: number[]) =>
-      [...history, live]
-        .map((value, i) => {
-          const d = new Date(monday);
-          d.setDate(monday.getDate() - (11 - i) * 7);
-          return {
-            label: d.toLocaleDateString("th-TH", { day: "numeric", month: "short" }),
-            value,
-            ...(baseline ? { baseline: baseline[i] } : {}),
-          };
-        })
-        .slice(-weeksSpan);
-    const SAMPLE = "ข้อมูลตัวอย่าง ยกเว้นจุดสุดท้ายคือค่าปัจจุบัน";
-
-    const planned = newHires.filter((h) => h.readinessPct !== null);
-    const readyCount = planned.filter((h) => h.readinessPct === 100).length;
-    const byTeam = (value: (list: OnboardingTask[]) => number) =>
-      TEAM_CODES.map((tc) => ({
-        key: tc.code,
-        label: tc.label,
-        sublabel: tc.label,
-        value: value(teamTasksMap[tc.code] ?? []),
-      }));
-    const shortName = (name: string) => name.split(" ")[0];
-
-    if (reportMetric === "readiness") {
-      return {
-        heroLabel: "ความพร้อมวันแรกเฉลี่ย",
-        heroValue: avgReadiness,
-        heroSuffix: "%",
-        heroDelta: `มีแผนแล้ว ${planned.length} คน`,
-        heroFootnote: `รอยืนยัน ${pendingCount} คน`,
-        card2: { label: "พร้อมครบ 100%", value: readyCount, suffix: " คน", caption: `จาก ${planned.length} คนที่มีแผน` },
-        card3: {
-          label: "เริ่มงานใน 14 วัน",
-          value: dashboard?.startingIn14Days?.length ?? 0,
-          suffix: " คน",
-          caption: `ใกล้เริ่มงานแต่ยังไม่พร้อม ${dashboard?.notReadyForDay1 ?? 0} คน`,
-        },
-        card4: {
-          label: "งานฝ่ายสนับสนุนต่อคน",
-          value: planned.length > 0 ? allTeamTasks.length / planned.length : 0,
-          decimals: 1,
-          suffix: " งาน",
-          caption: "ตามแผน Onboarding 119 วัน",
-        },
-        areaTitle: "แนวโน้มความพร้อมวันแรก",
-        areaSubtitle: SAMPLE,
-        areaUnit: "%",
-        areaMax: 100,
-        areaPoints: trend([76, 78, 77, 81, 79, 82, 80, 84, 86, 89, 87], avgReadiness),
-        barTitle: "ความพร้อมรายคน",
-        barSubtitle: "ข้อมูลจริง · นับเฉพาะงานสำคัญวันแรก",
-        barUnit: "%",
-        barItems: planned.slice(0, 12).map((h) => ({
-          key: h.id,
-          label: shortName(h.name),
-          sublabel: h.name,
-          value: h.readinessPct ?? 0,
-        })),
-      };
-    }
-
-    if (reportMetric === "tasks") {
-      const open = allTeamTasks.filter(isOpenTask).length;
-      return {
-        heroLabel: "งานฝ่ายสนับสนุนทั้งหมด",
-        heroValue: allTeamTasks.length,
-        heroSuffix: " งาน",
-        heroDelta: `เสร็จแล้ว ${doneTaskCount}`,
-        heroFootnote: `ค้างดำเนินการ ${open} งาน`,
-        card2: { label: "งานที่เปิดอยู่", value: open, suffix: " งาน", caption: "รวม 6 ฝ่ายสนับสนุน" },
-        card3: { label: "ปิดงานแล้ว", value: doneTaskCount, suffix: " งาน", caption: "ปิดโดยผู้รับผิดชอบ" },
-        card4: {
-          label: "งานเกินกำหนด",
-          value: totalOverdue,
-          suffix: " งาน",
-          caption: totalOverdue === 0 ? "ไม่มีงานเลยกำหนด" : "ระบบแจ้งหัวหน้าฝ่าย แล้วยกระดับถึง HR",
-        },
-        areaTitle: "แนวโน้มจำนวนงาน",
-        areaSubtitle: SAMPLE,
-        areaUnit: "",
-        areaMax: undefined,
-        areaPoints: trend([18, 22, 19, 25, 21, 24, 22, 26, 28, 31, 27], allTeamTasks.length),
-        barTitle: "งานค้างแยกตามฝ่าย",
-        barSubtitle: "ข้อมูลจริง · ชี้ที่แท่งเพื่ออ่านค่า",
-        barUnit: " งาน",
-        barItems: byTeam((list) => list.filter(isOpenTask).length),
-      };
-    }
-
-    if (reportMetric === "ontime") {
-      return {
-        heroLabel: "งานที่ไม่เลยกำหนด",
-        heroValue: onTimePct,
-        heroSuffix: "%",
-        heroDelta: `เลยกำหนด ${totalOverdue}`,
-        heroFootnote: `จาก ${allTeamTasks.length} งานฝ่ายสนับสนุน`,
-        card2: { label: "ปิดงานแล้ว", value: doneTaskCount, suffix: " งาน", caption: `จากทั้งหมด ${allTeamTasks.length} งาน` },
-        card3: { label: "แจ้งเตือนที่สร้างแล้ว", value: notifications.length, suffix: " รายการ", caption: "เตือนอัตโนมัติก่อนครบกำหนด 3 วัน" },
-        card4: { label: "งานเกินกำหนด", value: totalOverdue, suffix: " งาน", caption: "ยกระดับอัตโนมัติถึงหัวหน้า/HR" },
-        areaTitle: "แนวโน้มงานตรงเวลา",
-        areaSubtitle: SAMPLE,
-        areaUnit: "%",
-        areaMax: 100,
-        areaPoints: trend([88, 91, 89, 93, 92, 90, 94, 95, 93, 96, 95], onTimePct),
-        barTitle: "งานเลยกำหนดแยกตามฝ่าย",
-        barSubtitle: "ข้อมูลจริง · ชี้ที่แท่งเพื่ออ่านค่า",
-        barUnit: " งาน",
-        barItems: byTeam((list) => list.filter((t) => isOpenTask(t) && t.daysOverdue > 0).length),
-      };
-    }
-
-    const progress = planned.map((h) => {
-      const list = allTeamTasks.filter((t) => t.newHireId === h.id);
-      const done = list.filter((t) => t.status === "done" || t.status === "skipped").length;
-      return {
-        key: h.id,
-        label: shortName(h.name),
-        sublabel: h.name,
-        value: list.length ? Math.round((done / list.length) * 100) : 0,
-      };
-    });
-    const avgProgress = progress.length
-      ? Math.round(progress.reduce((sum, x) => sum + x.value, 0) / progress.length)
-      : 0;
-    return {
-      heroLabel: "พนักงานใหม่ในระบบ",
-      heroValue: newHires.length,
-      heroSuffix: " คน",
-      heroDelta: `รอยืนยัน ${pendingCount}`,
-      heroFootnote: `มีแผนแล้ว ${planned.length} คน`,
-      card2: { label: "ใกล้ครบทดลองงาน", value: dashboard?.probationDueIn14Days ?? 0, suffix: " คน", caption: "ภายใน 14 วันข้างหน้า" },
-      card3: {
-        label: "ผ่านทดลองงานแล้ว",
-        value: newHires.filter((h) => h.status === "passed").length,
-        suffix: " คน",
-        caption: "ส่งผลกลับ Manpower อัตโนมัติ",
-      },
-      card4: {
-        label: "เชื่อมต่อ Manpower ผิดพลาด",
-        value: dashboard?.integrationFailures ?? 0,
-        suffix: " รายการ",
-        caption: dashboard?.integrationFailures ? "มีรายการที่ต้องตรวจสอบ" : "ไม่มีข้อผิดพลาด",
-      },
-      areaTitle: "แนวโน้มความคืบหน้าแผน 119 วัน",
-      areaSubtitle: SAMPLE,
-      areaUnit: "%",
-      areaMax: 100,
-      areaPoints: trend([52, 58, 63, 66, 71, 74, 78, 82, 85, 89, 92], avgProgress),
-      barTitle: "งานที่เสร็จรายคน",
-      barSubtitle: "ข้อมูลจริง (งานฝ่ายสนับสนุน) · ชี้ที่แท่งเพื่ออ่านค่า",
-      barUnit: "%",
-      barItems: progress.slice(0, 12),
-    };
-  }, [
-    reportMetric,
-    weeksSpan,
-    avgReadiness,
-    allTeamTasks,
-    teamTasksMap,
-    doneTaskCount,
-    totalOverdue,
-    onTimePct,
-    newHires,
-    pendingCount,
-    dashboard,
-    notifications.length,
-  ]);
-
   const todoCount = useMemo(() => countTodo(notifications), [notifications]);
 
   // มีคนส่งเรื่องมาให้ระหว่างเปิดหน้าไหนอยู่ก็ตาม: เด้งบอกบนจอ
@@ -956,407 +761,20 @@ export default function OnboardingApp() {
             <>
               {/* ==================== OVERVIEW (TALMO REPORTS) ==================== */}
               {effectiveTab === "overview" && (
-            <Stack key="tab-overview" spacing={2.5} className="animate-view-enter">
-              <Stack
-                direction="row"
-                flexWrap="wrap"
-                alignItems="flex-end"
-                justifyContent="space-between"
-                gap={2}
-              >
-                <Box>
-                  <Typography
-                    variant="h1"
-                    sx={{ fontSize: 32, color: isDark ? "#FFF" : "#0D2545" }}
-                  >
-                    Reports
-                  </Typography>
-                  <Typography sx={{ mt: 0.5, fontSize: 13.5, color: "text.secondary" }}>
-                    ติดตามความพร้อมพนักงานใหม่ตั้งแต่รับเข้าถึงผ่านทดลองงาน 119 วัน
-                  </Typography>
-                </Box>
-
-                <Button
-                  variant="contained"
-                  color="primary"
-                  startIcon={<Download size={15} />}
-                  onClick={handleExportCsv}
-                  sx={{ height: 40, px: 2.5 }}
-                >
-                  Export CSV
-                </Button>
-              </Stack>
-
-              {/* Liquid Segmented Filter Controls */}
-              <Stack
-                direction="row"
-                flexWrap="wrap"
-                alignItems="center"
-                justifyContent="space-between"
-                gap={1.5}
-                sx={{ pt: 0.5 }}
-              >
-                <LiquidSegmentedControl
-                  value={reportMetric}
-                  onChange={setReportMetric}
-                  options={[
-                    { id: "readiness", label: "ความพร้อมวันแรก" },
-                    { id: "tasks", label: "งานเตรียมพร้อม" },
-                    { id: "ontime", label: "ตรงเวลา" },
-                    { id: "plan119", label: "แผน 119 วัน" },
-                  ]}
-                />
-
-                <LiquidSegmentedControl
-                  size="sm"
-                  value={String(weeksSpan) as "6" | "12"}
-                  onChange={(v) => setWeeksSpan(v === "6" ? 6 : 12)}
-                  options={[
-                    { id: "6", label: "6 สัปดาห์" },
-                    { id: "12", label: "12 สัปดาห์" },
-                  ]}
-                />
-              </Stack>
-
-              {/* 4-Column KPI Row using MUI v7 Grid */}
-              <Grid container spacing={2}>
-                <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
-                  <Box
-                    className="talmo-hero-card"
-                    sx={{
-                      p: 2.75,
-                      minHeight: 146,
-                      display: "flex",
-                      flexDirection: "column",
-                      justifyContent: "space-between",
-                    }}
-                  >
-                    <Box>
-                      <Typography sx={{ fontSize: 12, fontWeight: 500, color: "#B8C7DC" }}>
-                        {reportView.heroLabel}
-                      </Typography>
-                      <Typography
-                        sx={{
-                          mt: 1,
-                          fontSize: 32,
-                          fontWeight: 600,
-                          lineHeight: 1,
-                          letterSpacing: "-0.03em",
-                          color: "#FFF",
-                        }}
-                      >
-                        <AnimatedNumber
-                          value={reportView.heroValue}
-                          suffix={reportView.heroSuffix}
-                        />
-                      </Typography>
-                    </Box>
-                    <Stack direction="row" alignItems="center" spacing={1} sx={{ mt: 2.5 }}>
-                      <Chip
-                        size="small"
-                        label={reportView.heroDelta}
-                        sx={{
-                          height: 22,
-                          fontSize: 11.5,
-                          bgcolor: "rgba(212,175,55,0.2)",
-                          color: "#F5DF99",
-                          border: "1px solid rgba(212,175,55,0.3)",
-                        }}
-                      />
-                      <Typography sx={{ fontSize: 11.5, color: "#9AB0CE" }}>
-                        {reportView.heroFootnote}
-                      </Typography>
-                    </Stack>
-                  </Box>
-                </Grid>
-
-                {[reportView.card2, reportView.card3, reportView.card4].map(
-                  (card, idx) => (
-                    <Grid size={{ xs: 12, sm: 6, lg: 3 }} key={idx}>
-                      <Paper
-                        variant="outlined"
-                        sx={{
-                          p: 2.75,
-                          minHeight: 146,
-                          borderRadius: "20px",
-                          display: "flex",
-                          flexDirection: "column",
-                          justifyContent: "space-between",
-                          transition: "border-color 220ms ease",
-                          "&:hover": { borderColor: "rgba(200,155,60,0.35)" },
-                        }}
-                      >
-                        <Box>
-                          <Typography sx={{ fontSize: 12, fontWeight: 500, color: "text.secondary" }}>
-                            {card.label}
-                          </Typography>
-                          <Typography
-                            sx={{
-                              mt: 1,
-                              fontSize: 30,
-                              fontWeight: 600,
-                              lineHeight: 1,
-                              letterSpacing: "-0.03em",
-                              color: isDark ? "#FFF" : "#0D2545",
-                            }}
-                          >
-                            <AnimatedNumber
-                              value={card.value}
-                              decimals={"decimals" in card ? (card.decimals as number) : 0}
-                              suffix={card.suffix}
-                            />
-                          </Typography>
-                        </Box>
-                        <Typography sx={{ mt: 2.5, fontSize: 11.5, color: "text.secondary" }}>
-                          {card.caption}
-                        </Typography>
-                      </Paper>
-                    </Grid>
-                  )
-                )}
-              </Grid>
-
-              {/* 2-Column Charts Row */}
-              <Grid container spacing={2}>
-                <Grid size={{ xs: 12, lg: 7 }}>
-                  <MonochromeAreaChart
-                    title={reportView.areaTitle}
-                    subtitle={reportView.areaSubtitle}
-                    unit={reportView.areaUnit}
-                    maxOverride={reportView.areaMax}
-                    points={reportView.areaPoints}
-                  />
-                </Grid>
-                <Grid size={{ xs: 12, lg: 5 }}>
-                  <MonochromeBarChart
-                    title={reportView.barTitle}
-                    subtitle={reportView.barSubtitle}
-                    unit={reportView.barUnit}
-                    items={reportView.barItems}
-                  />
-                </Grid>
-              </Grid>
-
-              {/* Pipeline List Card */}
-              <Paper variant="outlined" sx={{ borderRadius: "20px", overflow: "hidden" }}>
-                <Stack
-                  direction="row"
-                  flexWrap="wrap"
-                  alignItems="center"
-                  justifyContent="space-between"
-                  gap={1.5}
-                  sx={{
-                    px: 3,
-                    py: 2,
-                    borderBottom: "1px solid",
-                    borderColor: "divider",
-                  }}
-                >
-                  <Box>
-                    <Typography
-                      sx={{
-                        fontSize: 15,
-                        fontWeight: 600,
-                        color: isDark ? "#FFF" : "#0D2545",
-                      }}
-                    >
-                      ความคืบหน้าพนักงานใหม่รายคน
-                    </Typography>
-                    <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-                      พร้อมวันแรก = งานของ IT ธุรการ และหัวหน้าที่ติดป้าย "สำคัญวันแรก" (ไม่รวมเอกสารของน้อง)
-                    </Typography>
-                  </Box>
-                  <Stack direction="row" spacing={1}>
-                    {currentPersona.isHr && (
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        disabled={simulating}
-                        startIcon={<Play size={12} fill="currentColor" />}
-                        onClick={() => handleRunDailyJobs(10)}
-                      >
-                        {simulating ? "กำลังจำลอง..." : "ข้าม 10 วัน"}
-                      </Button>
-                    )}
-                    <Button
-                      size="small"
-                      variant="outlined"
-                      startIcon={<RefreshCw size={12} />}
-                      onClick={() => loadAll()}
-                    >
-                      รีเฟรช
-                    </Button>
-                  </Stack>
-                </Stack>
-
-                {newHires.length === 0 ? (
-                  <Stack alignItems="center" sx={{ py: 6, px: 3, textAlign: "center" }}>
-                    <Box
-                      sx={{
-                        width: 46,
-                        height: 46,
-                        borderRadius: "50%",
-                        bgcolor: isDark ? "#D4AF37" : "#0D2545",
-                        color: isDark ? "#08182E" : "#F0D588",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <Sparkles size={20} />
-                    </Box>
-                    <Typography sx={{ mt: 1.5, fontSize: 15, fontWeight: 600 }}>
-                      ยังไม่มีพนักงานใหม่ในระบบ
-                    </Typography>
-                    <Typography sx={{ mt: 0.5, maxWidth: 420, fontSize: 12.5, color: "text.secondary" }}>
-                      {currentPersona.isHr
-                        ? "จำลองระบบ Manpower ส่งพนักงานตัวอย่าง 3 คน (ปาล์ม · บีม · ฟ้า) เข้ามาทดสอบได้ทันที"
-                        : "เมื่อ HR รับพนักงานและยืนยันแผนแล้ว คนที่คุณมีงานจะแสดงที่นี่"}
-                    </Typography>
-                    {currentPersona.isHr && (
-                      <Button
-                        variant="contained"
-                        sx={{ mt: 2 }}
-                        onClick={() => setImportOpen(true)}
-                      >
-                        + นำเข้าพนักงานตัวอย่าง 3 คน
-                      </Button>
-                    )}
-                  </Stack>
-                ) : (
-                  newHires.map((h, idx) => (
-                    <React.Fragment key={h.id}>
-                      {idx > 0 && <Divider />}
-                      <Stack
-                        direction="row"
-                        flexWrap="wrap"
-                        alignItems="center"
-                        justifyContent="space-between"
-                        gap={2}
-                        onClick={() => setSelectedHireId(h.id)}
-                        sx={{
-                          px: 3,
-                          py: 1.75,
-                          cursor: "pointer",
-                          transition: "background-color 180ms ease",
-                          "&:hover": {
-                            bgcolor: isDark
-                              ? "rgba(255,255,255,0.03)"
-                              : "rgba(13,37,69,0.02)",
-                          },
-                        }}
-                      >
-                        <Box sx={{ flex: 1, minWidth: 220 }}>
-                          <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1}>
-                            <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
-                              {h.name}
-                            </Typography>
-                            <HireStatusChip status={h.status} dark={isDark} />
-                            {h.isUrgent && (
-                              <Chip
-                                size="small"
-                                label="เร่งด่วน"
-                                sx={{
-                                  height: 22,
-                                  fontSize: 10.5,
-                                  bgcolor: "rgba(245,158,11,0.16)",
-                                  color: isDark ? "#FCD34D" : "#B45309",
-                                }}
-                              />
-                            )}
-                            {h.overdueTasks > 0 && (
-                              <Chip
-                                size="small"
-                                label={`ค้าง ${h.overdueTasks} งาน`}
-                                sx={{
-                                  height: 22,
-                                  fontSize: 10.5,
-                                  bgcolor: "rgba(244,63,94,0.14)",
-                                  color: isDark ? "#FDA4AF" : "#BE123C",
-                                }}
-                              />
-                            )}
-                          </Stack>
-                          <Typography sx={{ mt: 0.25, fontSize: 12, color: "text.secondary" }}>
-                            {h.position || "—"} · {h.orgUnit || "—"} ·{" "}
-                            {EMPLOYMENT_LABELS[h.employmentType] ?? h.employmentType} /{" "}
-                            {WORKMODE_LABELS[h.workMode] ?? h.workMode} · เริ่ม{" "}
-                            {formatThaiDate(h.startDate)}
-                          </Typography>
-                        </Box>
-
-                        <Box sx={{ width: 160 }}>
-                          <Stack
-                            direction="row"
-                            justifyContent="space-between"
-                            sx={{ mb: 0.5, fontSize: 11 }}
-                          >
-                            <Typography sx={{ fontSize: 11, color: "text.secondary" }}>
-                              พร้อมวันแรก
-                            </Typography>
-                            <Typography className="tabular-nums" sx={{ fontSize: 11, fontWeight: 600 }}>
-                              {readinessText(h)}
-                            </Typography>
-                          </Stack>
-                          <LinearProgress
-                            variant="determinate"
-                            value={h.readinessPct ?? 0}
-                            sx={{
-                              height: 6,
-                              borderRadius: 99,
-                              bgcolor: isDark ? "rgba(255,255,255,0.1)" : "rgba(13,37,69,0.08)",
-                              "& .MuiLinearProgress-bar": {
-                                borderRadius: 99,
-                                background:
-                                  h.overdueTasks > 0
-                                    ? "#E11D48"
-                                    : isDark
-                                    ? "linear-gradient(90deg, #C89B3C, #F0D588)"
-                                    : "linear-gradient(90deg, #0D2545, #C89B3C)",
-                              },
-                            }}
-                          />
-                          <HireAttention hire={h} onOpen={(tab) => openHire(h.id, tab)} />
-                        </Box>
-
-                        <Stack
-                          direction="row"
-                          spacing={1}
-                          alignItems="center"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          {currentPersona.isHr &&
-                            h.status === "pending_confirmation" && (
-                              <Button
-                                size="small"
-                                variant="contained"
-                                startIcon={<UserCheck size={14} />}
-                                onClick={() => handleConfirmHireQuick(h)}
-                              >
-                                ยืนยันสร้างแผน
-                              </Button>
-                            )}
-                          <IconButton
-                            size="small"
-                            onClick={() => setSelectedHireId(h.id)}
-                            sx={{
-                              border: "1px solid",
-                              borderColor: "divider",
-                              "&:hover": {
-                                bgcolor: isDark ? "#D4AF37" : "#0D2545",
-                                color: isDark ? "#08182E" : "#F0D588",
-                              },
-                            }}
-                          >
-                            <ArrowUpRight size={16} />
-                          </IconButton>
-                        </Stack>
-                      </Stack>
-                    </React.Fragment>
-                  ))
-                )}
-              </Paper>
-            </Stack>
+            <HrOverview
+              key="tab-overview"
+              hires={newHires}
+              dashboard={dashboard}
+              isHr={Boolean(currentPersona.isHr)}
+              onOpenHire={openHire}
+              onConfirm={handleConfirmHireQuick}
+              onOpenTeam={(code) => {
+                setSelectedTeam(code);
+                setActiveTab("tasks");
+              }}
+              onImport={() => setImportOpen(true)}
+              onExport={handleExportCsv}
+            />
           )}
 
           {/* ==================== NEW HIRES TAB ==================== */}
@@ -1382,102 +800,19 @@ export default function OnboardingApp() {
 
               <Grid container spacing={2}>
                 {visibleHiresInOrder.map((h) => (
-                  <Grid size={{ xs: 12, md: 6, xl: 4 }} key={h.id}>
-                    <Paper
-                      variant="outlined"
-                      onClick={() => setSelectedHireId(h.id)}
-                      sx={{
-                        p: 2.75,
-                        borderRadius: "20px",
-                        cursor: "pointer",
-                        ...(h.status === "passed" && {
-                          borderColor: isDark ? "rgba(110,190,140,0.45)" : "#A9D3B6",
-                          borderWidth: 2,
-                        }),
-                        transition: "transform 200ms ease, border-color 200ms ease",
-                        "&:hover": {
-                          transform: "translateY(-2px)",
-                          borderColor: "rgba(200,155,60,0.4)",
-                        },
-                      }}
-                    >
-                      <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
-                        <Box>
-                          <Typography sx={{ fontSize: 15.5, fontWeight: 600 }}>
-                            {h.name}
-                          </Typography>
-                          <Typography sx={{ fontSize: 12.5, color: "text.secondary" }}>
-                            {h.position || "—"} · {h.orgUnit || "—"}
-                          </Typography>
-                        </Box>
-                        <HireStatusChip status={h.status} dark={isDark} />
-                      </Stack>
-
-                      <Stack direction="row" flexWrap="wrap" gap={0.75} sx={{ mt: 2 }}>
-                        {h.orgUnit && (
-                          <Chip size="small" label={h.orgUnit} sx={{ fontSize: 11 }} />
-                        )}
-                        <Chip
-                          size="small"
-                          label={
-                            h.status === "pending_confirmation"
-                              ? "รอ HR กำหนดวันเริ่มงาน"
-                              : `เริ่ม ${formatThaiDate(h.startDate)}`
-                          }
-                          sx={{ fontSize: 11 }}
-                        />
-                      </Stack>
-
-                      {h.status === "passed" ? (
-                        <Box sx={{ mt: 2 }}>
-                          <PassedBanner
-                            passedAt={h.passedAt}
-                            tasksLeft={(h.tasksTotal ?? 0) - (h.tasksDone ?? 0)}
-                            dark={isDark}
-                          />
-                        </Box>
-                      ) : (
-                        <Box sx={{ mt: 2 }}>
-                          <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.5, fontSize: 11.5 }}>
-                            <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>ความพร้อมวันแรก</Typography>
-                            <Typography className="tabular-nums" sx={{ fontSize: 11.5, fontWeight: 600 }}>
-                              {readinessText(h)}
-                            </Typography>
-                          </Stack>
-                          <LinearProgress
-                            variant="determinate"
-                            value={h.readinessPct ?? 0}
-                            sx={{
-                              height: 6,
-                              borderRadius: 99,
-                              "& .MuiLinearProgress-bar": {
-                                borderRadius: 99,
-                                background: isDark
-                                  ? "linear-gradient(90deg, #C89B3C, #F0D588)"
-                                  : "linear-gradient(90deg, #0D2545, #C89B3C)",
-                              },
-                            }}
-                          />
-                          <HireAttention hire={h} onOpen={(tab) => openHire(h.id, tab)} />
-                        </Box>
-                      )}
-
-                      {currentPersona.isHr && h.status === "pending_confirmation" && (
-                        <Button
-                          fullWidth
-                          size="small"
-                          variant="contained"
-                          sx={{ mt: 2 }}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setConfirmStartDate(h.startDate || addDaysIso(14));
-                            setConfirmingHire(h);
-                          }}
-                        >
-                          กำหนดวันเริ่มงาน &amp; สร้างแผนอัตโนมัติ
-                        </Button>
-                      )}
-                    </Paper>
+                  <Grid size={{ xs: 12, sm: 6, md: 4, lg: 3 }} key={h.id}>
+                    <HireCard
+                      hire={h}
+                      onOpen={(tab) => (tab ? openHire(h.id, tab) : setSelectedHireId(h.id))}
+                      onConfirm={
+                        currentPersona.isHr && h.status === "pending_confirmation"
+                          ? () => {
+                              setConfirmStartDate(h.startDate || addDaysIso(14));
+                              setConfirmingHire(h);
+                            }
+                          : undefined
+                      }
+                    />
                   </Grid>
                 ))}
               </Grid>
@@ -1548,6 +883,7 @@ export default function OnboardingApp() {
                   setCompletingMode("issue");
                   setCompletingTask(t);
                 }}
+                onAcknowledge={handleAcknowledge}
                 onOpenHireDetail={(hireId) => openHire(hireId, "tasks")}
               />
             </Stack>
@@ -1594,6 +930,7 @@ export default function OnboardingApp() {
           setCompletingMode("complete");
           setCompletingTask(t);
         }}
+        onAcknowledge={handleAcknowledge}
         onOpenTaskIssue={(t) => {
           setCompletingMode("issue");
           setCompletingTask(t);
@@ -1675,6 +1012,7 @@ export default function OnboardingApp() {
         issueOnly={Boolean(
           completingTask &&
             (Boolean(completingTask.lockReason) ||
+              needsAck(completingTask) ||
               !canCompleteTask(completingTask, currentPersona))
         )}
         onClose={() => setCompletingTask(null)}
@@ -1856,7 +1194,7 @@ export default function OnboardingApp() {
                 { id: "benefits", label: "สิทธิ์", icon: Gift },
               ] as const)
             : ([
-                { id: "overview", label: "Reports", icon: BarChart3 },
+                { id: "overview", label: "ภาพรวม", icon: BarChart3 },
                 { id: "new-hires", label: "พนักงาน", icon: Users },
                 { id: "tasks", label: "งานของฉัน", icon: CheckSquare },
                 { id: "notifications", label: "เตือน", icon: Bell },

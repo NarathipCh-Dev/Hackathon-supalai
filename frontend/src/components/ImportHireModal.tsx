@@ -127,7 +127,7 @@ export function ImportHireModal({ open, demoUser, onClose, onImported }: Props) 
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "นำเข้าข้อมูลไม่สำเร็จ");
       onImported(
-        "จำลอง Manpower ส่งพนักงานใหม่ 3 คน (ปาล์ม · บีม · ฟ้า) เรียบร้อย"
+        "จำลอง Manpower ส่งพนักงานใหม่ 3 คน (กิต · บีม · ฟ้า) เรียบร้อย"
       );
       onClose();
     } catch (err) {
@@ -229,7 +229,7 @@ export function ImportHireModal({ open, demoUser, onClose, onImported }: Props) 
           <Stack spacing={1.5} sx={{ mt: 2.5 }} className="animate-view-enter">
             {[
               {
-                name: "ปาล์ม ตัวอย่าง (EMP-DEMO-0001)",
+                name: "กิต ตัวอย่าง (EMP-DEMO-0001)",
                 desc: "ฝ่ายพัฒนาระบบ · อุปกรณ์พื้นฐาน 5 รายการ",
               },
               {
