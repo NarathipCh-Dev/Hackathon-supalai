@@ -39,7 +39,7 @@ echo "2) HR ยืนยัน + สร้างแผน"
 expect "กิต 18 งาน"  "$(Q "select onboarding.confirm_new_hire('$PALM','$HR',null,null,'$BUD')->>'tasks'")" 18
 expect "บีม (ไซต์ สัญญาจ้าง) เป็นแผนเร่ง" "$(Q "select onboarding.confirm_new_hire('$BEAM','$HR',null,null,null)->>'isUrgent'")" true
 expect "ฟ้า (ฝึกงาน) 14 งาน" "$(Q "select onboarding.confirm_new_hire('$FAH','$HR',null,null,null)->>'tasks'")" 14
-expect "บีมได้งาน PPE + จป. ไม่มีที่จอดรถ" "$(Q "select string_agg(code,',' order by code) from onboarding.tasks where new_hire_id='$BEAM' and code in ('GA_PPE','SAFETY_INDUCTION','GA_PARKING_DESK')")" "GA_PPE,SAFETY_INDUCTION"
+expect "บีมได้งาน PPE + จป. ที่จอดรถเหมือนทุกฝ่าย" "$(Q "select string_agg(code,',' order by code) from onboarding.tasks where new_hire_id='$BEAM' and code in ('GA_PPE','SAFETY_INDUCTION','GA_PARKING_DESK')")" "GA_PARKING_DESK,GA_PPE,SAFETY_INDUCTION"
 expect "ฟ้าไม่มีงานประเมินโปร" "$(Q "select count(*) from onboarding.tasks where new_hire_id='$FAH' and code='MGR_PROBATION_REVIEW'")" 0
 expect "งานที่รอ ไม่ครบกำหนดก่อนงานที่รอ" "$(Q "select count(*) from onboarding.task_dependencies d join onboarding.tasks a on a.id=d.task_id join onboarding.tasks b on b.id=d.depends_on_task_id where a.due_date < b.due_date")" 0
 expect "ไม่มีกำหนดส่งย้อนหลัง" "$(Q "select count(*) from onboarding.tasks where due_date < current_date")" 0
@@ -60,9 +60,9 @@ can(){ Q "select onboarding.can_complete_task(t, '$2') from onboarding.tasks t w
 DENY="ไม่ใช่งานในหน้าที่"
 expect_err "HR ปิดงาน IT ไม่ได้" "select onboarding.complete_task('$ACC','$HR','web','{\"companyEmail\":\"x@y.z\"}')" "$DENY"
 expect_err "ธุรการปิดงาน IT ไม่ได้" "select onboarding.complete_task('$ACC','$GA','web','{\"companyEmail\":\"x@y.z\"}')" "$DENY"
-expect_err "IT ปิดงานหัวหน้าไม่ได้" "select onboarding.complete_task('$(task $PALM MGR_PICK_BUDDY)','$IT','web',null)" "$DENY"
-expect_err "หัวหน้าทีมอื่นปิดงานหัวหน้าไม่ได้" "select onboarding.complete_task('$(task $BEAM MGR_PICK_BUDDY)','$MGR','web',null)" "$DENY"
-expect "หัวหน้าของน้องปิดงานหัวหน้าได้" "$(can $(task $BEAM MGR_PICK_BUDDY) $MSITE)" t
+expect_err "IT ปิดงานหัวหน้าไม่ได้" "select onboarding.complete_task('$(task $PALM MGR_CHECKIN_30)','$IT','web',null)" "$DENY"
+expect_err "หัวหน้าทีมอื่นปิดงานหัวหน้าไม่ได้" "select onboarding.complete_task('$(task $BEAM MGR_CHECKIN_30)','$MGR','web',null)" "$DENY"
+expect "หัวหน้าของน้องปิดงานหัวหน้าได้" "$(can $(task $BEAM MGR_CHECKIN_30) $MSITE)" t
 expect "Buddy ปิดงาน Buddy ได้" "$(can $(task $PALM BUDDY_HELLO) $BUD)" t
 expect "ยังไม่มี Buddy หัวหน้าทำแทน" "$(can $(task $BEAM BUDDY_HELLO) $MSITE)" t
 expect "งานน้องใหม่ HR ตรวจรับแทน" "$(can $(task $PALM NH_UPLOAD_DOCS) $HR)" t
@@ -163,11 +163,17 @@ Q "select onboarding.request_parking('$PALM','กข 1234')" >/dev/null
 Q "$(sd PARKING 1)" >/dev/null; Q "$(rv PARKING $HR true '')" >/dev/null
 expect "HR อนุมัติ -> ธุรการได้งานเตรียมที่จอด" "$(Q "select title_th||'/'||blocks_day1 from onboarding.tasks where new_hire_id='$PALM' and code='GA_PARKING'")" "เตรียมที่จอดรถ + บัตรจอดรถ (ทะเบียน กข 1234)/true"
 
+BPARK=$(task $BEAM GA_PARKING_DESK)
+Q "select onboarding.request_parking('$BEAM','ขค 99')" >/dev/null
+Q "select onboarding.submit_document('$BEAM','PARKING','k-park','p.jpg','image/jpeg',100,'$SHA')" >/dev/null
+Q "select onboarding.review_document('$BEAM','PARKING','$HR',true,'')" >/dev/null
+expect "งานที่จอดรถเดิมยังเปิด -> ใส่ทะเบียน ไม่แจกงานซ้ำ" "$(Q "select string_agg(title_th,',') from onboarding.tasks where new_hire_id='$BEAM' and code like 'GA_PARKING%'")" "บัตรจอดรถ + ที่จอดรถ (ทะเบียน ขค 99)"
+
 echo "3.3) HR แก้แผน"
-BUDT=$(task $PALM MGR_PICK_BUDDY)
+BUDT=$(task $PALM MGR_CHECKIN_30)
 expect_err "IT แก้แผนไม่ได้" "select onboarding.edit_task('$BUDT','$IT','x',current_date)" "เฉพาะ HR"
 expect_err "กำหนดย้อนหลังไม่ได้" "select onboarding.edit_task('$BUDT','$HR','x',current_date-1)" "ย้อนหลังไม่ได้"
-expect_err "ห้ามเลื่อนเลยงานที่รออยู่" "select onboarding.edit_task('$BUDT','$HR','x',current_date+60)" "งานที่รออยู่ก่อน"
+expect_err "ห้ามเลื่อนเลยงานที่รออยู่" "select onboarding.edit_task('$(task $BEAM IT_CREATE_ACCOUNT)','$HR','x',current_date+60)" "งานที่รออยู่ก่อน"
 expect_err "วันประเมินแก้ไม่ได้" "select onboarding.edit_task('$(task $PALM MGR_PROBATION_REVIEW)','$HR','x',current_date+5)" "วันครบทดลองงาน"
 expect "แก้ชื่องานได้" "$(Q "select onboarding.edit_task(id,'$HR','ชื่อใหม่',due_date)->>'title' from onboarding.tasks where id='$BUDT'")" "ชื่อใหม่"
 NEWT=$(Q "select onboarding.add_plan_task('$PALM','$HR',null,'ขอสิทธิ์ระบบบัญชี','MANAGER',current_date+3,false,null)->>'id'")
