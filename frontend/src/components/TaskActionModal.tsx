@@ -18,6 +18,7 @@ import {
 import { X, CheckCircle2, Copy, Check, ExternalLink } from "lucide-react";
 import { api } from "@/lib/api";
 import { buildEvidence, evidenceField } from "@/lib/evidence";
+import { issueOwnerName } from "@/lib/taskAccess";
 import type { OnboardingTask } from "@/lib/types";
 import { LiquidSegmentedControl } from "@/components/LiquidSegmentedControl";
 
@@ -26,12 +27,14 @@ interface CompleteModalProps {
   demoUser: string;
   /** HR ดูงานของฝ่ายอื่น หรือยังไม่รับทราบงาน: แจ้งปัญหาได้ แต่ปิดงานไม่ได้ */
   issueOnly?: boolean;
+  /** ผู้แจ้งไม่ใช่เจ้าของงาน: เรื่องจะถูกส่งให้เจ้าของงานแก้ */
+  toOwner?: boolean;
   /** ล็อกโหมดหน้าต่างเป็นทำเสร็จหรือแจ้งปัญหาอย่างเดียว (ไม่แสดงแถบสลับ) */
-  lockedMode?: "complete" | "issue";
+  lockedMode?: "complete" | "issue" | "resolve";
   onClose: () => void;
   onDone: (
     message: string,
-    patch: { taskId: string; status: "done" | "blocked"; openIssue: string | null }
+    patch: { taskId: string; status: "done" | "blocked" | "in_progress"; openIssue: string | null; task?: Partial<OnboardingTask> }
   ) => void;
 }
 
@@ -39,6 +42,7 @@ export function CompleteTaskModal({
   task,
   demoUser,
   issueOnly = false,
+  toOwner = false,
   lockedMode,
   onClose,
   onDone,
@@ -46,11 +50,11 @@ export function CompleteTaskModal({
   const [cachedTask, setCachedTask] = useState<OnboardingTask | null>(task);
   const [fieldValue, setFieldValue] = useState("");
   const [issueText, setIssueText] = useState("");
-  const [mode, setMode] = useState<"complete" | "issue">("complete");
+  const [mode, setMode] = useState<"complete" | "issue" | "resolve">("complete");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const effectiveLocked = issueOnly ? "issue" : lockedMode;
+  const effectiveLocked = lockedMode === "resolve" ? "resolve" : issueOnly ? "issue" : lockedMode;
 
   useEffect(() => {
     if (task) {
@@ -78,10 +82,18 @@ export function CompleteTaskModal({
           status: "done",
           openIssue: null,
         });
+      } else if (mode === "resolve") {
+        const res = await api.resolveTaskIssue(demoUser, activeTask.id, issueText.trim());
+        onDone(`บันทึกการแก้ไขแล้ว แจ้ง HR ให้ทราบแล้ว`, {
+          taskId: activeTask.id,
+          status: "in_progress",
+          openIssue: null,
+          task: res,
+        });
       } else {
         const issue = issueText.trim() || "ติดปัญหาในการดำเนินการ";
         await api.reportTaskIssue(demoUser, activeTask.id, issue);
-        onDone(`แจ้งปัญหาในงาน "${activeTask.title}" แล้ว`, {
+        onDone(toOwner ? `ส่งเรื่องให้${issueOwnerName(activeTask)}แล้ว` : `แจ้งปัญหาในงาน "${activeTask.title}" แล้ว`, {
           taskId: activeTask.id,
           status: "blocked",
           openIssue: issue,
@@ -114,7 +126,7 @@ export function CompleteTaskModal({
             </Typography>
             <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
               {activeTask?.newHire ? `${activeTask.newHire} · ` : ""}
-              {activeTask?.team || activeTask?.ownerType}
+              {activeTask && issueOwnerName(activeTask)}
             </Typography>
           </Box>
           <IconButton size="small" onClick={onClose}>
@@ -146,6 +158,15 @@ export function CompleteTaskModal({
         )}
 
         <Box component="form" onSubmit={handleSubmit} sx={{ mt: 2.5 }}>
+          {mode !== "complete" && (
+            <Typography sx={{ mb: 2, fontSize: 13.5, color: "text.secondary" }}>
+              {mode === "resolve"
+                ? `ปัญหา: ${activeTask?.issue?.body ?? activeTask?.openIssue ?? "-"}`
+                : toOwner && activeTask
+                ? `${issueOwnerName(activeTask)}จะได้รับแจ้งและเป็นผู้แก้ไข`
+                : "HR จะได้รับแจ้งเพื่อช่วยประสานงาน"}
+            </Typography>
+          )}
           {mode === "complete" ? (
             <TextField
               fullWidth
@@ -165,8 +186,8 @@ export function CompleteTaskModal({
               multiline
               rows={3}
               required
-              label="รายละเอียดปัญหาที่พบ"
-              placeholder="เช่น โน้ตบุ๊กหมดสต็อก รอจัดส่งเพิ่ม 2 วัน"
+              label={mode === "resolve" ? "วิธีแก้ไข" : "รายละเอียดปัญหาที่พบ"}
+              placeholder={mode === "resolve" ? "เช่น ใช้เครื่องสำรองให้ก่อน เครื่องใหม่มา 5 ม.ค." : "เช่น โน้ตบุ๊กหมดสต็อก รอจัดส่งเพิ่ม 2 วัน"}
               value={issueText}
               onChange={(e) => setIssueText(e.target.value)}
             />
@@ -177,7 +198,7 @@ export function CompleteTaskModal({
             fullWidth
             size="large"
             variant="contained"
-            color={mode === "complete" ? "primary" : "error"}
+            color={mode === "issue" ? "error" : "primary"}
             disabled={busy}
             startIcon={<CheckCircle2 size={16} />}
             sx={{ mt: 2.5, py: 1.25 }}
@@ -186,6 +207,10 @@ export function CompleteTaskModal({
               ? "กำลังบันทึก..."
               : mode === "complete"
               ? "ยืนยันทำเสร็จ"
+              : mode === "resolve"
+              ? "ยืนยันว่าแก้ไขแล้ว"
+              : toOwner && activeTask
+              ? `ส่งเรื่องให้${issueOwnerName(activeTask)}`
               : "ส่งแจ้งปัญหา"}
           </Button>
         </Box>

@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Box, Button, ButtonBase, Paper, Stack, Typography, useTheme } from "@mui/material";
 import { AlarmClock, Award, CalendarClock, Download, Inbox, Plus, UserCheck, type LucideIcon } from "lucide-react";
 import { addDaysIso, formatThaiDate } from "@/lib/api";
+import { issueOwnerName } from "@/lib/taskAccess";
 import { AMBER, BLUE, ROSE, type Tone } from "@/lib/tones";
 import { TEAM_CODES, type DashboardData, type HireFocus, type NewHireSummary } from "@/lib/types";
 
@@ -82,7 +83,7 @@ export function HrOverview({
             kind: "งานติดปัญหา",
             tone: ROSE,
             name: h.name,
-            detail: h.openIssues[0].title + (h.openIssues.length > 1 ? ` และอีก ${h.openIssues.length - 1} งาน` : ""),
+            detail: `${h.openIssues[0].received ? "กำลังแก้ไข" : `รอ${issueOwnerName({ team: h.openIssues[0].team ?? null, ownerType: h.openIssues[0].ownerType ?? "team" })}รับเรื่อง`} · ${h.openIssues[0].title}${h.openIssues.length > 1 ? ` และอีก ${h.openIssues.length - 1} งาน` : ""}`,
             run: () => onOpenHire(h.id, "tasks"),
           }]
         : []
