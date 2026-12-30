@@ -60,6 +60,9 @@ export interface NewHireSummary {
   dbVersion?: number;
 }
 
+/** online = อัปโหลดอย่างเดียว, copy_then_original = อัปโหลดสำเนาแล้วนำตัวจริงมา, onsite = เซ็นตัวจริงวันเริ่มงาน */
+export type DocumentMode = "online" | "copy_then_original" | "onsite";
+
 export interface OnboardingTask {
   id: string;
   code: string;
@@ -85,6 +88,9 @@ export interface OnboardingTask {
   openIssue: string | null;
   /** เหตุผลที่ยังกดทำเสร็จไม่ได้ (null = กดได้) */
   lockReason?: string | null;
+  /** เจ้าของงานกดรับทราบเมื่อไร (null = ยังไม่รับทราบ, ไม่มีค่า = ฐานข้อมูลรุ่นเก่า) */
+  acknowledgedAt?: string | null;
+  acknowledgedBy?: string | null;
   newHireId?: string;
   newHire?: string;
   startDate?: string;
@@ -151,7 +157,12 @@ export interface NewHireDetail {
     dueDate: string | null;
     rejectReason: string | null;
     fileName?: string | null;
+    mode?: DocumentMode;
+    /** false = น้องขอเพิ่มเอง เช่น ที่จอดรถ */
+    required?: boolean;
+    originalReceivedAt?: string | null;
   }> | null;
+  vehiclePlate?: string | null;
   benefits: Array<{
     code: string;
     name: string;
@@ -182,7 +193,7 @@ export interface PulseResponseItem {
 }
 
 /** รุ่นของ db/03_functions.sql ที่หน้าเว็บนี้ต้องใช้ */
-export const DB_VERSION = 18;
+export const DB_VERSION = 19;
 
 /** ความเคลื่อนไหวล่าสุดในพอร์ทัลของน้องใหม่ */
 export interface PortalActivity {
@@ -201,6 +212,7 @@ export interface PortalHomeData {
   daysToStart: number;
   status: string;
   manager: string | null;
+  managerContact?: { email: string | null; phone: string | null } | null;
   buddy: string | null;
   day1: {
     arrivalTime: string | null;
@@ -232,7 +244,13 @@ export interface PortalHomeData {
     dueDate: string | null;
     rejectReason: string | null;
     fileName?: string | null;
+    mode?: DocumentMode;
+    originalReceivedAt?: string | null;
   }> | null;
+  /** ส่งออนไลน์ไม่ได้ ต้องเซ็นตัวจริงวันเริ่มงาน */
+  onsiteDocuments?: Array<{ code: string; name: string; done: boolean; dueDate: string }> | null;
+  /** ขอที่จอดรถ (ไม่บังคับ) */
+  parking?: { status: string; plate: string | null; rejectReason: string | null; ready: boolean } | null;
   benefits: Array<{
     name: string;
     status: string;

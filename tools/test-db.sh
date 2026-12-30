@@ -43,7 +43,7 @@ expect "บีมได้งาน PPE + จป. ไม่มีที่จอ
 expect "ฟ้าไม่มีงานประเมินโปร" "$(Q "select count(*) from onboarding.tasks where new_hire_id='$FAH' and code='MGR_PROBATION_REVIEW'")" 0
 expect "งานที่รอ ไม่ครบกำหนดก่อนงานที่รอ" "$(Q "select count(*) from onboarding.task_dependencies d join onboarding.tasks a on a.id=d.task_id join onboarding.tasks b on b.id=d.depends_on_task_id where a.due_date < b.due_date")" 0
 expect "ไม่มีกำหนดส่งย้อนหลัง" "$(Q "select count(*) from onboarding.tasks where due_date < current_date")" 0
-expect "เอกสาร 8 รายการต่อคน" "$(Q "select count(*) from onboarding.new_hire_documents where new_hire_id='$PALM'")" 8
+expect "เอกสารต้องอัปโหลด 7 + เซ็นวันเริ่มงาน 1" "$(Q "select docs_total||'+'||jsonb_array_length(onboarding.api_portal_home(id)->'onsiteDocuments') from onboarding.v_new_hire_overview where id='$PALM'")" 7+1
 expect "ประกันกลุ่มของฟ้า = ไม่มีสิทธิ์" "$(Q "select nb.status from onboarding.new_hire_benefits nb join onboarding.benefit_types b on b.id=nb.benefit_type_id where nb.new_hire_id='$FAH' and b.code='GROUP_INSURANCE'")" not_eligible
 expect_err "ยืนยันซ้ำไม่ได้" "select onboarding.confirm_new_hire('$PALM','$HR',null,null,null)" "ยืนยันได้เฉพาะ"
 
@@ -67,6 +67,13 @@ expect_err "ธุรการสร้างลิงก์งาน IT ไม�
 expect_err "ธุรการแจ้งปัญหางาน IT ไม่ได้" "select onboarding.report_task_issue('$ACC','$GA','x')" "ผู้รับผิดชอบงานหรือ HR"
 Q "select onboarding.create_action_link('$ACC','$HR','complete')" >/dev/null
 expect "ลิงก์ที่ HR สร้างผูกกับหัวหน้า IT" "$(Q "select user_id from onboarding.action_links where task_id='$ACC'")" "$ITLEAD"
+ack(){ Q "select onboarding.acknowledge_task('$1','$2')->>'acknowledgedBy'"; }
+expect_err "ปิดงานก่อนรับทราบไม่ได้" "select onboarding.complete_task('$ACC','$IT','web','{\"companyEmail\":\"x@y.z\"}')" "ต้องกดรับทราบงานก่อน"
+expect_err "HR รับทราบแทน IT ไม่ได้" "select onboarding.acknowledge_task('$ACC','$HR')" "รับทราบแทนไม่ได้"
+expect "IT รับทราบงาน บอกได้ว่าใครรับ" "$(ack $ACC $IT)" "พี่เอ็ม (IT)"
+expect "รับทราบแล้วเป็นกำลังทำ" "$(Q "select status from onboarding.tasks where id='$ACC'")" in_progress
+expect "กดซ้ำชื่อคนแรกไม่เปลี่ยน" "$(ack $ACC $ITLEAD)" "พี่เอ็ม (IT)"
+ack $LAPTOP $IT >/dev/null
 expect_err "ทำงานที่ต้องรอก่อนไม่ได้" "select onboarding.complete_task('$LAPTOP','$IT','web','{\"serial\":\"X\"}')" "ต้องทำงานนี้ให้เสร็จก่อน"
 expect_err "งานต้องแนบหลักฐาน" "select onboarding.complete_task('$ACC','$IT','web',null)" "ต้องแนบหลักฐาน"
 expect "IT สร้างบัญชีเสร็จ" "$(Q "select onboarding.complete_task('$ACC','$IT','web','{\"companyEmail\":\"kit.s@company.example\"}')->>'status'")" done
@@ -117,14 +124,41 @@ expect "ให้ส่งใหม่" "$(Q "$(rv ID_CARD $HR false 'ภาพ�
 expect "ตรวจแล้วแจ้งเตือนปิดเอง" "$(nt $HR "x->>'template'='DOC_SUBMITTED' and (x->>'open')::bool")" 0
 expect "น้องเห็นเหตุผล" "$(Q "select x->>'rejectReason' from jsonb_array_elements(onboarding.api_portal_home('$PALM')->'documents') x where x->>'code'='ID_CARD'")" "ภาพไม่ชัด"
 expect "ส่งใหม่เป็นรุ่นที่ 2" "$(Q "$(sd ID_CARD 2)->>'version'")" 2
-for c in CONTRACT PHOTO HOUSE_REG EDUCATION BANK_BOOK MEDICAL_CERT TAX_LY01; do Q "$(sd $c 1)" >/dev/null; Q "$(rv $c $HR true '')" >/dev/null; done
+for c in PHOTO HOUSE_REG EDUCATION BANK_BOOK MEDICAL_CERT TAX_LY01; do Q "$(sd $c 1)" >/dev/null; Q "$(rv $c $HR true '')" >/dev/null; done
+expect_err "สัญญาจ้างส่งออนไลน์ไม่ได้" "$(sd CONTRACT 1)" "ต้องเซ็นตัวจริงกับ HR"
+expect_err "IT รับเอกสารตัวจริงไม่ได้" "select onboarding.receive_original('$PALM','CONTRACT','$IT')" "เฉพาะ HR"
+expect_err "เอกสารออนไลน์ไม่ต้องใช้ตัวจริง" "select onboarding.receive_original('$PALM','BANK_BOOK','$HR')" "ไม่ต้องใช้ตัวจริง"
 expect "ยังไม่ครบ งานยังเปิด" "$(Q "select status from onboarding.tasks where id='$(task $PALM NH_UPLOAD_DOCS)'")" pending
 expect "ครบทุกใบ ปิดงานอัปโหลดเอกสารให้เอง" "$(Q "$(rv ID_CARD $HR true '')->>'taskClosed'")" true
 expect_err "ผ่านแล้วส่งซ้ำไม่ได้" "$(sd ID_CARD 3)" "ตรวจผ่านแล้ว"
 
+expect "ครบโดยไม่ต้องรอสัญญาที่เซ็นวันเริ่มงาน" "$(Q "select status from onboarding.new_hire_documents d join onboarding.document_types t on t.id=d.document_type_id where d.new_hire_id='$PALM' and t.code='CONTRACT'")" not_submitted
+Q "select onboarding.receive_original('$PALM','CONTRACT','$HR')" >/dev/null
+expect "เซ็นตัวจริงแล้ว สัญญาผ่าน" "$(Q "select (x->>'done') from jsonb_array_elements(onboarding.api_portal_home('$PALM')->'onsiteDocuments') x")" true
+
+echo "3.2) ขอที่จอดรถ (ไม่บังคับ)"
+expect "ไม่ขอก็ไม่นับว่าค้าง" "$(Q "select docs_ok||'/'||docs_total from onboarding.v_new_hire_overview where id='$PALM'")" 7/7
+expect_err "ต้องกรอกทะเบียนรถก่อน" "$(sd PARKING 1)" "กรอกทะเบียนรถ"
+Q "select onboarding.request_parking('$PALM','กข 1234')" >/dev/null
+Q "$(sd PARKING 1)" >/dev/null; Q "$(rv PARKING $HR true '')" >/dev/null
+expect "HR อนุมัติ -> ธุรการได้งานเตรียมที่จอด" "$(Q "select title_th||'/'||blocks_day1 from onboarding.tasks where new_hire_id='$PALM' and code='GA_PARKING'")" "เตรียมที่จอดรถ + บัตรจอดรถ (ทะเบียน กข 1234)/true"
+
+echo "3.3) HR แก้แผน"
+BUDT=$(task $PALM MGR_PICK_BUDDY)
+expect_err "IT แก้แผนไม่ได้" "select onboarding.edit_task('$BUDT','$IT','x',current_date)" "เฉพาะ HR"
+expect_err "กำหนดย้อนหลังไม่ได้" "select onboarding.edit_task('$BUDT','$HR','x',current_date-1)" "ย้อนหลังไม่ได้"
+expect_err "ห้ามเลื่อนเลยงานที่รออยู่" "select onboarding.edit_task('$BUDT','$HR','x',current_date+60)" "งานที่รออยู่ก่อน"
+expect_err "วันประเมินแก้ไม่ได้" "select onboarding.edit_task('$(task $PALM MGR_PROBATION_REVIEW)','$HR','x',current_date+5)" "วันครบทดลองงาน"
+expect "แก้ชื่องานได้" "$(Q "select onboarding.edit_task(id,'$HR','ชื่อใหม่',due_date)->>'title' from onboarding.tasks where id='$BUDT'")" "ชื่อใหม่"
+NEWT=$(Q "select onboarding.add_plan_task('$PALM','$HR',null,'ขอสิทธิ์ระบบบัญชี','MANAGER',current_date+3,false,null)->>'id'")
+expect "งานที่เพิ่มเป็นของหัวหน้า" "$(can $NEWT $MGR)" t
+expect_err "ฝ่ายไม่ถูกต้อง" "select onboarding.add_plan_task('$PALM','$HR',null,'x','XX',current_date+3,false,null)" "ไม่พบฝ่าย"
+Q "select onboarding.skip_task('$NEWT','$HR','ไม่ใช้แล้ว')" >/dev/null
+expect "เอางานออกแล้วประวัติยังอยู่" "$(Q "select status||'/'||skip_reason from onboarding.tasks where id='$NEWT'")" "skipped/ไม่ใช้แล้ว"
+
 echo "4) เลื่อนวันเริ่มงาน"
 OLD=$(Q "select due_date from onboarding.tasks where id='$BADGE'")
-expect "เลื่อน +7 วัน งานเลื่อนตาม" "$(Q "select onboarding.change_start_date('$PALM', (select start_date+7 from onboarding.new_hires where id='$PALM'),'manual','$HR','น้องขอเลื่อน')")" 14
+expect "เลื่อน +7 วัน งานเลื่อนตาม" "$(Q "select onboarding.change_start_date('$PALM', (select start_date+7 from onboarding.new_hires where id='$PALM'),'manual','$HR','น้องขอเลื่อน')")" 15
 expect "กำหนดส่งเลื่อน 7 วัน" "$(Q "select due_date - '$OLD'::date from onboarding.tasks where id='$BADGE'")" 7
 expect "งานที่เสร็จแล้วไม่เลื่อน" "$(Q "select count(*) from onboarding.task_events e where e.task_id='$ACC' and event_type='rescheduled'")" 0
 r=$(send start_date.changed k-beam-move "{\"employeeId\":\"EMP-DEMO-0002\",\"startDate\":\"$(date -d '+9 days' +%F)\",\"reason\":\"ไซต์เลื่อน\"}")
@@ -145,6 +179,7 @@ N=$(Q "select jsonb_array_length(onboarding.claim_notifications(500))")
 
 echo "6) ประเมินทดลองงาน + ส่งกลับ Manpower"
 MSITE=$(Q "select id from onboarding.staff_users where email='manager.site@demo.local'")
+ack $(task $BEAM MGR_CHECKIN_30) $MSITE >/dev/null
 expect "เริ่มงานแล้ว Check-in ได้" "$(Q "select onboarding.complete_task('$(task $BEAM MGR_CHECKIN_30)','$MSITE','web','{\"note\":\"ปรับตัวได้ดี\"}')->>'status'")" done
 P4='{"GOALS":4,"LEARNING":4,"TEAMWORK":4,"DISCIPLINE":4}'
 expect "ข้ามวันแล้วระบบจำวันที่จำลอง" "$(Q "select onboarding.app_today() = current_date + 14")" t
@@ -199,7 +234,7 @@ expect "พอร์ทัลไม่เห็น Check-in และงาน�
 expect "พอร์ทัลเห็นว่าผ่านทดลองงาน" "$(act $BEAM "x->>'kind'='status_passed'")" 1
 expect "งานที่ข้ามไม่ค้างเป็นกำลังเตรียม" "$(Q "select count(*) from jsonb_array_elements(onboarding.api_portal_home('$PALM')->'preparedForYou') x where x->>'title' like 'ที่จอดรถ%'")" 0
 expect "รายชื่อมีรหัสพนักงาน (ใช้เปิดพอร์ทัล)" "$(Q "select x->>'employeeId' from jsonb_array_elements(onboarding.api_new_hires(null)) x where x->>'id'='$PALM'")" "EMP-DEMO-0001"
-expect "รายชื่อบอกงานเสร็จ/งานทั้งหมด" "$(Q "select (x->>'tasksDone')||'/'||(x->>'tasksTotal') from jsonb_array_elements(onboarding.api_new_hires(null)) x where x->>'id'='$PALM'")" "4/18"
+expect "รายชื่อบอกงานเสร็จ/งานทั้งหมด" "$(Q "select (x->>'tasksDone')||'/'||(x->>'tasksTotal') from jsonb_array_elements(onboarding.api_new_hires(null)) x where x->>'id'='$PALM'")" "5/20"
 for q in "api_new_hires(null)" "api_new_hire_detail('$PALM')" "api_team_tasks('IT',false)" "api_my_tasks('$MGR')" "api_dashboard()" "api_portal_home('$PALM')" "api_notifications(5)" "staff_by_email('hr@demo.local')"; do
   out=$(Q "select onboarding.$q")
   echo "$out" | jq -e . >/dev/null && [ "$out" != "null" ] && ok "$q" || bad "$q" "$out"

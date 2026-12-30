@@ -71,6 +71,15 @@ public static class DocumentEndpoints
             return await db.JsonResultAsync("select onboarding.review_document(@id, @code, @by, @ok, @reason)", ct,
                 ("id", id), ("code", code), ("by", user.Id), ("ok", body.Approve), ("reason", body.Reason ?? ""));
         });
+
+        // HR ได้รับเอกสารตัวจริง (หรือน้องเซ็นสัญญาตัวจริงแล้ว)
+        api.MapPost("/new-hires/{id:guid}/documents/{code}/original", async (Guid id, string code,
+            HttpContext ctx, CurrentUser me, Db db, CancellationToken ct) =>
+        {
+            var user = await me.RequireAsync(ctx, ct, "HR");
+            return await db.JsonResultAsync("select onboarding.receive_original(@id, @code, @by)", ct,
+                ("id", id), ("code", code), ("by", user.Id));
+        });
     }
 
     private static string Root(IConfiguration config) =>

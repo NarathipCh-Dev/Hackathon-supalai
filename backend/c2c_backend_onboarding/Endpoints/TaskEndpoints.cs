@@ -12,6 +12,9 @@ public static class TaskEndpoints
     public sealed record ReasonBody(string? Reason);
     public sealed record IssueBody(string? Body);
     public sealed record LinkBody(string? Action);
+    public sealed record LinkAckBody(Guid? ActorId);
+    public sealed record EditTaskBody(string? Title, DateOnly? DueDate);
+    public sealed record AddTaskBody(string? Title, string? Owner, DateOnly? DueDate, bool? BlocksDay1);
 
     public static void MapTaskEndpoints(this RouteGroupBuilder api)
     {
@@ -42,6 +45,32 @@ public static class TaskEndpoints
             var user = await me.RequireAsync(ctx, ct);
             return await db.JsonResultAsync("select onboarding.complete_task(@id, @by, 'web', @evidence::jsonb)", ct,
                 ("id", id), ("by", user.Id), ("evidence", EvidenceJson(body.Evidence)));
+        });
+
+        // ฝ่ายที่ได้รับงานกดรับทราบก่อน จึงจะปิดงานได้
+        api.MapPost("/tasks/{id:guid}/acknowledge", async (Guid id, HttpContext ctx, CurrentUser me, Db db, CancellationToken ct) =>
+        {
+            var user = await me.RequireAsync(ctx, ct);
+            return await db.JsonResultAsync("select onboarding.acknowledge_task(@id, @by)", ct, ("id", id), ("by", user.Id));
+        });
+
+        // HR แก้แผนรายคน: แก้งาน / เพิ่มงาน (เอาออกใช้ /skip)
+        api.MapPost("/tasks/{id:guid}/edit", async (Guid id, EditTaskBody body, HttpContext ctx, CurrentUser me,
+            Db db, CancellationToken ct) =>
+        {
+            var user = await me.RequireAsync(ctx, ct, "HR");
+            return await db.JsonResultAsync("select onboarding.edit_task(@id, @by, @title, @due::date)", ct,
+                ("id", id), ("by", user.Id), ("title", body.Title), ("due", body.DueDate));
+        });
+
+        api.MapPost("/new-hires/{id:guid}/tasks", async (Guid id, AddTaskBody body, HttpContext ctx, CurrentUser me,
+            Db db, CancellationToken ct) =>
+        {
+            var user = await me.RequireAsync(ctx, ct, "HR");
+            return await db.JsonResultAsync(
+                "select onboarding.add_plan_task(@id, @by, null, @title, @owner, @due::date, @day1, null)", ct,
+                ("id", id), ("by", user.Id), ("title", body.Title), ("owner", body.Owner), ("due", body.DueDate),
+                ("day1", body.BlocksDay1 ?? false));
         });
 
         api.MapPost("/tasks/{id:guid}/skip", async (Guid id, ReasonBody body, HttpContext ctx, CurrentUser me,
@@ -80,6 +109,10 @@ public static class TaskEndpoints
         api.MapPost("/action-links/{token}/complete", (string token, LinkCompleteBody body, Db db, CancellationToken ct) =>
             db.JsonResultAsync("select onboarding.use_action_link(@token, 'complete', @evidence::jsonb, null, @actor::uuid)", ct,
                 ("token", token), ("evidence", EvidenceJson(body.Evidence)), ("actor", body.ActorId)));
+
+        api.MapPost("/action-links/{token}/acknowledge", (string token, LinkAckBody body, Db db, CancellationToken ct) =>
+            db.JsonResultAsync("select onboarding.use_action_link(@token, 'acknowledge', null, null, @actor::uuid)", ct,
+                ("token", token), ("actor", body.ActorId)));
 
         api.MapPost("/action-links/{token}/issue", (string token, LinkIssueBody body, Db db, CancellationToken ct) =>
             db.JsonResultAsync("select onboarding.use_action_link(@token, 'report_issue', null, @body, @actor::uuid)", ct,
