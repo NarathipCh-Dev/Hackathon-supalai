@@ -2,7 +2,7 @@
 
 import React, { useRef, useState } from "react";
 import { Alert, Box, Button, Collapse, Paper, Stack, TextField, Typography, type SxProps, type Theme } from "@mui/material";
-import { Car, FileSignature, LifeBuoy, Mail, Phone } from "lucide-react";
+import { Car, CheckCircle2, Circle, FileSignature, LifeBuoy, Mail, Phone } from "lucide-react";
 import { DocStatusChip } from "@/components/DocStatusChip";
 import { formatThaiDate } from "@/lib/api";
 import type { PortalHomeData } from "@/lib/types";
@@ -61,31 +61,52 @@ export function ContactManagerCard({ data, dark, cardSx }: { data: PortalHomeDat
   );
 }
 
-/** เอกสารที่ส่งออนไลน์ไม่ได้ + ตัวจริงที่ต้องนำมาวันเริ่มงาน */
-export function BringOriginalsCard({ data, dark, cardSx }: { data: PortalHomeData } & PortalLook) {
+/** เอกสารฉบับจริงที่ต้องนำมาในวันเริ่มงาน แยกเป็นที่ต้องลงนาม กับที่อัปโหลดสำเนาไว้ก่อน (wide = หน้าเว็บจอคอม) */
+export function BringOriginalsCard({ data, dark, cardSx, wide = false }: { data: PortalHomeData; wide?: boolean } & PortalLook) {
   const c = colors(dark);
   const onsite = data.onsiteDocuments ?? [];
   const copies = (data.documents ?? []).filter((d) => d.mode === "copy_then_original");
   if (!onsite.length && !copies.length) return null;
-  const row = (key: string, name: string, note: string, done: boolean) => (
-    <Stack key={key} direction="row" justifyContent="space-between" alignItems="baseline" spacing={1.5}>
-      <Typography sx={{ fontSize: 13, fontWeight: 600, color: c.strong }}>{name}</Typography>
-      <Typography sx={{ fontSize: 12, flexShrink: 0, color: done ? (dark ? "#A9DDBB" : "#2F6B45") : c.gold }}>
-        {done ? "HR ได้รับแล้ว" : note}
-      </Typography>
-    </Stack>
-  );
+  const size = wide ? 15 : 13.5;
+  const group = (title: string, items: Array<{ key: string; name: string; done: boolean }>) =>
+    items.length > 0 && (
+      <Box>
+        <Typography sx={{ fontSize: wide ? 13.5 : 12.5, fontWeight: 600, color: c.gold }}>{title}</Typography>
+        <Box
+          component="ul"
+          sx={{ m: 0, mt: 0.75, p: 0, listStyle: "none", display: "grid", columnGap: 3, rowGap: 0.75, gridTemplateColumns: wide ? { xs: "1fr", sm: "1fr 1fr" } : "1fr" }}
+        >
+          {items.map((d) => (
+            <Stack key={d.key} component="li" direction="row" spacing={1} alignItems="flex-start">
+              <Box sx={{ display: "flex", flexShrink: 0, pt: "3px", color: d.done ? (dark ? "#A9DDBB" : "#2F6B45") : "#C89B3C" }}>
+                {d.done ? <CheckCircle2 size={size + 1} /> : <Circle size={size + 1} />}
+              </Box>
+              <Typography sx={{ fontSize: size, color: c.strong }}>
+                {d.name}
+                {d.done && <Box component="span" sx={{ fontSize: size - 2, color: c.muted }}> (ได้รับแล้ว)</Box>}
+              </Typography>
+            </Stack>
+          ))}
+        </Box>
+      </Box>
+    );
   return (
-    <Paper variant="outlined" sx={{ ...cardBase, ...(cardSx as object) }}>
-      <Stack direction="row" spacing={1.25} alignItems="flex-start">
-        <FileSignature size={20} color="#C89B3C" style={{ flexShrink: 0, marginTop: 2 }} />
+    <Paper variant="outlined" sx={{ ...cardBase, ...(wide && { p: 3, borderRadius: "24px" }), ...(cardSx as object) }}>
+      <Stack direction="row" spacing={1.5} alignItems="flex-start">
+        <FileSignature size={wide ? 24 : 20} color="#C89B3C" style={{ flexShrink: 0, marginTop: 2 }} />
         <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography sx={{ fontSize: 14, fontWeight: 700, color: c.strong }}>
-            นำตัวจริงมาวันเริ่มงาน {formatThaiDate(data.startDate)}
+          <Typography sx={{ fontSize: wide ? 18 : 15, fontWeight: 700, lineHeight: 1.4, color: c.strong }}>
+            เอกสารฉบับจริงที่ต้องนำมาในวันเริ่มงาน
           </Typography>
-          <Stack spacing={0.85} sx={{ mt: 1.25 }}>
-            {onsite.map((d) => row(d.code, d.name, "ส่งออนไลน์ไม่ได้ เซ็นที่ HR", d.done))}
-            {copies.map((d) => row(d.code ?? d.name, d.name, "อัปโหลดสำเนาก่อน", Boolean(d.originalReceivedAt)))}
+          <Typography sx={{ mt: 0.25, fontSize: wide ? 14 : 12.5, color: c.muted }}>
+            กรุณานำมาแสดงต่อฝ่ายทรัพยากรบุคคล ในวันที่ {formatThaiDate(data.startDate)}
+          </Typography>
+          <Stack spacing={1.75} sx={{ mt: 2 }}>
+            {group("ลงนามที่ฝ่ายทรัพยากรบุคคล (ไม่รับทางออนไลน์)", onsite.map((d) => ({ key: d.code, name: d.name, done: d.done })))}
+            {group(
+              "อัปโหลดสำเนาล่วงหน้า และนำฉบับจริงมาแสดง",
+              copies.map((d) => ({ key: d.code ?? d.name, name: d.name.replace(/^สำเนา/, ""), done: Boolean(d.originalReceivedAt) }))
+            )}
           </Stack>
         </Box>
       </Stack>
@@ -93,14 +114,15 @@ export function BringOriginalsCard({ data, dark, cardSx }: { data: PortalHomeDat
   );
 }
 
-/** ไม่บังคับ: ถ้าจะเอารถมาจอด ส่งทะเบียนรถกับสำเนาทะเบียนรถ */
+/** ไม่บังคับ: ขอใช้ที่จอดรถ ส่งทะเบียนรถกับสำเนาทะเบียนรถ */
 export function ParkingRequestCard({
   data,
   employeeId,
   dark,
   cardSx,
+  wide = false,
   onSent,
-}: { data: PortalHomeData; employeeId: string; onSent: () => Promise<void> | void } & PortalLook) {
+}: { data: PortalHomeData; employeeId: string; wide?: boolean; onSent: () => Promise<void> | void } & PortalLook) {
   const c = colors(dark);
   const parking = data.parking;
   const [open, setOpen] = useState(false);
@@ -114,14 +136,14 @@ export function ParkingRequestCard({
   const status = parking.status;
   const canSend = status === "not_submitted" || status === "rejected";
   const text = parking.ready
-    ? `ที่จอดพร้อมแล้ว · ทะเบียน ${parking.plate}`
+    ? `ที่จอดรถพร้อมใช้งานแล้ว · ทะเบียน ${parking.plate}`
     : status === "approved"
-    ? `HR อนุมัติแล้ว ธุรการกำลังเตรียมที่จอด · ทะเบียน ${parking.plate}`
+    ? `อนุมัติแล้ว ฝ่ายธุรการกำลังจัดเตรียมที่จอดรถ · ทะเบียน ${parking.plate}`
     : status === "rejected"
-    ? `HR ให้ส่งใหม่: ${parking.rejectReason ?? ""}`
+    ? `กรุณาส่งเอกสารใหม่: ${parking.rejectReason ?? ""}`
     : status === "not_submitted"
-    ? "ถ้าไม่ได้ขับรถมา ข้ามได้เลย"
-    : `รอ HR ตรวจ · ทะเบียน ${parking.plate}`;
+    ? "หากต้องการนำรถมาจอดที่บริษัท กรุณาแจ้งทะเบียนรถและแนบสำเนาทะเบียนรถ"
+    : `อยู่ระหว่างการตรวจสอบโดยฝ่ายทรัพยากรบุคคล · ทะเบียน ${parking.plate}`;
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
@@ -156,28 +178,62 @@ export function ParkingRequestCard({
   }
 
   return (
-    <Paper variant="outlined" sx={{ ...cardBase, ...(cardSx as object) }}>
-      <Stack direction="row" spacing={1.25} alignItems="flex-start">
-        <Car size={20} color="#C89B3C" style={{ flexShrink: 0, marginTop: 2 }} />
+    <Paper
+      variant="outlined"
+      sx={{
+        ...cardBase,
+        ...(wide && { p: 3, borderRadius: "24px" }),
+        ...(cardSx as object),
+        // พื้นทองอ่อนให้เด่นกว่าการ์ดเอกสารรอบ ๆ เฉพาะตอนที่ยังรอน้องยื่นคำขอ
+        ...(canSend && {
+          border: "1.5px solid #C89B3C",
+          background: dark ? "rgba(212,175,55,0.14)" : "linear-gradient(135deg, #FFF8E4 0%, #FBEBC0 100%)",
+        }),
+      }}
+    >
+      <Stack direction="row" spacing={1.5} alignItems="flex-start">
+        <Box
+          sx={{
+            width: wide ? 48 : 40,
+            height: wide ? 48 : 40,
+            flexShrink: 0,
+            borderRadius: "14px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            background: "linear-gradient(135deg, #E6C567, #C89B3C)",
+            color: "#08182E",
+          }}
+        >
+          <Car size={wide ? 26 : 22} />
+        </Box>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
-            <Typography sx={{ fontSize: 14, fontWeight: 700, color: c.strong }}>
-              จะเอารถมาจอดไหม? <Box component="span" sx={{ fontWeight: 500, fontSize: 12, color: c.muted }}>(ไม่บังคับ)</Box>
+            <Typography sx={{ fontSize: wide ? 18 : 15, fontWeight: 700, lineHeight: 1.4, color: c.strong }}>
+              ขอใช้ที่จอดรถ <Box component="span" sx={{ fontWeight: 500, fontSize: wide ? 14 : 12.5, color: c.muted }}>(ไม่บังคับ)</Box>
             </Typography>
             {status !== "not_submitted" && <DocStatusChip status={status} dark={dark} />}
           </Stack>
-          <Typography sx={{ mt: 0.25, fontSize: 12.5, color: c.muted }}>{text}</Typography>
+          <Typography sx={{ mt: 0.25, fontSize: wide ? 14 : 12.5, color: c.muted }}>{text}</Typography>
           {canSend && !open && (
             <Button
-              size="small"
-              variant="outlined"
+              variant="contained"
               onClick={() => {
                 setPlate(parking.plate ?? "");
                 setOpen(true);
               }}
-              sx={{ mt: 1.25, borderRadius: 99, borderColor: c.gold, color: c.strong, fontSize: 12.5 }}
+              sx={{
+                mt: 1.75,
+                height: wide ? 42 : 38,
+                px: 2.5,
+                borderRadius: 99,
+                fontSize: wide ? 14 : 13,
+                bgcolor: dark ? "#E6C567" : "#0D2545",
+                color: dark ? "#08182E" : "#FFFFFF",
+                "&:hover": { bgcolor: dark ? "#F0D588" : "#16355F" },
+              }}
             >
-              ขอที่จอดรถ
+              ยื่นคำขอที่จอดรถ
             </Button>
           )}
           <Collapse in={open && canSend}>
@@ -206,7 +262,7 @@ export function ParkingRequestCard({
               <Stack direction="row" spacing={1} justifyContent="flex-end">
                 <Button size="small" onClick={() => setOpen(false)} sx={{ color: c.muted }}>ยกเลิก</Button>
                 <Button type="submit" size="small" variant="contained" disabled={busy}>
-                  {busy ? "กำลังส่ง..." : "ส่งให้ HR"}
+                  {busy ? "กำลังส่ง..." : "ส่งคำขอ"}
                 </Button>
               </Stack>
             </Stack>
