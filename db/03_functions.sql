@@ -12,6 +12,60 @@
 SET search_path TO onboarding, public;
 
 -- ---------------------------------------------------------------------
+-- รุ่น 19 (ข้อเสนอจากพี่สตาฟ): รับทราบงาน / เอกสารที่ต้องใช้ตัวจริง / ขอที่จอดรถ / ติดต่อหัวหน้า
+-- ไฟล์นี้รันซ้ำทุกครั้งที่ docker compose up จึงเพิ่มคอลัมน์แบบ IF NOT EXISTS ข้อมูลเดิมไม่หาย
+-- ---------------------------------------------------------------------
+ALTER TABLE onboarding.tasks
+  ADD COLUMN IF NOT EXISTS acknowledged_at timestamptz,
+  ADD COLUMN IF NOT EXISTS acknowledged_by uuid REFERENCES onboarding.staff_users(id);
+ALTER TABLE onboarding.staff_users ADD COLUMN IF NOT EXISTS phone text;      -- เบอร์ภายใน แสดงในพอร์ทัลน้องใหม่
+ALTER TABLE onboarding.new_hires   ADD COLUMN IF NOT EXISTS vehicle_plate text;
+ALTER TABLE onboarding.new_hire_documents
+  ADD COLUMN IF NOT EXISTS original_received_at timestamptz,
+  ADD COLUMN IF NOT EXISTS original_received_by uuid REFERENCES onboarding.staff_users(id);
+-- online = อัปโหลดอย่างเดียว / copy_then_original = อัปโหลดสำเนาก่อน นำตัวจริงมาวันเริ่มงาน / onsite = ส่งออนไลน์ไม่ได้ เซ็นตัวจริงวันเริ่มงาน
+ALTER TABLE onboarding.document_types ADD COLUMN IF NOT EXISTS submission_mode text NOT NULL DEFAULT 'online'
+  CHECK (submission_mode IN ('online', 'copy_then_original', 'onsite'));
+
+UPDATE onboarding.document_types SET submission_mode = 'onsite', name_th = 'สัญญาจ้าง', due_offset_days = 0
+ WHERE code = 'CONTRACT' AND submission_mode = 'online';
+UPDATE onboarding.document_types SET submission_mode = 'copy_then_original'
+ WHERE code IN ('ID_CARD', 'HOUSE_REG', 'EDUCATION') AND submission_mode = 'online';
+INSERT INTO onboarding.document_types (code, name_th, is_required, due_offset_days, sort_order)
+VALUES ('PARKING', 'สำเนาทะเบียนรถ (ขอที่จอดรถ)', false, -3, 9) ON CONFLICT (code) DO NOTHING;
+UPDATE onboarding.task_templates SET title_th = 'เตรียมโต๊ะทำงาน' WHERE code = 'GA_PARKING_DESK' AND title_th = 'ที่จอดรถ + โต๊ะทำงาน';
+UPDATE onboarding.tasks          SET title_th = 'เตรียมโต๊ะทำงาน' WHERE code = 'GA_PARKING_DESK' AND title_th = 'ที่จอดรถ + โต๊ะทำงาน' AND status <> 'done';
+UPDATE onboarding.task_templates SET title_th = 'แจ้งรายการเอกสาร + นัดเซ็นสัญญาวันเริ่มงาน' WHERE code = 'HR_SEND_CONTRACT' AND title_th = 'ส่งสัญญาและรายการเอกสาร 8 รายการ';
+UPDATE onboarding.tasks          SET title_th = 'แจ้งรายการเอกสาร + นัดเซ็นสัญญาวันเริ่มงาน' WHERE code = 'HR_SEND_CONTRACT' AND title_th = 'ส่งสัญญาและรายการเอกสาร 8 รายการ' AND status <> 'done';
+-- คนที่มีแผนอยู่แล้วก่อนอัปเดต: สัญญาเลื่อนไปเซ็นวันเริ่มงาน และขอที่จอดรถได้
+UPDATE onboarding.new_hire_documents d SET due_date = h.start_date
+  FROM onboarding.new_hires h, onboarding.document_types dt
+ WHERE h.id = d.new_hire_id AND dt.id = d.document_type_id AND dt.submission_mode = 'onsite'
+   AND d.status = 'not_submitted' AND d.due_date IS DISTINCT FROM h.start_date;
+INSERT INTO onboarding.new_hire_documents (new_hire_id, document_type_id)
+SELECT h.id, dt.id FROM onboarding.new_hires h, onboarding.document_types dt
+ WHERE dt.code = 'PARKING' AND h.status IN ('preboarding', 'onboarding', 'probation_extended')
+ON CONFLICT (new_hire_id, document_type_id) DO NOTHING;
+
+-- นับเฉพาะเอกสารที่น้องต้องอัปโหลด (ไม่นับที่เซ็นตัวจริงวันเริ่มงาน และที่ขอเพิ่มเองอย่างที่จอดรถ)
+CREATE OR REPLACE VIEW onboarding.v_new_hire_overview AS
+SELECT h.id, h.nickname, h.first_name_th, h.last_name_th, h.employment_type, h.work_mode, h.status,
+       h.start_date, (current_date - h.start_date) AS day_no,
+       r.readiness_pct,
+       (SELECT count(*) FROM onboarding.new_hire_documents d JOIN onboarding.document_types dt ON dt.id = d.document_type_id
+         WHERE d.new_hire_id = h.id AND dt.is_required AND dt.submission_mode <> 'onsite'
+           AND d.status IN ('approved','waived')) AS docs_ok,
+       (SELECT count(*) FROM onboarding.new_hire_documents d JOIN onboarding.document_types dt ON dt.id = d.document_type_id
+         WHERE d.new_hire_id = h.id AND dt.is_required AND dt.submission_mode <> 'onsite') AS docs_total,
+       (SELECT count(*) FROM onboarding.v_overdue_tasks o WHERE o.new_hire_id = h.id) AS overdue_tasks,
+       (SELECT mood_score FROM onboarding.pulse_responses pr WHERE pr.new_hire_id = h.id ORDER BY responded_at DESC LIMIT 1) AS last_mood,
+       (SELECT count(*) FROM (SELECT mood_score FROM onboarding.pulse_responses pr WHERE pr.new_hire_id = h.id
+                              ORDER BY responded_at DESC LIMIT 2) x WHERE x.mood_score = 1) = 2 AS mood_drop_flag
+FROM onboarding.new_hires h
+LEFT JOIN onboarding.v_day1_readiness r ON r.new_hire_id = h.id
+WHERE h.deleted_at IS NULL;
+
+-- ---------------------------------------------------------------------
 -- ตัวช่วยเรื่องวันที่
 -- ---------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION onboarding.is_workday(d date) RETURNS boolean
@@ -698,6 +752,10 @@ BEGIN
   IF onboarding.task_lock_reason(t) IS NOT NULL THEN
     RAISE EXCEPTION 'ยังปิดงานนี้ไม่ได้: %', onboarding.task_lock_reason(t) USING ERRCODE = 'OB422';
   END IF;
+  -- งานของน้องใหม่ (อัปโหลดเอกสาร) ปิดเองเมื่อ HR ตรวจครบ จึงไม่ต้องรับทราบ
+  IF p_by IS NOT NULL AND t.owner_type <> 'new_hire' AND t.acknowledged_at IS NULL THEN
+    RAISE EXCEPTION 'ต้องกดรับทราบงานก่อน จึงจะปิดงานได้' USING ERRCODE = 'OB422';
+  END IF;
 
   SELECT string_agg(x.title_th, ', ') INTO v_wait
   FROM onboarding.task_dependencies d JOIN onboarding.tasks x ON x.id = d.depends_on_task_id
@@ -738,6 +796,123 @@ BEGIN
 
   RETURN jsonb_build_object('taskId', p_task, 'status', 'done', 'alreadyDone', false,
            'readinessPct', (SELECT readiness_pct FROM onboarding.v_day1_readiness WHERE new_hire_id = t.new_hire_id));
+END $$;
+
+-- รับทราบงาน: ฝ่ายที่ได้รับงานบอก HR ว่าเห็นงานแล้ว (กดซ้ำได้ผลเดิม)
+CREATE OR REPLACE FUNCTION onboarding.acknowledge_task(p_task uuid, p_by uuid) RETURNS jsonb
+LANGUAGE plpgsql AS $$
+DECLARE t onboarding.tasks%ROWTYPE;
+BEGIN
+  SELECT * INTO t FROM onboarding.tasks WHERE id = p_task FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'ไม่พบงาน' USING ERRCODE = 'OB404'; END IF;
+  IF NOT onboarding.can_complete_task(t, p_by) THEN
+    RAISE EXCEPTION 'รับทราบแทนไม่ได้ เพราะไม่ใช่งานในหน้าที่ของคุณ' USING ERRCODE = 'OB403';
+  END IF;
+  IF t.status NOT IN ('pending', 'in_progress', 'blocked') THEN
+    RAISE EXCEPTION 'งานนี้ปิดไปแล้ว' USING ERRCODE = 'OB409';
+  END IF;
+  IF t.acknowledged_at IS NULL THEN
+    UPDATE onboarding.tasks
+       SET acknowledged_at = now(), acknowledged_by = p_by, started_at = coalesce(started_at, now()),
+           status = CASE WHEN status = 'pending' THEN 'in_progress' ELSE status END, row_version = row_version + 1
+     WHERE id = p_task RETURNING * INTO t;
+    INSERT INTO onboarding.task_events (task_id, event_type, from_value, to_value, actor_user_id, payload)
+    VALUES (p_task, 'status_changed', 'pending', t.status, p_by, jsonb_build_object('acknowledged', true));
+  END IF;
+  RETURN onboarding.api_task_json(t);
+END $$;
+
+-- ---------------------------------------------------------------------
+-- HR แก้แผนรายคน: เปลี่ยนชื่อ/กำหนดส่ง, เพิ่มงาน (เอางานออก = skip_task พร้อมเหตุผล ประวัติยังอยู่)
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION onboarding.edit_task(p_task uuid, p_by uuid, p_title text, p_due date) RETURNS jsonb
+LANGUAGE plpgsql AS $$
+DECLARE
+  t      onboarding.tasks%ROWTYPE;
+  v_new  onboarding.tasks%ROWTYPE;
+  v_name text;
+BEGIN
+  IF NOT onboarding.is_hr(p_by) THEN RAISE EXCEPTION 'เฉพาะ HR แก้แผนงานได้' USING ERRCODE = 'OB403'; END IF;
+  SELECT * INTO t FROM onboarding.tasks WHERE id = p_task FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'ไม่พบงาน' USING ERRCODE = 'OB404'; END IF;
+  IF t.status NOT IN ('pending', 'in_progress', 'blocked') THEN
+    RAISE EXCEPTION 'แก้ได้เฉพาะงานที่ยังเปิดอยู่' USING ERRCODE = 'OB409';
+  END IF;
+  IF coalesce(trim(p_title), '') = '' OR p_due IS NULL THEN
+    RAISE EXCEPTION 'ต้องมีชื่องานและกำหนดส่ง' USING ERRCODE = 'OB400';
+  END IF;
+  IF p_due <> t.due_date THEN
+    IF t.code LIKE 'MGR_PROBATION_REVIEW%' THEN
+      RAISE EXCEPTION 'กำหนดประเมินยึดตามวันครบทดลองงาน แก้ตรงนี้ไม่ได้' USING ERRCODE = 'OB422';
+    END IF;
+    IF p_due < onboarding.app_today() THEN RAISE EXCEPTION 'กำหนดส่งย้อนหลังไม่ได้' USING ERRCODE = 'OB400'; END IF;
+    SELECT string_agg(x.title_th, ', ') INTO v_name
+      FROM onboarding.task_dependencies d JOIN onboarding.tasks x ON x.id = d.depends_on_task_id
+     WHERE d.task_id = p_task AND x.status IN ('pending', 'in_progress', 'blocked') AND x.due_date > p_due;
+    IF v_name IS NOT NULL THEN
+      RAISE EXCEPTION 'กำหนดส่งต้องไม่มาก่อนงานที่ต้องรอ: %', v_name USING ERRCODE = 'OB422';
+    END IF;
+    SELECT string_agg(x.title_th, ', ') INTO v_name
+      FROM onboarding.task_dependencies d JOIN onboarding.tasks x ON x.id = d.task_id
+     WHERE d.depends_on_task_id = p_task AND x.status IN ('pending', 'in_progress', 'blocked') AND x.due_date < p_due;
+    IF v_name IS NOT NULL THEN
+      RAISE EXCEPTION 'เลื่อนงานนี้ไม่ได้ จนกว่าจะเลื่อนงานที่รออยู่ก่อน: %', v_name USING ERRCODE = 'OB422';
+    END IF;
+  END IF;
+
+  UPDATE onboarding.tasks
+     SET title_th = trim(p_title), due_date = p_due, row_version = row_version + 1,
+         escalation_level = CASE WHEN p_due > due_date THEN 0 ELSE escalation_level END
+   WHERE id = p_task RETURNING * INTO v_new;
+  IF v_new.due_date <> t.due_date OR v_new.title_th <> t.title_th THEN
+    INSERT INTO onboarding.task_events (task_id, event_type, from_value, to_value, actor_user_id, payload)
+    VALUES (p_task, 'rescheduled', t.due_date::text, v_new.due_date::text, p_by,
+            jsonb_build_object('titleFrom', t.title_th, 'titleTo', v_new.title_th));
+    IF t.owner_type <> 'new_hire' THEN
+      PERFORM onboarding.queue_notification('TASK_ASSIGNED', 'email', t.assignee_user_id, t.owner_team_id, NULL, p_task,
+                jsonb_build_object('task', v_new.title_th, 'newHire', onboarding.hire_display_name(t.new_hire_id),
+                                   'due', v_new.due_date, 'note', 'HR แก้แผนงาน'),
+                'edited:' || p_task || ':' || v_new.row_version);
+    END IF;
+  END IF;
+  RETURN onboarding.api_task_json(v_new);
+END $$;
+
+-- p_owner = รหัสทีม (IT, GA, ...) หรือ MANAGER / BUDDY
+CREATE OR REPLACE FUNCTION onboarding.add_plan_task(p_hire uuid, p_by uuid, p_code text, p_title text, p_owner text,
+                                                    p_due date, p_day1 boolean, p_evidence text) RETURNS jsonb
+LANGUAGE plpgsql AS $$
+DECLARE
+  h      onboarding.new_hires%ROWTYPE;
+  t      onboarding.tasks%ROWTYPE;
+  v_plan uuid;
+  v_team uuid;
+  v_own  text := CASE upper(coalesce(p_owner, '')) WHEN 'MANAGER' THEN 'manager' WHEN 'BUDDY' THEN 'buddy' ELSE 'team' END;
+BEGIN
+  IF NOT onboarding.is_hr(p_by) THEN RAISE EXCEPTION 'เฉพาะ HR แก้แผนงานได้' USING ERRCODE = 'OB403'; END IF;
+  SELECT * INTO h FROM onboarding.new_hires WHERE id = p_hire AND deleted_at IS NULL;
+  IF NOT FOUND THEN RAISE EXCEPTION 'ไม่พบพนักงานใหม่' USING ERRCODE = 'OB404'; END IF;
+  SELECT id INTO v_plan FROM onboarding.onboarding_plans WHERE new_hire_id = p_hire AND status = 'active';
+  IF v_plan IS NULL THEN RAISE EXCEPTION 'พนักงานคนนี้ยังไม่มีแผนงาน' USING ERRCODE = 'OB409'; END IF;
+  IF coalesce(trim(p_title), '') = '' OR p_due IS NULL THEN
+    RAISE EXCEPTION 'ต้องมีชื่องานและกำหนดส่ง' USING ERRCODE = 'OB400';
+  END IF;
+  IF p_due < onboarding.app_today() THEN RAISE EXCEPTION 'กำหนดส่งย้อนหลังไม่ได้' USING ERRCODE = 'OB400'; END IF;
+  IF v_own = 'team' THEN
+    SELECT id INTO v_team FROM onboarding.support_teams WHERE code = upper(p_owner);
+    IF v_team IS NULL THEN RAISE EXCEPTION 'ไม่พบฝ่ายที่รับผิดชอบ' USING ERRCODE = 'OB400'; END IF;
+  END IF;
+  INSERT INTO onboarding.tasks (plan_id, new_hire_id, code, title_th, owner_type, owner_team_id, assignee_user_id,
+                                due_date, original_due_date, blocks_day1, evidence_type)
+  VALUES (v_plan, p_hire, coalesce(p_code, 'HR_CUSTOM'), trim(p_title), v_own, v_team,
+          CASE v_own WHEN 'manager' THEN h.manager_user_id WHEN 'buddy' THEN h.buddy_user_id END,
+          p_due, p_due, coalesce(p_day1, false) AND h.status = 'preboarding', coalesce(p_evidence, 'none'))
+  RETURNING * INTO t;
+  INSERT INTO onboarding.task_events (task_id, event_type, to_value, actor_user_id) VALUES (t.id, 'created', p_due::text, p_by);
+  PERFORM onboarding.queue_notification('TASK_ASSIGNED', 'email', t.assignee_user_id, t.owner_team_id, NULL, t.id,
+            jsonb_build_object('task', t.title_th, 'newHire', onboarding.hire_display_name(p_hire), 'due', t.due_date),
+            'assigned:' || t.id);
+  RETURN onboarding.api_task_json(t);
 END $$;
 
 CREATE OR REPLACE FUNCTION onboarding.skip_task(p_task uuid, p_by uuid, p_reason text) RETURNS void
@@ -837,6 +1012,7 @@ BEGIN
     RETURN jsonb_build_object('taskId', t.id, 'title', t.title_th, 'status', t.status, 'dueDate', t.due_date,
              'code', t.code, 'evidenceType', t.evidence_type, 'newHire', onboarding.hire_display_name(t.new_hire_id),
              'usedAt', l.used_at, 'expiresAt', l.expires_at,
+             'acknowledgedAt', t.acknowledged_at,
              'people', (SELECT jsonb_agg(jsonb_build_object('id', u.id, 'name', u.display_name) ORDER BY u.display_name)
                         FROM onboarding.staff_users u WHERE u.is_active AND onboarding.can_complete_task(t, u.id)));
   END IF;
@@ -845,6 +1021,11 @@ BEGIN
   IF p_actor IS NULL THEN RAISE EXCEPTION 'กรุณาเลือกชื่อผู้ทำงาน' USING ERRCODE = 'OB400'; END IF;
   IF NOT onboarding.can_complete_task(t, p_actor) THEN
     RAISE EXCEPTION 'ชื่อที่เลือกไม่ใช่ผู้รับผิดชอบงานนี้' USING ERRCODE = 'OB403';
+  END IF;
+
+  -- รับทราบแล้วลิงก์ยังใช้ปิดงานต่อได้
+  IF p_action = 'acknowledge' THEN
+    RETURN onboarding.acknowledge_task(l.task_id, p_actor);
   END IF;
 
   IF p_action = 'complete' AND l.action IN ('complete', 'view') THEN
@@ -1240,6 +1421,12 @@ BEGIN
     RAISE EXCEPTION 'เอกสารนี้ตรวจผ่านแล้ว ไม่ต้องส่งซ้ำ' USING ERRCODE = 'OB409';
   END IF;
   SELECT name_th INTO v_name FROM onboarding.document_types WHERE id = d.document_type_id;
+  IF EXISTS (SELECT 1 FROM onboarding.document_types WHERE id = d.document_type_id AND submission_mode = 'onsite') THEN
+    RAISE EXCEPTION '% ส่งออนไลน์ไม่ได้ ต้องเซ็นตัวจริงกับ HR ในวันเริ่มงาน', v_name USING ERRCODE = 'OB422';
+  END IF;
+  IF p_code = 'PARKING' AND NOT EXISTS (SELECT 1 FROM onboarding.new_hires WHERE id = p_hire AND vehicle_plate IS NOT NULL) THEN
+    RAISE EXCEPTION 'กรอกทะเบียนรถก่อนส่งเอกสาร' USING ERRCODE = 'OB400';
+  END IF;
   SELECT coalesce(max(version_no), 0) + 1 INTO v_ver FROM onboarding.document_files WHERE new_hire_document_id = d.id;
 
   UPDATE onboarding.document_files SET is_current = false WHERE new_hire_document_id = d.id AND is_current;
@@ -1296,8 +1483,15 @@ BEGIN
          reviewed_by = p_by, reviewed_at = now(), updated_at = now()
    WHERE id = d.id;
 
-  SELECT count(*) INTO v_left FROM onboarding.new_hire_documents
-   WHERE new_hire_id = p_hire AND status NOT IN ('approved', 'waived');
+  -- ขอที่จอดรถผ่านแล้ว: แจกงานให้ธุรการเตรียมที่จอด
+  IF p_approve AND p_code = 'PARKING' THEN
+    PERFORM onboarding.add_plan_task(p_hire, p_by, 'GA_PARKING', 'เตรียมที่จอดรถ + บัตรจอดรถ (ทะเบียน ' || h.vehicle_plate || ')', 'GA',
+              greatest(onboarding.app_today(), onboarding.prev_workday(h.start_date - 1)), true, 'text')
+    FROM onboarding.new_hires h WHERE h.id = p_hire;
+  END IF;
+
+  SELECT count(*) INTO v_left FROM onboarding.new_hire_documents x JOIN onboarding.document_types dt ON dt.id = x.document_type_id
+   WHERE x.new_hire_id = p_hire AND dt.is_required AND dt.submission_mode <> 'onsite' AND x.status NOT IN ('approved', 'waived');
   IF v_left = 0 THEN
     SELECT t.id INTO v_task FROM onboarding.tasks t JOIN onboarding.onboarding_plans p ON p.id = t.plan_id AND p.status = 'active'
      WHERE t.new_hire_id = p_hire AND t.code = 'NH_UPLOAD_DOCS' AND t.status IN ('pending', 'in_progress', 'blocked');
@@ -1305,6 +1499,44 @@ BEGIN
   END IF;
   RETURN jsonb_build_object('code', p_code, 'status', CASE WHEN p_approve THEN 'approved' ELSE 'rejected' END,
                             'remaining', v_left, 'taskClosed', v_task IS NOT NULL);
+END $$;
+
+-- HR ได้รับเอกสารตัวจริงแล้ว (สัญญาจ้าง = เซ็นตัวจริงแล้ว ถือว่าผ่านเลย)
+CREATE OR REPLACE FUNCTION onboarding.receive_original(p_hire uuid, p_code text, p_by uuid) RETURNS jsonb
+LANGUAGE plpgsql AS $$
+DECLARE
+  d      onboarding.new_hire_documents%ROWTYPE;
+  v_mode text;
+BEGIN
+  IF NOT onboarding.is_hr(p_by) THEN RAISE EXCEPTION 'เฉพาะ HR รับเอกสารตัวจริงได้' USING ERRCODE = 'OB403'; END IF;
+  SELECT x.* INTO d FROM onboarding.new_hire_documents x JOIN onboarding.document_types dt ON dt.id = x.document_type_id
+   WHERE x.new_hire_id = p_hire AND dt.code = p_code FOR UPDATE OF x;
+  IF NOT FOUND THEN RAISE EXCEPTION 'ไม่พบรายการเอกสารนี้' USING ERRCODE = 'OB404'; END IF;
+  SELECT submission_mode INTO v_mode FROM onboarding.document_types WHERE id = d.document_type_id;
+  IF v_mode = 'online' THEN RAISE EXCEPTION 'เอกสารนี้ไม่ต้องใช้ตัวจริง' USING ERRCODE = 'OB422'; END IF;
+  UPDATE onboarding.new_hire_documents
+     SET original_received_at = coalesce(original_received_at, now()), original_received_by = coalesce(original_received_by, p_by),
+         status      = CASE WHEN v_mode = 'onsite' THEN 'approved' ELSE status END,
+         signed_at   = CASE WHEN v_mode = 'onsite' THEN coalesce(signed_at, now()) ELSE signed_at END,
+         reviewed_by = CASE WHEN v_mode = 'onsite' THEN p_by ELSE reviewed_by END,
+         reviewed_at = CASE WHEN v_mode = 'onsite' THEN coalesce(reviewed_at, now()) ELSE reviewed_at END,
+         updated_at  = now()
+   WHERE id = d.id;
+  RETURN jsonb_build_object('code', p_code, 'received', true);
+END $$;
+
+-- น้องใหม่แจ้งทะเบียนรถ (ไม่บังคับ) แล้วจึงส่งสำเนาทะเบียนรถเป็นเอกสาร PARKING
+CREATE OR REPLACE FUNCTION onboarding.request_parking(p_hire uuid, p_plate text) RETURNS jsonb
+LANGUAGE plpgsql AS $$
+DECLARE v text := trim(coalesce(p_plate, ''));
+BEGIN
+  IF length(v) NOT BETWEEN 2 AND 30 THEN RAISE EXCEPTION 'กรอกทะเบียนรถให้ถูกต้อง' USING ERRCODE = 'OB400'; END IF;
+  IF EXISTS (SELECT 1 FROM onboarding.new_hire_documents d JOIN onboarding.document_types dt ON dt.id = d.document_type_id
+              WHERE d.new_hire_id = p_hire AND dt.code = 'PARKING' AND d.status = 'approved') THEN
+    RAISE EXCEPTION 'ที่จอดรถอนุมัติแล้ว ถ้าเปลี่ยนรถให้แจ้ง HR' USING ERRCODE = 'OB409';
+  END IF;
+  UPDATE onboarding.new_hires SET vehicle_plate = v WHERE id = p_hire;
+  RETURN jsonb_build_object('plate', v);
 END $$;
 
 CREATE OR REPLACE FUNCTION onboarding.staff_by_email(p_email text) RETURNS jsonb
@@ -1328,6 +1560,8 @@ LANGUAGE sql STABLE AS $$
     'ownerType', t.owner_type, 'team', (SELECT code FROM onboarding.support_teams WHERE id = t.owner_team_id),
     'assignee', (SELECT display_name FROM onboarding.staff_users WHERE id = coalesce(onboarding.task_owner_user(t), t.assignee_user_id)),
     'lockReason', onboarding.task_lock_reason(t),
+    'acknowledgedAt', t.acknowledged_at,
+    'acknowledgedBy', (SELECT display_name FROM onboarding.staff_users WHERE id = t.acknowledged_by),
     'ownerEmail', (SELECT email FROM onboarding.staff_users WHERE id = onboarding.task_owner_user(t)),
     'dueDate', t.due_date, 'daysOverdue', CASE WHEN t.status IN ('pending','in_progress','blocked') AND t.due_date < current_date
                                                THEN current_date - t.due_date ELSE 0 END,
@@ -1482,7 +1716,7 @@ LANGUAGE sql STABLE AS $$
            'passedAt', (SELECT max(s.changed_at) FROM onboarding.new_hire_status_history s
                          WHERE s.new_hire_id = o.id AND s.to_status = 'passed' AND o.status = 'passed'),
            -- เลขรุ่นของไฟล์นี้ หน้าเว็บใช้เตือนเมื่อฐานข้อมูลเก่า (เพิ่มเลขพร้อม DB_VERSION ใน lib/types.ts)
-           'dbVersion', 18,
+           'dbVersion', 19,
            'reviewPending', EXISTS (SELECT 1 FROM onboarding.probation_reviews r
                                      WHERE r.new_hire_id = o.id AND r.status = 'submitted'),
            'issues', (SELECT count(*) FROM onboarding.tasks t JOIN onboarding.onboarding_plans pl ON pl.id = t.plan_id AND pl.status = 'active'
@@ -1550,10 +1784,13 @@ LANGUAGE sql STABLE AS $$
               WHERE t.new_hire_id = h.id AND p.status IN ('active','closed')),
     'documents', (SELECT jsonb_agg(jsonb_build_object('code', dt.code, 'name', dt.name_th, 'status', d.status,
                                                       'dueDate', d.due_date, 'rejectReason', d.reject_reason,
-                                                      'submittedAt', d.submitted_at, 'fileName', f.original_name) ORDER BY dt.sort_order)
+                                                      'submittedAt', d.submitted_at, 'fileName', f.original_name,
+                                                      'mode', dt.submission_mode, 'required', dt.is_required,
+                                                      'originalReceivedAt', d.original_received_at) ORDER BY dt.sort_order)
                   FROM onboarding.new_hire_documents d JOIN onboarding.document_types dt ON dt.id = d.document_type_id
                   LEFT JOIN onboarding.document_files f ON f.new_hire_document_id = d.id AND f.is_current AND f.deleted_at IS NULL
-                  WHERE d.new_hire_id = h.id),
+                  WHERE d.new_hire_id = h.id AND (dt.is_required OR d.status <> 'not_submitted')),
+    'vehiclePlate', h.vehicle_plate,
     'benefits', (SELECT jsonb_agg(jsonb_build_object('code', bt.code, 'name', bt.name_th, 'status', nb.status,
                                                      'eligibleDate', nb.eligible_date) ORDER BY bt.code)
                  FROM onboarding.new_hire_benefits nb JOIN onboarding.benefit_types bt ON bt.id = nb.benefit_type_id
@@ -1671,6 +1908,7 @@ LANGUAGE sql STABLE AS $$
     'name', onboarding.hire_display_name(h.id), 'startDate', h.start_date, 'daysToStart', h.start_date - current_date,
     'status', h.status, 'activity', onboarding.api_portal_activity(h.id),
     'manager', (SELECT display_name FROM onboarding.staff_users WHERE id = h.manager_user_id),
+    'managerContact', (SELECT jsonb_build_object('email', email, 'phone', phone) FROM onboarding.staff_users WHERE id = h.manager_user_id),
     'buddy', (SELECT display_name FROM onboarding.staff_users WHERE id = h.buddy_user_id),
     'day1', (SELECT jsonb_build_object('arrivalTime', b.arrival_time, 'meetingPoint', b.meeting_point,
                                        'dressCode', b.dress_code, 'parking', b.parking_note, 'bring', b.bring_items)
@@ -1687,10 +1925,19 @@ LANGUAGE sql STABLE AS $$
                        FROM onboarding.tasks t JOIN onboarding.onboarding_plans p ON p.id = t.plan_id AND p.status = 'active'
                        WHERE t.new_hire_id = h.id AND t.blocks_day1 AND t.status NOT IN ('cancelled', 'skipped')),
     'documents', (SELECT jsonb_agg(jsonb_build_object('code', dt.code, 'name', dt.name_th, 'status', d.status, 'dueDate', d.due_date,
-                                                      'rejectReason', d.reject_reason, 'fileName', f.original_name) ORDER BY dt.sort_order)
+                                                      'rejectReason', d.reject_reason, 'fileName', f.original_name,
+                                                      'mode', dt.submission_mode, 'originalReceivedAt', d.original_received_at) ORDER BY dt.sort_order)
                   FROM onboarding.new_hire_documents d JOIN onboarding.document_types dt ON dt.id = d.document_type_id
                   LEFT JOIN onboarding.document_files f ON f.new_hire_document_id = d.id AND f.is_current AND f.deleted_at IS NULL
-                  WHERE d.new_hire_id = h.id),
+                  WHERE d.new_hire_id = h.id AND dt.is_required AND dt.submission_mode <> 'onsite'),
+    'onsiteDocuments', (SELECT jsonb_agg(jsonb_build_object('code', dt.code, 'name', dt.name_th, 'done', d.status = 'approved',
+                                                            'dueDate', h.start_date) ORDER BY dt.sort_order)
+                        FROM onboarding.new_hire_documents d JOIN onboarding.document_types dt ON dt.id = d.document_type_id
+                        WHERE d.new_hire_id = h.id AND dt.is_required AND dt.submission_mode = 'onsite'),
+    'parking', (SELECT jsonb_build_object('status', d.status, 'plate', h.vehicle_plate, 'rejectReason', d.reject_reason,
+                         'ready', EXISTS (SELECT 1 FROM onboarding.tasks t WHERE t.new_hire_id = h.id AND t.code = 'GA_PARKING' AND t.status = 'done'))
+                FROM onboarding.new_hire_documents d JOIN onboarding.document_types dt ON dt.id = d.document_type_id
+                WHERE d.new_hire_id = h.id AND dt.code = 'PARKING'),
     'benefits', (SELECT jsonb_agg(jsonb_build_object('name', bt.name_th, 'status', nb.status, 'eligibleDate', nb.eligible_date,
                                                      'note', CASE WHEN nb.eligible_date IS NULL AND nb.status = 'pending' THEN 'ใช้ได้หลังผ่านทดลองงาน' END)
                                  ORDER BY nb.eligible_date NULLS LAST)

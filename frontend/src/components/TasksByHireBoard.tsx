@@ -24,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import { formatThaiDate } from "@/lib/api";
+import { TaskAckNote } from "@/components/TaskAckNote";
 import { TaskDoneNote } from "@/components/TaskDoneNote";
 import { TaskIssueNote } from "@/components/TaskIssueNote";
 import {
@@ -32,6 +33,7 @@ import {
   isOpenTask,
   isReviewTask,
   linkButtonLabel,
+  needsAck,
   taskOwnerLabel,
 } from "@/lib/taskAccess";
 import type {
@@ -47,6 +49,7 @@ interface TasksByHireBoardProps {
   currentPersona: DemoPersona;
   onGenerateActionLink: (task: OnboardingTask) => void;
   onCompleteTask: (task: OnboardingTask) => void;
+  onAcknowledge: (tasks: OnboardingTask[]) => Promise<void>;
   onOpenHireDetail: (hireId: string) => void;
 }
 
@@ -85,12 +88,20 @@ export function TasksByHireBoard({
   currentPersona,
   onGenerateActionLink,
   onCompleteTask,
+  onAcknowledge,
   onOpenHireDetail,
 }: TasksByHireBoardProps) {
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
   const [viewMode, setViewMode] = useState<"cards" | "list">("cards");
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [acking, setAcking] = useState(false);
+
+  async function acknowledge(tasks: OnboardingTask[]) {
+    setAcking(true);
+    await onAcknowledge(tasks);
+    setAcking(false);
+  }
 
   const hireMap = useMemo(() => {
     const map = new Map<string, NewHireSummary>();
@@ -177,6 +188,10 @@ export function TasksByHireBoard({
     [groups, selectedKey]
   );
 
+  const ackable = (activeGroup?.visibleTasks ?? []).filter(
+    (t) => needsAck(t) && canCompleteTask(t, currentPersona)
+  );
+
   function renderTaskRow(t: OnboardingTask, idx: number, showHireName: boolean) {
     const blocked = Boolean(t.waitingFor && t.waitingFor.length);
     return (
@@ -234,6 +249,7 @@ export function TasksByHireBoard({
               {blocked && ` · รอ: ${t.waitingFor!.join(", ")}`}
               {t.lockReason && ` · ${t.lockReason}`}
             </Typography>
+            <TaskAckNote task={t} />
             <TaskIssueNote task={t} />
             <TaskDoneNote task={t} />
           </Box>
@@ -259,7 +275,12 @@ export function TasksByHireBoard({
                   เปิดหน้าประเมิน
                 </Button>
               )}
-              {canCompleteTask(t, currentPersona) && !t.lockReason ? (
+              {needsAck(t) && canCompleteTask(t, currentPersona) && (
+                <Button size="small" variant="contained" disabled={acking} onClick={() => acknowledge([t])}>
+                  รับทราบงาน
+                </Button>
+              )}
+              {canCompleteTask(t, currentPersona) && !t.lockReason && !needsAck(t) ? (
                 <Button
                   size="small"
                   variant="contained"
@@ -603,6 +624,11 @@ export function TasksByHireBoard({
                 </Stack>
 
                 <Stack direction="row" spacing={1} alignItems="center">
+                  {ackable.length > 1 && (
+                    <Button size="small" variant="contained" disabled={acking} onClick={() => acknowledge(ackable)}>
+                      รับทราบทั้งหมด ({ackable.length})
+                    </Button>
+                  )}
                   {activeGroup.hireId && (
                     <Button
                       size="small"

@@ -24,7 +24,7 @@ import { LiquidSegmentedControl } from "@/components/LiquidSegmentedControl";
 interface CompleteModalProps {
   task: OnboardingTask | null;
   demoUser: string;
-  /** HR ดูงานของฝ่ายอื่น: แจ้งปัญหาได้ แต่ปิดงานแทนไม่ได้ */
+  /** HR ดูงานของฝ่ายอื่น หรือยังไม่รับทราบงาน: แจ้งปัญหาได้ แต่ปิดงานไม่ได้ */
   issueOnly?: boolean;
   onClose: () => void;
   onDone: (

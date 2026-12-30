@@ -32,12 +32,15 @@ import {
   Award,
   UserCheck,
   HeartPulse,
+  Pencil,
 } from "lucide-react";
 import { api, formatThaiDate, formatThaiDateTime } from "@/lib/api";
 import { HireStatusChip, PassedBanner } from "@/components/HireStatusChip";
 import { DocumentReviewList } from "@/components/DocumentReviewList";
 import { GlassDatePicker } from "@/components/GlassDatePicker";
 import { ProbationGate } from "@/components/ProbationGate";
+import { AddPlanTaskForm, EditPlanTaskForm } from "@/components/PlanEditor";
+import { TaskAckNote } from "@/components/TaskAckNote";
 import { TaskDoneNote } from "@/components/TaskDoneNote";
 import { TaskIssueNote } from "@/components/TaskIssueNote";
 import { LiquidSegmentedControl } from "@/components/LiquidSegmentedControl";
@@ -63,6 +66,7 @@ import {
   isOpenTask,
   isReviewTask,
   linkButtonLabel,
+  needsAck,
   taskOwnerLabel,
 } from "@/lib/taskAccess";
 import { pollWhileVisible } from "@/lib/viewState";
@@ -107,8 +111,10 @@ interface Props {
   persona: DemoPersona;
   taskPatch: {
     taskId: string;
-    status: "done" | "blocked";
+    status: "done" | "blocked" | "in_progress";
     openIssue: string | null;
+    acknowledgedAt?: string | null;
+    acknowledgedBy?: string | null;
   } | null;
   /** สั่งเปิดแท็บ (เปลี่ยน object ทุกครั้งที่สั่ง) */
   focusTab: { tab: HireFocus } | null;
@@ -117,6 +123,7 @@ interface Props {
   onClose: () => void;
   onChanged: (toastMessage: string) => void;
   onOpenTaskComplete: (task: OnboardingTask) => void;
+  onAcknowledge: (tasks: OnboardingTask[]) => Promise<void>;
   onGenerateActionLink: (task: OnboardingTask) => void;
 }
 
@@ -129,6 +136,7 @@ export function NewHireDetailModal({
   onClose,
   onChanged,
   onOpenTaskComplete,
+  onAcknowledge,
   onGenerateActionLink,
 }: Props) {
   const demoUser = persona.email;
@@ -165,6 +173,8 @@ export function NewHireDetailModal({
   const [extensionGoals, setExtensionGoals] = useState("");
   const [failReason, setFailReason] = useState("");
   const [busy, setBusy] = useState(false);
+  const [editingPlan, setEditingPlan] = useState(false);
+  const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
 
   const loadSeq = useRef(0);
 
@@ -194,6 +204,8 @@ export function NewHireDetailModal({
     setRevealedId(null);
     setRescheduleOpen(false);
     setProbationOpen(false);
+    setEditingPlan(false);
+    setEditingTaskId(null);
     api
       .getNewHireDetail(demoUser, hireId)
       .then((d) => {
@@ -245,7 +257,13 @@ export function NewHireDetailModal({
           tasks:
             prev.tasks?.map((t) =>
               t.id === taskPatch.taskId
-                ? { ...t, status: taskPatch.status, openIssue: taskPatch.openIssue }
+                ? {
+                    ...t,
+                    status: taskPatch.status,
+                    openIssue: taskPatch.openIssue,
+                    acknowledgedAt: taskPatch.acknowledgedAt ?? t.acknowledgedAt,
+                    acknowledgedBy: taskPatch.acknowledgedBy ?? t.acknowledgedBy,
+                  }
                 : t
             ) ?? null,
         }
@@ -378,6 +396,15 @@ export function NewHireDetailModal({
       setBusy(false);
     }
   }
+
+  const planSaved = (msg: string) => {
+    setEditingTaskId(null);
+    refreshDetail().catch(() => {});
+    onChanged(msg);
+  };
+  const waitingAck = (detail?.tasks ?? []).filter(needsAck).length;
+  const canEditPlan =
+    isHr && ["preboarding", "onboarding", "probation_extended"].includes(detail?.status ?? "");
 
   const taskCount = countTasks(detail?.tasks ?? null);
   const day1Tasks = (detail?.tasks ?? []).filter(
@@ -1201,6 +1228,34 @@ export function NewHireDetailModal({
 
               {subTab === "tasks" && (
                 <Stack spacing={1} className="animate-view-enter">
+                  {Boolean(detail.tasks?.length) && (
+                    <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={1}>
+                      <Typography sx={{ fontSize: 12.5, color: "text.secondary" }}>
+                        {waitingAck > 0 ? `ยังไม่รับทราบ ${waitingAck} งาน` : "ทุกฝ่ายรับทราบงานแล้ว"}
+                      </Typography>
+                      {canEditPlan && (
+                        <Button
+                          size="small"
+                          variant={editingPlan ? "contained" : "outlined"}
+                          startIcon={<Pencil size={14} />}
+                          onClick={() => {
+                            setEditingPlan((v) => !v);
+                            setEditingTaskId(null);
+                          }}
+                        >
+                          {editingPlan ? "เสร็จแล้ว" : "แก้ไขแผนงาน"}
+                        </Button>
+                      )}
+                    </Stack>
+                  )}
+                  {canEditPlan && editingPlan && (
+                    <AddPlanTaskForm
+                      demoUser={demoUser}
+                      hireId={detail.id}
+                      canBlockDay1={detail.status === "preboarding"}
+                      onSaved={planSaved}
+                    />
+                  )}
                   {detail.tasks && detail.tasks.length > 0 ? (
                     detail.tasks.map((t) => (
                       <Paper
@@ -1255,11 +1310,25 @@ export function NewHireDetailModal({
                             {t.waitingFor && t.waitingFor.length > 0 && ` · รอ: ${t.waitingFor.join(", ")}`}
                             {t.lockReason && ` · ${t.lockReason}`}
                           </Typography>
+                          <TaskAckNote task={t} />
                           <TaskIssueNote task={t} />
                           <TaskDoneNote task={t} />
                         </Box>
 
-                        {isOpenTask(t) && (
+                        {isOpenTask(t) && editingPlan && editingTaskId !== t.id && (
+                          <Button size="small" variant="outlined" startIcon={<Pencil size={13} />} onClick={() => setEditingTaskId(t.id)}>
+                            แก้ไข
+                          </Button>
+                        )}
+                        {editingPlan && editingTaskId === t.id && (
+                          <EditPlanTaskForm
+                            demoUser={demoUser}
+                            task={t}
+                            onSaved={planSaved}
+                            onCancel={() => setEditingTaskId(null)}
+                          />
+                        )}
+                        {isOpenTask(t) && !editingPlan && (
                           <Stack direction="row" spacing={0.75} alignItems="center">
                             {canCreateLink(t, persona) && (
                               <Tooltip title={`${linkButtonLabel(t, persona)} (ไม่ต้อง login)`}>
@@ -1272,7 +1341,12 @@ export function NewHireDetailModal({
                                 </IconButton>
                               </Tooltip>
                             )}
-                            {canCompleteTask(t, persona) && !t.lockReason && (
+                            {canCompleteTask(t, persona) && needsAck(t) && (
+                              <Button size="small" variant="contained" onClick={() => onAcknowledge([t])}>
+                                รับทราบงาน
+                              </Button>
+                            )}
+                            {canCompleteTask(t, persona) && !t.lockReason && !needsAck(t) && (
                               <Button
                                 size="small"
                                 variant="contained"

@@ -51,6 +51,7 @@ import {
   countTodo,
   hireExtras,
   isOpenTask,
+  needsAck,
   isReviewTask,
   linkButtonLabel,
   needsHr,
@@ -129,8 +130,10 @@ interface SavedView {
 /** งานที่เพิ่งปิด/แจ้งปัญหา ใช้อัปเดตหน้าจอทันทีโดยไม่ต้องรอโหลดใหม่ */
 interface TaskPatch {
   taskId: string;
-  status: "done" | "blocked";
+  status: "done" | "blocked" | "in_progress";
   openIssue: string | null;
+  acknowledgedAt?: string | null;
+  acknowledgedBy?: string | null;
 }
 
 export default function OnboardingApp() {
@@ -367,6 +370,10 @@ export default function OnboardingApp() {
               ...t,
               status: patch.status,
               openIssue: patch.openIssue,
+              ...(patch.acknowledgedAt && {
+                acknowledgedAt: patch.acknowledgedAt,
+                acknowledgedBy: patch.acknowledgedBy,
+              }),
               completedAt: patch.status === "done" ? new Date().toISOString() : t.completedAt,
             }
           : t;
@@ -382,6 +389,26 @@ export default function OnboardingApp() {
     },
     [loadAll, showToast]
   );
+
+  async function handleAcknowledge(tasks: OnboardingTask[]) {
+    try {
+      for (const t of tasks) {
+        const res = await api.acknowledgeTask(currentPersona.email, t.id);
+        handleTaskDone(
+          tasks.length > 1 ? `รับทราบแล้ว ${tasks.length} งาน` : `รับทราบงาน "${t.title}" แล้ว`,
+          {
+            taskId: t.id,
+            status: res.status as TaskPatch["status"],
+            openIssue: res.openIssue,
+            acknowledgedAt: res.acknowledgedAt,
+            acknowledgedBy: res.acknowledgedBy,
+          }
+        );
+      }
+    } catch (err) {
+      showToast((err as Error).message);
+    }
+  }
 
   const handleSelectPersona = useCallback(
     (p: DemoPersona) => {
@@ -1479,6 +1506,7 @@ export default function OnboardingApp() {
                 currentPersona={currentPersona}
                 onGenerateActionLink={handleGenerateActionLink}
                 onCompleteTask={setCompletingTask}
+                onAcknowledge={handleAcknowledge}
                 onOpenHireDetail={(hireId) => setSelectedHireId(hireId)}
               />
             </Stack>
@@ -1521,6 +1549,7 @@ export default function OnboardingApp() {
           showToast(msg);
         }}
         onOpenTaskComplete={setCompletingTask}
+        onAcknowledge={handleAcknowledge}
         onGenerateActionLink={handleGenerateActionLink}
       />
 
@@ -1540,6 +1569,7 @@ export default function OnboardingApp() {
         issueOnly={Boolean(
           completingTask &&
             (Boolean(completingTask.lockReason) ||
+              needsAck(completingTask) ||
               !canCompleteTask(completingTask, currentPersona))
         )}
         onClose={() => setCompletingTask(null)}
