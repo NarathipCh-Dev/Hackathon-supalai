@@ -1733,10 +1733,6 @@ LANGUAGE sql STABLE AS $$
                            FROM onboarding.new_hire_documents d JOIN onboarding.document_types dt ON dt.id = d.document_type_id
                            WHERE d.new_hire_id = o.id AND d.status IN ('submitted', 'under_review')),
            'reviewOutcome', rv.outcome,
-           'reviewAvg', (SELECT round(avg(sc.score), 1) FROM onboarding.review_scores sc WHERE sc.review_id = rv.id),
-           -- ผลผ่านทดลองงานส่งกลับ Manpower แล้วหรือยัง: pending / sent / failed / dead
-           'manpowerSync', (SELECT ob.status FROM onboarding.integration_outbox ob
-                             WHERE ob.new_hire_id = o.id AND ob.event_type = 'probation.passed' ORDER BY ob.id DESC LIMIT 1),
            'issues', (SELECT count(*) FROM onboarding.tasks t JOIN onboarding.onboarding_plans pl ON pl.id = t.plan_id AND pl.status = 'active'
                        WHERE t.new_hire_id = o.id AND t.status = 'blocked'),
            'docsOk', o.docs_ok, 'docsTotal', o.docs_total,
@@ -1751,7 +1747,7 @@ LANGUAGE sql STABLE AS $$
   LEFT JOIN onboarding.positions p ON p.id = h.position_id
   LEFT JOIN onboarding.org_units ou ON ou.id = h.org_unit_id
   LEFT JOIN onboarding.staff_users m ON m.id = h.manager_user_id
-  LEFT JOIN LATERAL (SELECT r.id, r.outcome FROM onboarding.probation_reviews r
+  LEFT JOIN LATERAL (SELECT r.outcome FROM onboarding.probation_reviews r
                       WHERE r.new_hire_id = o.id AND r.status IN ('submitted', 'hr_confirmed') ORDER BY r.round_no DESC LIMIT 1) rv ON true
   WHERE p_status IS NULL OR o.status = p_status;
 $$;
