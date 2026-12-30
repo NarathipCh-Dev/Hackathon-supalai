@@ -636,7 +636,18 @@ export function NewHireWebWorkspace({
             {/* ==================== TAB 4: DOCUMENTS & OCR UPLOAD ==================== */}
             {activeTab === "docs" && (
               <Stack spacing={2} key="nh-docs" className="animate-view-enter">
-                <BringOriginalsCard data={data} dark={isDark} />
+                {/* เอกสารฉบับจริง | ที่จอดรถ วางคู่กันบนสุด จอแคบเรียงลงมา */}
+                <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 1.55fr) minmax(0, 1fr)" }, alignItems: "stretch" }}>
+                  <BringOriginalsCard wide data={data} dark={isDark} />
+                  <ParkingRequestCard
+                    wide
+                    key={employeeId}
+                    data={data}
+                    employeeId={employeeId}
+                    dark={isDark}
+                    onSent={() => loadPortal(true)}
+                  />
+                </Box>
                 <Paper variant="outlined" sx={{ p: 2.5, borderRadius: "24px" }}>
                   <Stack
                     direction="row"
@@ -646,16 +657,16 @@ export function NewHireWebWorkspace({
                     gap={1.5}
                   >
                     <Box>
-                      <Typography sx={{ fontSize: 17, fontWeight: 700 }}>
-                        เอกสารที่ต้องเตรียมส่ง ({docsSent}/{docsTotal})
+                      <Typography sx={{ fontSize: 18, fontWeight: 700 }}>
+                        เอกสารที่ต้องอัปโหลด ({docsSent}/{docsTotal})
                       </Typography>
-                      <Typography sx={{ fontSize: 13, color: "text.secondary" }}>
-                        ดาวน์โหลดแบบฟอร์มเปล่า A4 ของศุภาลัย หรืออัปโหลดไฟล์ส่งตรงถึง HR พร้อมสแกน OCR อัตโนมัติ (ตรวจผ่านแล้ว {docsApproved} รายการ)
+                      <Typography sx={{ mt: 0.25, fontSize: 14, color: "text.secondary" }}>
+                        กรุณาอัปโหลดเป็นไฟล์ภาพหรือ PDF เพื่อส่งให้ฝ่ายทรัพยากรบุคคลตรวจสอบ (ผ่านการตรวจแล้ว {docsApproved} รายการ)
                       </Typography>
                     </Box>
                     <Chip
                       icon={<ScanLine size={14} />}
-                      label="Mistral OCR Ready"
+                      label="OCR จำลอง"
                       sx={{
                         bgcolor: "#0D2545",
                         color: "#F0D588",
@@ -672,7 +683,7 @@ export function NewHireWebWorkspace({
                     const rejected = d.status === "rejected";
                     const waiting = ["submitted", "under_review"].includes(d.status);
                     return (
-                      <Grid size={{ xs: 12, md: 6 }} key={d.code ?? idx}>
+                      <Grid size={{ xs: 12, lg: idx === docsTotal - 1 && docsTotal % 2 === 1 ? 12 : 6 }} key={d.code ?? idx}>
                         <Paper
                           variant="outlined"
                           sx={{
@@ -742,6 +753,7 @@ export function NewHireWebWorkspace({
 
                           <Stack
                             direction={{ xs: "column", sm: "row" }}
+                            flexWrap="wrap"
                             alignItems={{ xs: "stretch", sm: "center" }}
                             justifyContent="space-between"
                             gap={1.25}
@@ -815,13 +827,6 @@ export function NewHireWebWorkspace({
                     );
                   })}
                 </Grid>
-                <ParkingRequestCard
-                  key={employeeId}
-                  data={data}
-                  employeeId={employeeId}
-                  dark={isDark}
-                  onSent={() => loadPortal(true)}
-                />
               </Stack>
             )}
 
