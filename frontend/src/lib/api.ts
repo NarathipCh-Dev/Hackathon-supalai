@@ -190,6 +190,27 @@ export const api = {
       body: { evidence: evidence && Object.keys(evidence).length ? evidence : null },
     }),
 
+  /** รับทราบงาน (ต้องทำก่อนปิดงาน) */
+  acknowledgeTask: (demoUser: string, taskId: string) =>
+    request<OnboardingTask>(`/tasks/${taskId}/acknowledge`, { method: "POST", demoUser }),
+
+  /** HR แก้แผนรายคน */
+  editTask: (demoUser: string, taskId: string, body: { title: string; dueDate: string }) =>
+    request<OnboardingTask>(`/tasks/${taskId}/edit`, { method: "POST", demoUser, body }),
+
+  addPlanTask: (
+    demoUser: string,
+    hireId: string,
+    body: { title: string; owner: string; dueDate: string; blocksDay1: boolean }
+  ) => request<OnboardingTask>(`/new-hires/${hireId}/tasks`, { method: "POST", demoUser, body }),
+
+  /** HR ได้รับเอกสารตัวจริงแล้ว */
+  receiveOriginal: (demoUser: string, hireId: string, code: string) =>
+    request<{ received: boolean }>(
+      `/new-hires/${hireId}/documents/${encodeURIComponent(code)}/original`,
+      { method: "POST", demoUser }
+    ),
+
   skipTask: (demoUser: string, taskId: string, reason: string) =>
     request<void>(`/tasks/${taskId}/skip`, {
       method: "POST",
@@ -220,6 +241,7 @@ export const api = {
       evidenceType?: string;
       status?: string;
       usedAt?: string | null;
+      acknowledgedAt?: string | null;
       people?: Array<{ id: string; name: string }> | null;
     }>(`/action-links/${encodeURIComponent(token)}`),
 
@@ -238,6 +260,12 @@ export const api = {
         },
       }
     ),
+
+  acknowledgeActionLink: (token: string, actorId: string | null) =>
+    request<OnboardingTask>(`/action-links/${encodeURIComponent(token)}/acknowledge`, {
+      method: "POST",
+      body: { actorId },
+    }),
 
   reportActionLinkIssue: (token: string, actorId: string | null, body: string) =>
     request<Record<string, unknown>>(

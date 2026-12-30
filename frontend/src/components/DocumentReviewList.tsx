@@ -62,8 +62,16 @@ export function DocumentReviewList({ detail, demoUser, isHr, onReviewed }: Props
           ? `ให้ส่ง "${name}" ใหม่แล้ว น้องจะเห็นเหตุผลในพอร์ทัล`
           : res.taskClosed
           ? "เอกสารครบทุกใบ ปิดงานอัปโหลดเอกสารให้แล้ว"
+          : code === "PARKING"
+          ? "อนุมัติที่จอดรถแล้ว ส่งงานให้ธุรการเตรียมที่จอดแล้ว"
           : `ตรวจ "${name}" ผ่านแล้ว เหลืออีก ${res.remaining} ใบ`
       );
+    });
+
+  const receiveOriginal = (code: string, name: string, onsite: boolean) =>
+    run(async () => {
+      await api.receiveOriginal(demoUser, detail.id, code);
+      onReviewed(onsite ? `บันทึกว่าเซ็น "${name}" ตัวจริงแล้ว` : `รับ "${name}" ตัวจริงแล้ว`);
     });
 
   if (!detail.documents?.length) {
@@ -87,6 +95,10 @@ export function DocumentReviewList({ detail, demoUser, isHr, onReviewed }: Props
         {detail.documents.map((d, idx) => {
           const waiting = d.status === "submitted" || d.status === "under_review";
           const opened = preview?.code === d.code;
+          const onsite = d.mode === "onsite";
+          const needsOriginal =
+            !d.originalReceivedAt &&
+            (onsite ? d.status !== "approved" : d.mode === "copy_then_original" && d.status === "approved");
           return (
             <React.Fragment key={d.code}>
               {idx > 0 && <Divider />}
@@ -95,16 +107,45 @@ export function DocumentReviewList({ detail, demoUser, isHr, onReviewed }: Props
                   <Stack direction="row" alignItems="center" spacing={1.25} sx={{ minWidth: 0 }}>
                     <FileText size={16} color={waiting ? "#C89B3C" : "#94A3B8"} style={{ flexShrink: 0 }} />
                     <Box sx={{ minWidth: 0 }}>
-                      <Typography sx={{ fontSize: 13.5, fontWeight: 500 }}>{d.name}</Typography>
+                      <Typography sx={{ fontSize: 13.5, fontWeight: 500 }}>
+                        {d.name}
+                        {d.required === false && detail.vehiclePlate && ` · ${detail.vehiclePlate}`}
+                      </Typography>
                       <Typography noWrap sx={{ fontSize: 11.5, color: "text.secondary" }}>
                         {d.status === "rejected" && d.rejectReason
                           ? `ให้ส่งใหม่: ${d.rejectReason}`
+                          : onsite
+                          ? `ส่งออนไลน์ไม่ได้ · เซ็นตัวจริงวันเริ่มงาน ${formatThaiDate(detail.startDate)}`
                           : d.fileName || (d.dueDate ? `ส่งภายใน ${formatThaiDate(d.dueDate)}` : "")}
                       </Typography>
                     </Box>
                   </Stack>
-                  <DocStatusChip status={d.status} dark={isDark} />
+                  {onsite && d.status !== "approved" ? (
+                    <Typography sx={{ flexShrink: 0, fontSize: 12, fontWeight: 600, color: isDark ? "#F0D59A" : "#80590F" }}>
+                      รอเซ็นตัวจริง
+                    </Typography>
+                  ) : (
+                    <DocStatusChip status={d.status} dark={isDark} />
+                  )}
                 </Stack>
+                {d.mode === "copy_then_original" && (
+                  <Typography sx={{ mt: 0.5, pl: 3.25, fontSize: 11.5, color: "text.secondary" }}>
+                    {d.originalReceivedAt
+                      ? `ได้รับตัวจริงแล้ว ${formatThaiDate(d.originalReceivedAt)}`
+                      : "ต้องนำตัวจริงมาวันเริ่มงาน"}
+                  </Typography>
+                )}
+                {isHr && needsOriginal && (
+                  <Button
+                    size="small"
+                    variant={onsite ? "contained" : "outlined"}
+                    disabled={busy}
+                    onClick={() => receiveOriginal(d.code, d.name, onsite)}
+                    sx={{ mt: 1.25, mr: 1 }}
+                  >
+                    {onsite ? "เซ็นตัวจริงแล้ว" : "รับตัวจริงแล้ว"}
+                  </Button>
+                )}
 
                 {isHr && d.fileName && (
                   <Stack direction="row" flexWrap="wrap" gap={1} sx={{ mt: 1.25 }}>

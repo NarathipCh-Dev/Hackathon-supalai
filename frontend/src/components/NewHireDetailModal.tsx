@@ -43,12 +43,15 @@ import {
   FileText,
   History,
   Lock,
+  Pencil,
 } from "lucide-react";
 import { api, formatThaiDate, formatThaiDateTime } from "@/lib/api";
 import { HireStatusChip, PassedBanner } from "@/components/HireStatusChip";
 import { DocumentReviewList } from "@/components/DocumentReviewList";
 import { GlassDatePicker } from "@/components/GlassDatePicker";
 import { ProbationGate } from "@/components/ProbationGate";
+import { AddPlanTaskForm, EditPlanTaskForm } from "@/components/PlanEditor";
+import { TaskAckNote } from "@/components/TaskAckNote";
 import { TaskDoneNote } from "@/components/TaskDoneNote";
 import { TaskIssueNote } from "@/components/TaskIssueNote";
 import {
@@ -72,6 +75,8 @@ import {
   isManagerPersona,
   isOpenTask,
   isReviewTask,
+  linkButtonLabel,
+  needsAck,
   taskOwnerLabel,
 } from "@/lib/taskAccess";
 import { pollWhileVisible } from "@/lib/viewState";
@@ -116,8 +121,10 @@ interface Props {
   persona: DemoPersona;
   taskPatch: {
     taskId: string;
-    status: "done" | "blocked";
+    status: "done" | "blocked" | "in_progress";
     openIssue: string | null;
+    acknowledgedAt?: string | null;
+    acknowledgedBy?: string | null;
   } | null;
   /** สั่งเปิดแท็บ (เปลี่ยน object ทุกครั้งที่สั่ง) */
   focusTab: { tab: HireFocus } | null;
@@ -126,6 +133,7 @@ interface Props {
   onClose: () => void;
   onChanged: (toastMessage: string) => void;
   onOpenTaskComplete: (task: OnboardingTask) => void;
+  onAcknowledge: (tasks: OnboardingTask[]) => Promise<void>;
   onGenerateActionLink: (task: OnboardingTask) => void;
 }
 
@@ -138,6 +146,7 @@ export function NewHireDetailModal({
   onClose,
   onChanged,
   onOpenTaskComplete,
+  onAcknowledge,
   onGenerateActionLink,
 }: Props) {
   const demoUser = persona.email;
@@ -175,6 +184,8 @@ export function NewHireDetailModal({
   const [failReason, setFailReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
+  const [editingPlan, setEditingPlan] = useState(false);
+  const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
 
   const loadSeq = useRef(0);
 
@@ -212,6 +223,8 @@ export function NewHireDetailModal({
     setRevealedId(null);
     setRescheduleOpen(false);
     setProbationOpen(false);
+    setEditingPlan(false);
+    setEditingTaskId(null);
     api
       .getNewHireDetail(demoUser, hireId)
       .then((d) => {
@@ -263,7 +276,13 @@ export function NewHireDetailModal({
           tasks:
             prev.tasks?.map((t) =>
               t.id === taskPatch.taskId
-                ? { ...t, status: taskPatch.status, openIssue: taskPatch.openIssue }
+                ? {
+                    ...t,
+                    status: taskPatch.status,
+                    openIssue: taskPatch.openIssue,
+                    acknowledgedAt: taskPatch.acknowledgedAt ?? t.acknowledgedAt,
+                    acknowledgedBy: taskPatch.acknowledgedBy ?? t.acknowledgedBy,
+                  }
                 : t
             ) ?? null,
         }
@@ -426,6 +445,15 @@ export function NewHireDetailModal({
     (t) => isHr || canCompleteTask(t, persona)
   );
   const taskCount = countTasks(visibleTasks);
+  const planSaved = (msg: string) => {
+    setEditingTaskId(null);
+    refreshDetail().catch(() => {});
+    onChanged(msg);
+  };
+  const waitingAck = visibleTasks.filter(needsAck).length;
+  const canEditPlan =
+    isHr && ["preboarding", "onboarding", "probation_extended"].includes(detail?.status ?? "");
+
   const allDay1Tasks = (detail?.tasks ?? []).filter(
     (t) => t.blocksDay1 && !["cancelled", "skipped"].includes(t.status)
   );
@@ -1844,6 +1872,34 @@ export function NewHireDetailModal({
                         />
                       )}
                     </Stack>
+                    {visibleTasks.length > 0 && (
+                      <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={1}>
+                        <Typography sx={{ fontSize: 12.5, color: "text.secondary" }}>
+                          {waitingAck > 0 ? `ยังไม่รับทราบ ${waitingAck} งาน` : "รับทราบครบทุกงานแล้ว"}
+                        </Typography>
+                        {canEditPlan && (
+                          <Button
+                            size="small"
+                            variant={editingPlan ? "contained" : "outlined"}
+                            startIcon={<Pencil size={14} />}
+                            onClick={() => {
+                              setEditingPlan((v) => !v);
+                              setEditingTaskId(null);
+                            }}
+                          >
+                            {editingPlan ? "เสร็จแล้ว" : "แก้ไขแผนงาน"}
+                          </Button>
+                        )}
+                      </Stack>
+                    )}
+                    {canEditPlan && editingPlan && (
+                      <AddPlanTaskForm
+                        demoUser={demoUser}
+                        hireId={detail.id}
+                        canBlockDay1={detail.status === "preboarding"}
+                        onSaved={planSaved}
+                      />
+                    )}
 
                     {visibleTasks.length > 0 ? (
                       visibleTasks.map((t) => {
@@ -1855,6 +1911,7 @@ export function NewHireDetailModal({
                           !reviewTask &&
                           isOpenTask(t) &&
                           canAct &&
+                          !needsAck(t) &&
                           !blocked &&
                           !t.lockReason;
                         const needsExtraInfo = Boolean(
@@ -1870,6 +1927,8 @@ export function NewHireDetailModal({
                           ? "งานประเมินทดลองงาน — กดปุ่มเปิดหน้าประเมินด้านขวา"
                           : !canAct
                           ? "งานนี้รับผิดชอบโดยฝ่ายอื่น"
+                          : needsAck(t)
+                          ? "กดรับทราบงานก่อน จึงจะปิดงานได้"
                           : blocked
                           ? `ต้องทำ "${t.waitingFor!.join(", ")}" ให้เสร็จก่อน`
                           : t.lockReason
@@ -2036,11 +2095,41 @@ export function NewHireDetailModal({
                                   {t.waitingFor && t.waitingFor.length > 0 && ` · รอ: ${t.waitingFor.join(", ")}`}
                                   {t.lockReason && ` · ${t.lockReason}`}
                                 </Typography>
+                                <TaskAckNote task={t} />
                                 <TaskIssueNote task={t} />
                                 <TaskDoneNote task={t} />
                               </Box>
                             </Stack>
 
+                            {isOpenTask(t) && editingPlan && editingTaskId !== t.id && (
+                              <Button size="small" variant="outlined" startIcon={<Pencil size={13} />} onClick={() => setEditingTaskId(t.id)}>
+                                แก้ไข
+                              </Button>
+                            )}
+                            {editingPlan && editingTaskId === t.id && (
+                              <EditPlanTaskForm
+                                demoUser={demoUser}
+                                task={t}
+                                onSaved={planSaved}
+                                onCancel={() => setEditingTaskId(null)}
+                              />
+                            )}
+                            {!editingPlan && canAct && needsAck(t) && (
+                              <Button
+                                size="small"
+                                variant="contained"
+                                disabled={busy}
+                                onClick={async () => {
+                                  setBusy(true);
+                                  await onAcknowledge([t]);
+                                  await refreshDetail().catch(() => {});
+                                  setBusy(false);
+                                }}
+                                sx={{ flexShrink: 0 }}
+                              >
+                                รับทราบงาน
+                              </Button>
+                            )}
                             {isOpenTask(t) && reviewTask && canReview && (
                               <Button
                                 size="small"

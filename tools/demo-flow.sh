@@ -30,15 +30,19 @@ ACC=$(as it@demo.local "$API/teams/IT/tasks" | jq -r ".[] | select(.newHireId==\
 LAPTOP=$(as it@demo.local "$API/teams/IT/tasks" | jq -r ".[] | select(.newHireId==\"$PALM\" and .code==\"IT_LAPTOP\") | .id")
 
 step "5) IT ส่งโน้ตบุ๊กก่อนสร้างบัญชี -> ระบบไม่ให้ทำ"
+as it@demo.local -X POST "$API/tasks/$LAPTOP/acknowledge" | jq -c '{title, acknowledgedBy, status}'
 as it@demo.local -X POST "$API/tasks/$LAPTOP/complete" -d '{"evidence":{"serial":"PF3X-0001"}}' -w ' [HTTP %{http_code}]\n'
 
-step "6) IT สร้างบัญชี (ใส่อีเมลบริษัท)"
+step "6) IT รับทราบงาน แล้วสร้างบัญชี (ใส่อีเมลบริษัท)"
+as it@demo.local -X POST "$API/tasks/$ACC/acknowledge" | jq -c '{title, acknowledgedBy, status}'
 as it@demo.local -X POST "$API/tasks/$ACC/complete" -d '{"evidence":{"companyEmail":"kit.s@company.example"}}' | jq -c .
 
 step "7) ส่งลิงก์ให้ IT กดทำเสร็จจากอีเมล/Google Chat โดยไม่ต้อง login"
 LINK=$(as it.lead@demo.local -X POST "$API/tasks/$LAPTOP/action-links" -d '{}' | jq -r .url)
 echo "ลิงก์: ${LINK%%/action-links/*}/action-links/<token>"
 curl -sS "$LINK" | jq -c '{title, newHire, dueDate}'
+curl -sS -X POST "$LINK/acknowledge" -H "Content-Type: application/json" \
+  -d "{\"actorId\":$(curl -sS "$LINK" | jq '.people[0].id')}" | jq -c '{acknowledgedBy, status}'
 curl -sS -X POST "$LINK/complete" -H "Content-Type: application/json" -d '{"evidence":{"serial":"PF3X-0001"}}' | jq -c .
 
 step "8) ความพร้อมวันแรกของกิต"

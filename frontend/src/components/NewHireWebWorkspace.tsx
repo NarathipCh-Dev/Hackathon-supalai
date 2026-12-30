@@ -57,6 +57,7 @@ import { OnboardingJourneyStepper } from "./OnboardingJourneyStepper";
 import { PortalAiBuddy, type PortalTabId } from "./PortalAiBuddy";
 import { PortalCalendarView } from "./PortalCalendarView";
 import { PortalDocOcrModal } from "./PortalDocOcrModal";
+import { BringOriginalsCard, ContactManagerCard, ParkingRequestCard } from "./PortalExtras";
 import { PortalQrCard } from "./PortalQrCard";
 import { PulseCheckCard } from "./PulseCheckCard";
 
@@ -443,6 +444,8 @@ export function NewHireWebWorkspace({
                   </Grid>
                 </Grid>
 
+                <ContactManagerCard data={data} dark={isDark} />
+
                 {/* Main 2-Column Overview Grid */}
                 <Grid container spacing={2.5}>
                   {/* Left: Prepared for You + My Tasks */}
@@ -624,6 +627,7 @@ export function NewHireWebWorkspace({
             {/* ==================== TAB 4: DOCUMENTS & OCR UPLOAD ==================== */}
             {activeTab === "docs" && (
               <Stack spacing={2} key="nh-docs" className="animate-view-enter">
+                <BringOriginalsCard data={data} dark={isDark} />
                 <Paper variant="outlined" sx={{ p: 2.5, borderRadius: "24px" }}>
                   <Stack
                     direction="row"
@@ -802,6 +806,13 @@ export function NewHireWebWorkspace({
                     );
                   })}
                 </Grid>
+                <ParkingRequestCard
+                  key={employeeId}
+                  data={data}
+                  employeeId={employeeId}
+                  dark={isDark}
+                  onSent={() => loadPortal(true)}
+                />
               </Stack>
             )}
 

@@ -28,12 +28,15 @@ import {
   X,
 } from "lucide-react";
 import { formatThaiDate } from "@/lib/api";
+import { TaskAckNote } from "@/components/TaskAckNote";
 import { TaskDoneNote } from "@/components/TaskDoneNote";
 import { TaskIssueNote } from "@/components/TaskIssueNote";
 import {
   canCompleteTask,
   isOpenTask,
   isReviewTask,
+  linkButtonLabel,
+  needsAck,
   taskOwnerLabel,
 } from "@/lib/taskAccess";
 import type {
@@ -52,6 +55,7 @@ interface TasksByHireBoardProps {
   onQuickCompleteTask: (task: OnboardingTask) => Promise<void>;
   onCompleteTask: (task: OnboardingTask) => void;
   onReportIssue: (task: OnboardingTask) => void;
+  onAcknowledge: (tasks: OnboardingTask[]) => Promise<void>;
   onOpenHireDetail: (hireId: string) => void;
 }
 
@@ -94,6 +98,7 @@ export function TasksByHireBoard({
   onQuickCompleteTask,
   onCompleteTask,
   onReportIssue,
+  onAcknowledge,
   onOpenHireDetail,
 }: TasksByHireBoardProps) {
   const theme = useTheme();
@@ -111,6 +116,13 @@ export function TasksByHireBoard({
   });
   const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
   const closeTimerRef = useRef<number | null>(null);
+  const [acking, setAcking] = useState(false);
+
+  async function acknowledge(tasks: OnboardingTask[]) {
+    setAcking(true);
+    await onAcknowledge(tasks);
+    setAcking(false);
+  }
 
   const hireMap = useMemo(() => {
     const map = new Map<string, NewHireSummary>();
@@ -268,11 +280,16 @@ export function TasksByHireBoard({
     }
   }
 
+  const ackable = (activeGroup?.visibleTasks ?? []).filter(
+    (t) => needsAck(t) && canCompleteTask(t, currentPersona)
+  );
+
   function renderTaskRow(t: OnboardingTask, idx: number, showHireName: boolean) {
     const isDone = t.status === "done" || t.status === "skipped";
     const blocked = Boolean(t.waitingFor && t.waitingFor.length);
     const canAct = canCompleteTask(t, currentPersona);
-    const canTick = isOpenTask(t) && canAct && !blocked && !t.lockReason;
+    const waitAck = needsAck(t);
+    const canTick = isOpenTask(t) && canAct && !waitAck && !blocked && !t.lockReason;
     const needsExtraInfo = Boolean(t.evidenceType && t.evidenceType !== "none");
     const isBusy = busyTaskId === t.id;
 
@@ -282,6 +299,8 @@ export function TasksByHireBoard({
         : "ปิดงานเรียบร้อยแล้ว"
       : !canAct
       ? "งานนี้รับผิดชอบโดยฝ่ายอื่น"
+      : waitAck
+      ? "กดรับทราบงานก่อน จึงจะปิดงานได้"
       : blocked
       ? `ต้องทำ "${t.waitingFor!.join(", ")}" ให้เสร็จก่อน`
       : t.lockReason
@@ -456,6 +475,7 @@ export function TasksByHireBoard({
                 {blocked && ` · รอ: ${t.waitingFor!.join(", ")}`}
                 {t.lockReason && ` · ${t.lockReason}`}
               </Typography>
+              <TaskAckNote task={t} />
               <TaskIssueNote task={t} />
               <TaskDoneNote task={t} />
             </Box>
@@ -464,6 +484,17 @@ export function TasksByHireBoard({
           {/* Right: Compact Secondary Actions (Review / Report Issue) */}
           {isOpenTask(t) && (
             <Stack direction="row" spacing={0.75} alignItems="center" flexShrink={0}>
+              {waitAck && canAct && (
+                <Button
+                  size="small"
+                  variant="contained"
+                  disabled={acking}
+                  onClick={() => acknowledge([t])}
+                  sx={{ height: 30, px: 1.5, fontSize: 11.5 }}
+                >
+                  รับทราบงาน
+                </Button>
+              )}
               {isReviewTask(t) && canAct && t.newHireId && (
                 <Button
                   size="small"
@@ -1115,9 +1146,14 @@ export function TasksByHireBoard({
                   }}
                 >
                   <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>
-                    ติ๊กช่องสี่เหลี่ยมหน้างานเพื่อทำเสร็จได้เลย
+                    กดรับทราบก่อน แล้วติ๊กช่องหน้างานเมื่อทำเสร็จ
                   </Typography>
                   <Stack direction="row" spacing={1}>
+                    {ackable.length > 1 && (
+                      <Button size="small" variant="contained" disabled={acking} onClick={() => acknowledge(ackable)}>
+                        รับทราบทั้งหมด ({ackable.length})
+                      </Button>
+                    )}
                     {canOpenHireDetail && activeGroup.hireId && (
                       <Button
                         size="small"

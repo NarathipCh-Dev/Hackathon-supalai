@@ -57,6 +57,7 @@ import { PortalAiBuddy, type PortalTabId } from "./PortalAiBuddy";
 import { PortalCalendarView } from "./PortalCalendarView";
 import { PortalDocOcrModal } from "./PortalDocOcrModal";
 import { DocStatusChip } from "./DocStatusChip";
+import { BringOriginalsCard, ContactManagerCard, ParkingRequestCard } from "./PortalExtras";
 import { PortalActivityBell } from "./PortalActivityBell";
 import { PortalQrCard } from "./PortalQrCard";
 import { PulseCheckCard } from "./PulseCheckCard";
@@ -650,6 +651,8 @@ export function MobilePortalView({
                   </Grid>
                 </Grid>
 
+                <ContactManagerCard data={data} dark={!lightPhone} cardSx={cardSx} />
+
                 {/* Quick Jump Shortcuts */}
                 <Grid container spacing={1.25}>
                   <Grid size={6} sx={{ display: "flex" }}>
@@ -1051,6 +1054,8 @@ export function MobilePortalView({
 
             {/* TAB 3: DOCUMENTS + MISTRAL OCR SCANNER */}
             {tab === "docs" && (
+              <Stack spacing={1.5}>
+              <BringOriginalsCard data={data} dark={!lightPhone} cardSx={cardSx} />
               <Paper sx={{ p: 2, borderRadius: "24px", ...cardSx }}>
                 <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5 }}>
                   <Box>
@@ -1190,6 +1195,15 @@ export function MobilePortalView({
                   })}
                 </Stack>
               </Paper>
+              <ParkingRequestCard
+                key={employeeId}
+                data={data}
+                employeeId={employeeId}
+                dark={!lightPhone}
+                cardSx={cardSx}
+                onSent={() => loadPortal(employeeId, true)}
+              />
+              </Stack>
             )}
 
             {/* TAB 4: BENEFITS */}
