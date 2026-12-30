@@ -6,7 +6,20 @@ export interface StaffProfile {
   teams: string[];
 }
 
+/** งานของแต่ละฝ่าย: รับเรื่องแล้วหรือยัง ทำถึงไหน */
+export interface OwnerProgress {
+  code: string;
+  waitingAck: number;
+  working: number;
+  problem: number;
+  overdue: number;
+  done: number;
+}
+
 export interface DashboardData {
+  /** วันนี้ของระบบ (ตามวันที่จำลองตอน demo) */
+  today?: string;
+  owners?: OwnerProgress[];
   byStatus: Record<string, number> | null;
   startingIn14Days: Array<{
     id: string;
@@ -58,6 +71,14 @@ export interface NewHireSummary {
   lastMoodComment?: string | null;
   isUrgent: boolean;
   dbVersion?: number;
+  /** null = ไม่มีทดลองงาน (ฝึกงาน / รายวัน) */
+  probationEndDate?: string | null;
+  reviewOpensOn?: string | null;
+  openIssues?: Array<{ title: string; body: string }>;
+  waitingDocs?: string[];
+  reviewOutcome?: "pass" | "extend" | "fail" | null;
+  reviewAvg?: number | null;
+  manpowerSync?: "pending" | "sent" | "failed" | "dead" | null;
 }
 
 /** online = อัปโหลดอย่างเดียว, copy_then_original = อัปโหลดสำเนาแล้วนำตัวจริงมา, onsite = เซ็นตัวจริงวันเริ่มงาน */
@@ -193,7 +214,7 @@ export interface PulseResponseItem {
 }
 
 /** รุ่นของ db/03_functions.sql ที่หน้าเว็บนี้ต้องใช้ */
-export const DB_VERSION = 19;
+export const DB_VERSION = 20;
 
 /** ความเคลื่อนไหวล่าสุดในพอร์ทัลของน้องใหม่ */
 export interface PortalActivity {
