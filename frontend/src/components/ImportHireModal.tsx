@@ -80,11 +80,12 @@ const DEPARTMENTS: DepartmentOption[] = [
 ];
 
 const CORE_EQUIPMENT = [
-  "1. อีเมลบริษัท",
-  "2. โน้ตบุ๊ก",
-  "3. สิทธิ์ระบบภายในที่จำเป็น",
-  "4. บัตรจอดรถ + ที่จอดรถ",
-  "5. บัตรพนักงาน",
+  "อีเมลบริษัท",
+  "โน้ตบุ๊ก",
+  "สิทธิ์ระบบภายในที่จำเป็น",
+  "บัตรจอดรถ + ที่จอดรถ",
+  "โต๊ะทำงาน",
+  "บัตรพนักงาน",
 ];
 
 interface Props {
@@ -353,49 +354,152 @@ export function ImportHireModal({ open, demoUser, onClose, onImported }: Props) 
             <Paper
               variant="outlined"
               sx={{
-                mt: 2,
-                p: 1.75,
-                borderRadius: "16px",
+                mt: 2.25,
+                p: 2.25,
+                borderRadius: "18px",
                 bgcolor: isDark
-                  ? "rgba(212, 175, 55, 0.06)"
-                  : "rgba(13, 37, 69, 0.03)",
+                  ? "rgba(212, 175, 55, 0.05)"
+                  : "rgba(13, 37, 69, 0.025)",
                 borderColor: isDark
-                  ? "rgba(212, 175, 55, 0.25)"
-                  : "rgba(13, 37, 69, 0.12)",
+                  ? "rgba(212, 175, 55, 0.22)"
+                  : "rgba(13, 37, 69, 0.1)",
               }}
             >
-              <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
-                <PackageCheck size={16} color="#C89B3C" />
-                <Typography sx={{ fontSize: 12.5, fontWeight: 700 }}>
-                  อุปกรณ์ที่ระบบจะผูกให้อัตโนมัติสำหรับ {selectedDept.label}
-                </Typography>
-              </Stack>
-              <Stack direction="row" flexWrap="wrap" gap={0.75}>
-                {CORE_EQUIPMENT.map((item) => (
-                  <Chip
-                    key={item}
-                    size="small"
-                    label={item}
-                    sx={{ height: 22, fontSize: 11 }}
-                  />
-                ))}
-                {selectedDept.extraGear.map((extra) => (
-                  <Chip
-                    key={extra}
-                    size="small"
-                    label={`+ ${extra}`}
+              <Stack
+                direction="row"
+                alignItems="center"
+                justifyContent="space-between"
+                flexWrap="wrap"
+                gap={1}
+                sx={{ mb: 1.5 }}
+              >
+                <Stack direction="row" spacing={1} alignItems="center">
+                  <Box
                     sx={{
-                      height: 22,
-                      fontSize: 11,
-                      fontWeight: 700,
-                      bgcolor: "#0D2545",
-                      color: "#F5DF99",
+                      width: 28,
+                      height: 28,
+                      borderRadius: "8px",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      bgcolor: isDark
+                        ? "rgba(212, 175, 55, 0.16)"
+                        : "rgba(200, 155, 60, 0.14)",
+                      color: isDark ? "#F0D588" : "#A67C21",
                     }}
-                  />
-                ))}
+                  >
+                    <PackageCheck size={15} />
+                  </Box>
+                  <Typography
+                    sx={{
+                      fontSize: 13.5,
+                      fontWeight: 600,
+                      letterSpacing: "0.005em",
+                      color: isDark ? "#FFFFFF" : "#0D2545",
+                    }}
+                  >
+                    รายการจัดเตรียมอัตโนมัติ
+                  </Typography>
+                </Stack>
+                <Chip
+                  size="small"
+                  label={selectedDept.label}
+                  sx={{
+                    height: 24,
+                    fontSize: 11.5,
+                    fontWeight: 600,
+                    letterSpacing: "0.01em",
+                    bgcolor: isDark
+                      ? "rgba(255,255,255,0.08)"
+                      : "rgba(13,37,69,0.07)",
+                    color: isDark ? "#F0D588" : "#0D2545",
+                  }}
+                />
               </Stack>
-              <Typography sx={{ mt: 1, fontSize: 11, color: "text.secondary" }}>
-                * วันเริ่มงาน HR จะเป็นผู้กำหนดอีกครั้งตอนกดยืนยันสร้างแผน 119 วัน
+
+              <Grid container spacing={1} sx={{ mb: selectedDept.extraGear.length ? 1.5 : 0 }}>
+                {CORE_EQUIPMENT.map((item) => (
+                  <Grid key={item} size={{ xs: 12, sm: 6 }}>
+                    <Stack direction="row" spacing={1} alignItems="center">
+                      <CheckCircle2
+                        size={14}
+                        color={isDark ? "#E6C567" : "#C89B3C"}
+                        style={{ flexShrink: 0 }}
+                      />
+                      <Typography
+                        sx={{
+                          fontSize: 12.5,
+                          fontWeight: 400,
+                          lineHeight: 1.5,
+                          letterSpacing: "0.01em",
+                          color: "text.primary",
+                        }}
+                      >
+                        {item}
+                      </Typography>
+                    </Stack>
+                  </Grid>
+                ))}
+              </Grid>
+
+              {selectedDept.extraGear.length > 0 && (
+                <Box
+                  sx={{
+                    pt: 1.35,
+                    borderTop: "1px dashed",
+                    borderColor: isDark
+                      ? "rgba(255,255,255,0.1)"
+                      : "rgba(13,37,69,0.12)",
+                  }}
+                >
+                  <Stack
+                    direction="row"
+                    alignItems="center"
+                    flexWrap="wrap"
+                    gap={0.85}
+                  >
+                    <Typography
+                      sx={{
+                        fontSize: 11.5,
+                        fontWeight: 500,
+                        letterSpacing: "0.01em",
+                        color: "text.secondary",
+                        mr: 0.25,
+                      }}
+                    >
+                      เฉพาะฝ่ายนี้:
+                    </Typography>
+                    {selectedDept.extraGear.map((extra) => (
+                      <Chip
+                        key={extra}
+                        size="small"
+                        label={`+ ${extra}`}
+                        sx={{
+                          height: 26,
+                          px: 0.5,
+                          fontSize: 12,
+                          fontWeight: 500,
+                          letterSpacing: "0.01em",
+                          bgcolor: "#0D2545",
+                          color: "#F5DF99",
+                        }}
+                      />
+                    ))}
+                  </Stack>
+                </Box>
+              )}
+
+              <Typography
+                sx={{
+                  mt: 1.5,
+                  fontSize: 12,
+                  fontWeight: 400,
+                  lineHeight: 1.55,
+                  letterSpacing: "0.01em",
+                  color: "text.secondary",
+                }}
+              >
+                หมายเหตุ: HR จะกำหนดวันเริ่มงานอีกครั้งตอนกดยืนยันสร้างแผน 119 วัน
               </Typography>
             </Paper>
 
