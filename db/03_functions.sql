@@ -50,8 +50,6 @@ SELECT h.id, dt.id, ref.due_date
  WHERE h.status = 'preboarding'
    AND EXISTS (SELECT 1 FROM onboarding.tasks t WHERE t.new_hire_id = h.id AND t.code = 'NH_UPLOAD_DOCS' AND t.status IN ('pending', 'in_progress', 'blocked'))
 ON CONFLICT (new_hire_id, document_type_id) DO NOTHING;
-UPDATE onboarding.task_templates SET title_th = 'เตรียมโต๊ะทำงาน' WHERE code = 'GA_PARKING_DESK' AND title_th = 'ที่จอดรถ + โต๊ะทำงาน';
-UPDATE onboarding.tasks          SET title_th = 'เตรียมโต๊ะทำงาน' WHERE code = 'GA_PARKING_DESK' AND title_th = 'ที่จอดรถ + โต๊ะทำงาน' AND status <> 'done';
 UPDATE onboarding.task_templates SET title_th = 'แจ้งรายการเอกสาร + นัดเซ็นสัญญาวันเริ่มงาน' WHERE code = 'HR_SEND_CONTRACT' AND title_th = 'ส่งสัญญาและรายการเอกสาร 8 รายการ';
 UPDATE onboarding.tasks          SET title_th = 'แจ้งรายการเอกสาร + นัดเซ็นสัญญาวันเริ่มงาน' WHERE code = 'HR_SEND_CONTRACT' AND title_th = 'ส่งสัญญาและรายการเอกสาร 8 รายการ' AND status <> 'done';
 -- คนที่มีแผนอยู่แล้วก่อนอัปเดต: สัญญาเลื่อนไปเซ็นวันเริ่มงาน และขอที่จอดรถได้
@@ -283,7 +281,7 @@ UPDATE onboarding.task_templates
 
 UPDATE onboarding.tasks
    SET title_th = 'บัตรจอดรถ + ที่จอดรถ'
- WHERE code = 'GA_PARKING_DESK';
+ WHERE code = 'GA_PARKING_DESK' AND title_th NOT LIKE '%(ทะเบียน %';  -- น้องแจ้งทะเบียนรถไว้แล้ว ไม่ต้องทับ
 
 INSERT INTO onboarding.task_templates (
   plan_template_id, milestone_id, code, title_th, owner_type, owner_team_id,
@@ -1642,8 +1640,13 @@ BEGIN
          reviewed_by = p_by, reviewed_at = now(), updated_at = now()
    WHERE id = d.id;
 
-  -- ขอที่จอดรถผ่านแล้ว: แจกงานให้ธุรการเตรียมที่จอด
+  -- ขอที่จอดรถผ่านแล้ว: ใส่ทะเบียนในงานที่จอดรถเดิมของธุรการ ถ้างานนั้นปิดหรือถูกข้ามไปแล้วจึงแจกงานใหม่
   IF p_approve AND p_code = 'PARKING' THEN
+    UPDATE onboarding.tasks t SET title_th = 'บัตรจอดรถ + ที่จอดรถ (ทะเบียน ' || h.vehicle_plate || ')'
+      FROM onboarding.new_hires h
+     WHERE h.id = p_hire AND t.new_hire_id = h.id AND t.code = 'GA_PARKING_DESK' AND t.status IN ('pending', 'in_progress', 'blocked');
+  END IF;
+  IF p_approve AND p_code = 'PARKING' AND NOT FOUND THEN
     PERFORM onboarding.add_plan_task(p_hire, p_by, 'GA_PARKING', 'เตรียมที่จอดรถ + บัตรจอดรถ (ทะเบียน ' || h.vehicle_plate || ')', 'GA',
               greatest(onboarding.app_today(), onboarding.prev_workday(h.start_date - 1)), true, 'text')
     FROM onboarding.new_hires h WHERE h.id = p_hire;
@@ -2145,7 +2148,8 @@ LANGUAGE sql STABLE AS $$
                         FROM onboarding.new_hire_documents d JOIN onboarding.document_types dt ON dt.id = d.document_type_id
                         WHERE d.new_hire_id = h.id AND dt.is_required AND dt.submission_mode = 'onsite'),
     'parking', (SELECT jsonb_build_object('status', d.status, 'plate', h.vehicle_plate, 'rejectReason', d.reject_reason,
-                         'ready', EXISTS (SELECT 1 FROM onboarding.tasks t WHERE t.new_hire_id = h.id AND t.code = 'GA_PARKING' AND t.status = 'done'))
+                         'ready', EXISTS (SELECT 1 FROM onboarding.tasks t WHERE t.new_hire_id = h.id AND t.code IN ('GA_PARKING', 'GA_PARKING_DESK')
+                                                                                 AND t.title_th LIKE '%(ทะเบียน %' AND t.status = 'done'))
                 FROM onboarding.new_hire_documents d JOIN onboarding.document_types dt ON dt.id = d.document_type_id
                 WHERE d.new_hire_id = h.id AND dt.code = 'PARKING'),
     'benefits', (SELECT jsonb_agg(jsonb_build_object('name', bt.name_th, 'status', nb.status, 'eligibleDate', nb.eligible_date,

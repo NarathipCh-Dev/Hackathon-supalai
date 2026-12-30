@@ -141,7 +141,7 @@ export function HrOverview({
     { label: "เริ่มงานใน 14 วัน", value: `${soon.length} คน`, note: notReady ? `ยังไม่พร้อม ${notReady} คน` : soon.length ? "พร้อมทุกคน" : "ยังไม่มี", warn: notReady > 0 },
     ...(isHr
       ? [
-          { label: "งานที่ยังไม่มีใครรับทราบ", value: `${waitingAck} งาน`, note: waitingAck ? `จาก ${owners.filter((o) => o.waitingAck).length} ฝ่าย` : "ทุกฝ่ายรับทราบแล้ว", warn: false },
+          { label: "งานที่ยังไม่รับทราบ", value: `${waitingAck} งาน`, note: waitingAck ? `จาก ${owners.filter((o) => o.waitingAck).length} ฝ่าย` : "ทุกฝ่ายรับทราบแล้ว", warn: false },
           { label: "งานเลยกำหนด", value: `${overdue} งาน`, note: overdue ? `จาก ${owners.filter((o) => o.overdue).length} ฝ่าย` : "ไม่มีงานเลยกำหนด", warn: overdue > 0 },
         ]
       : []),
