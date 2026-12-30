@@ -90,7 +90,7 @@ export function HrOverview({
       tone: ROSE,
       name: h.name,
       detail: h.lastMoodComment || "แจ้งความกังวลในเช็กอินล่าสุด",
-      run: () => onOpenHire(h.id, "tasks"),
+      run: () => onOpenHire(h.id, "profile"),
     })),
     ...hires.filter((h) => h.reviewPending).map((h) => ({
       key: `review-${h.id}`,
