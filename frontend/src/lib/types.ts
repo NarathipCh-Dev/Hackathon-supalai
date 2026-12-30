@@ -37,7 +37,7 @@ export interface DashboardData {
 }
 
 /** จุดในหน้ารายละเอียดพนักงานที่จะพาไป */
-export type HireFocus = "tasks" | "documents" | "review";
+export type HireFocus = "profile" | "tasks" | "documents" | "review";
 
 export interface NewHireSummary {
   id: string;

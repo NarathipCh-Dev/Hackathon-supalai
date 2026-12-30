@@ -14,7 +14,6 @@ interface Props {
   dashboard: DashboardData | null;
   isHr: boolean;
   onOpenHire: (hireId: string, tab: HireFocus) => void;
-  onConfirm: (hire: NewHireSummary) => Promise<void> | void;
   onOpenTeam: (code: string) => void;
   onImport: () => void;
   onExport: () => void;
@@ -40,8 +39,7 @@ interface Todo {
   tone: Tone;
   name: string;
   detail: string;
-  action?: string;
-  run: () => Promise<void> | void;
+  run: () => void;
 }
 
 /** หน้าแรกของ HR: ต้องทำอะไรต่อ ใครกำลังจะเริ่มงาน ฝ่ายไหนยังไม่รับเรื่อง และใครอยู่ช่วงทดลองงาน */
@@ -50,13 +48,11 @@ export function HrOverview({
   dashboard,
   isHr,
   onOpenHire,
-  onConfirm,
   onOpenTeam,
   onImport,
   onExport,
 }: Props) {
   const isDark = useTheme().palette.mode === "dark";
-  const [busy, setBusy] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
   const today = dashboard?.today ?? addDaysIso(0);
   const c = isDark
@@ -118,8 +114,7 @@ export function HrOverview({
       tone: BLUE,
       name: h.name,
       detail: `เริ่มงาน ${formatThaiDate(h.startDate)}`,
-      action: "ยืนยัน",
-      run: () => onConfirm(h),
+      run: () => onOpenHire(h.id, "profile"),
     })),
   ];
 
@@ -187,12 +182,6 @@ export function HrOverview({
   const number = (n: number, color?: string) => (
     <Box component="td" sx={n && color ? { fontWeight: 700, color } : n ? {} : { color: "text.secondary" }}>{n || "–"}</Box>
   );
-
-  async function runTodo(t: Todo) {
-    setBusy(t.key);
-    await t.run();
-    setBusy(null);
-  }
 
   const column = { display: { xs: "contents", lg: "flex" }, flexDirection: "column", gap: 2.5, minWidth: 0 } as const;
 
@@ -281,12 +270,11 @@ export function HrOverview({
                   <Button
                     variant="outlined"
                     size="small"
-                    disabled={busy === t.key}
-                    onClick={() => runTodo(t)}
-                    aria-label={`${t.action ?? "ตรวจสอบ"} ${t.kind} ${t.name}`}
+                    onClick={t.run}
+                    aria-label={`ตรวจสอบ ${t.kind} ${t.name}`}
                     sx={{ flexShrink: 0, height: 36, minWidth: 92 }}
                   >
-                    {t.action ?? "ตรวจสอบ"}
+                    ตรวจสอบ
                   </Button>
                 </Stack>
               ))}
@@ -359,7 +347,7 @@ export function HrOverview({
               return (
                 <ButtonBase
                   key={h.id}
-                  onClick={() => onOpenHire(h.id, "tasks")}
+                  onClick={() => onOpenHire(h.id, waiting ? "profile" : "tasks")}
                   title={missing.length ? `ยังขาด: ${missing.map((t) => `${t.title} (${ownerLabel(t.team, t.ownerType)})`).join(", ")}` : undefined}
                   sx={personSx}
                 >
