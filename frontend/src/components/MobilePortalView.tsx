@@ -624,31 +624,16 @@ export function MobilePortalView({
                   </Box>
                 </Box>
 
-                {/* Manager & Buddy */}
-                <Grid container spacing={1.25}>
-                  <Grid size={6}>
-                    <Paper sx={{ p: 1.75, borderRadius: "18px", height: "100%", ...cardSx }}>
-                      <Stack direction="row" spacing={0.75} alignItems="center" sx={{ color: lightPhone ? "#9A7422" : "#E6C567", fontSize: 11, fontWeight: 600 }}>
-                        <Users size={14} />
-                        <span>หัวหน้างานของคุณ</span>
-                      </Stack>
-                      <Typography sx={{ mt: 0.75, fontSize: 13.5, fontWeight: 700, color: strongColor }}>
-                        {data.manager || "กำลังยืนยัน"}
-                      </Typography>
-                    </Paper>
-                  </Grid>
-                  <Grid size={6}>
-                    <Paper sx={{ p: 1.75, borderRadius: "18px", height: "100%", ...cardSx }}>
-                      <Stack direction="row" spacing={0.75} alignItems="center" sx={{ color: lightPhone ? "#9A7422" : "#E6C567", fontSize: 11, fontWeight: 600 }}>
-                        <Sparkles size={14} />
-                        <span>Buddy พี่เลี้ยง</span>
-                      </Stack>
-                      <Typography sx={{ mt: 0.75, fontSize: 13.5, fontWeight: 700, color: strongColor }}>
-                        {data.buddy || "กำลังจับคู่ให้คุณ"}
-                      </Typography>
-                    </Paper>
-                  </Grid>
-                </Grid>
+                {/* Manager */}
+                <Paper sx={{ p: 1.75, borderRadius: "18px", ...cardSx }}>
+                  <Stack direction="row" spacing={0.75} alignItems="center" sx={{ color: lightPhone ? "#9A7422" : "#E6C567", fontSize: 11, fontWeight: 600 }}>
+                    <Users size={14} />
+                    <span>หัวหน้างานของคุณ</span>
+                  </Stack>
+                  <Typography sx={{ mt: 0.75, fontSize: 13.5, fontWeight: 700, color: strongColor }}>
+                    {data.manager || "กำลังยืนยัน"}
+                  </Typography>
+                </Paper>
 
                 {/* Quick Jump Shortcuts */}
                 <Grid container spacing={1.25}>
