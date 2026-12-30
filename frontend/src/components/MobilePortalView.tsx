@@ -52,7 +52,7 @@ import {
   type PortalHomeData,
 } from "@/lib/types";
 import { useLiquidIndicator } from "@/lib/useLiquidIndicator";
-import { pollWhileVisible, readView, saveView } from "@/lib/viewState";
+import { PORTAL_VIEW_KEY, pollWhileVisible, readView, saveView } from "@/lib/viewState";
 import { PortalAiBuddy, type PortalTabId } from "./PortalAiBuddy";
 import { PortalCalendarView } from "./PortalCalendarView";
 import { PortalDocOcrModal } from "./PortalDocOcrModal";
@@ -70,7 +70,7 @@ const DEMO_HIRES = [
 
 type PortalTab = PortalTabId;
 
-const PORTAL_VIEW_KEY = "c2c-onboarding:portal";
+
 
 interface MobilePortalViewProps {
   standalone?: boolean;
@@ -469,7 +469,7 @@ export function MobilePortalView({
           spacing={0.75}
           sx={{ overflowX: "auto", px: 2.5, pt: 1.5, pb: 0.5 }}
         >
-          {DEMO_HIRES.map((h) => (
+          {hireOptions.map((h) => (
             <Chip
               key={h.id}
               clickable

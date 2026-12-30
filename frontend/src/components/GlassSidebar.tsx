@@ -86,6 +86,8 @@ interface GlassSidebarProps {
   avgReadiness: number;
   onOpenSearch: () => void;
   onOpenImportModal: () => void;
+  /** หน้า /portal: มีแค่เมนูพนักงานใหม่ สลับได้เฉพาะพนักงานใหม่คนอื่น */
+  portalOnly?: boolean;
 }
 
 /**
@@ -112,6 +114,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
   avgReadiness,
   onOpenSearch,
   onOpenImportModal,
+  portalOnly = false,
 }: GlassSidebarProps) {
   const [drilldownOpen, setDrilldownOpen] = useState(false);
   const [roleAnchor, setRoleAnchor] = useState<HTMLElement | null>(null);
@@ -119,6 +122,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
   const isNewHireUser = Boolean(currentPersona.isNewHire);
   const allowedTabs = getAllowedTabs(currentPersona);
   const newHirePersonas = buildNewHirePersonas(newHires);
+  const canSwitch = !portalOnly || newHirePersonas.length > 1;
   const activeNavKey = isNewHireUser ? newHireTab : activeTab;
 
   const {
@@ -808,7 +812,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
           placement="right"
         >
           <ButtonBase
-            onClick={(e) => setRoleAnchor(e.currentTarget)}
+            onClick={(e) => canSwitch && setRoleAnchor(e.currentTarget)}
             sx={{
               display: "flex",
               alignItems: "center",
@@ -860,7 +864,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                     {currentPersona.roleLabel}
                   </Typography>
                 </Box>
-                <ChevronsUpDown size={14} color="rgba(255,255,255,0.55)" />
+                {canSwitch && <ChevronsUpDown size={14} color="rgba(255,255,255,0.55)" />}
               </>
             )}
           </ButtonBase>
@@ -964,11 +968,13 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                 })}
               </Stack>
 
-              <Divider sx={{ my: 0.75, borderColor: "rgba(255,255,255,0.12)" }} />
+              {!portalOnly && <Divider sx={{ my: 0.75, borderColor: "rgba(255,255,255,0.12)" }} />}
             </>
           )}
 
           {/* Section 2: Internal Staff Accounts */}
+          {!portalOnly && (
+            <>
           <Typography
             sx={{
               px: 1.25,
@@ -1036,6 +1042,8 @@ export const GlassSidebar = React.memo(function GlassSidebar({
               );
             })}
           </Stack>
+            </>
+          )}
         </Popover>
       </Stack>
     </Box>

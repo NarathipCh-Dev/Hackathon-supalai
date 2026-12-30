@@ -9,13 +9,13 @@ export function TaskAckNote({ task: t }: { task: OnboardingTask }) {
   if (!isOpenTask(t)) return null;
   if (needsAck(t))
     return (
-      <Typography sx={{ mt: 0.25, pl: 3, fontSize: 12, fontWeight: 600, color: "#80590F", ".dark &": { color: "#F0D59A" } }}>
+      <Typography sx={{ mt: 0.25, fontSize: 12, fontWeight: 600, color: "#80590F", ".dark &": { color: "#F0D59A" } }}>
         ยังไม่รับทราบ
       </Typography>
     );
   if (!t.acknowledgedAt) return null;
   return (
-    <Typography sx={{ mt: 0.25, pl: 3, fontSize: 12, fontWeight: 500, color: "#35597F", ".dark &": { color: "#B0CEEC" } }}>
+    <Typography sx={{ mt: 0.25, fontSize: 12, fontWeight: 500, color: "#35597F", ".dark &": { color: "#B0CEEC" } }}>
       รับทราบแล้ว{t.acknowledgedBy && ` · ${t.acknowledgedBy}`} · {formatThaiDateTime(t.acknowledgedAt)}
     </Typography>
   );
