@@ -69,10 +69,10 @@ interface HireTaskGroup {
 }
 
 const AVATAR_GRADIENTS = [
-  "linear-gradient(135deg, #745127 0%, #B07B3B 55%, #C89B3C 100%)",
-  "linear-gradient(135deg, #956832 0%, #604320 60%, #E6C567 100%)",
-  "linear-gradient(135deg, #C89B3C 0%, #9A7422 52%, #604320 100%)",
-  "linear-gradient(135deg, #B07B3B 0%, #674822 60%, #D4AF37 100%)",
+  "linear-gradient(135deg, #8A5F25 0%, #B07B3B 55%, #C89B3C 100%)",
+  "linear-gradient(135deg, #B07B3B 0%, #8A5F25 60%, #E6C567 100%)",
+  "linear-gradient(135deg, #C89B3C 0%, #9A7422 52%, #7E5620 100%)",
+  "linear-gradient(135deg, #B07B3B 0%, #8A5F25 60%, #D4AF37 100%)",
 ];
 
 function getInitials(name: string): string {
@@ -457,7 +457,7 @@ export function TasksByHireBoard({
                         background: allDone
                           ? "linear-gradient(135deg, #F5DF99, #C89B3C)"
                           : isSelected
-                          ? "linear-gradient(135deg, #E6C567, #604320)"
+                          ? "linear-gradient(135deg, #E6C567, #97692B)"
                           : isDark
                           ? "linear-gradient(135deg, rgba(212,175,55,0.5), rgba(255,255,255,0.14))"
                           : "linear-gradient(135deg, rgba(96, 67, 32,0.22), rgba(212,175,55,0.45))",
@@ -546,7 +546,7 @@ export function TasksByHireBoard({
                             borderRadius: 99,
                             background: isDark
                               ? "linear-gradient(90deg, #C89B3C, #F5DF99)"
-                              : "linear-gradient(90deg, #604320, #C89B3C)",
+                              : "linear-gradient(90deg, #97692B, #C89B3C)",
                           },
                         }}
                       />

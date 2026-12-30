@@ -139,8 +139,8 @@ export const MobileTopBar = React.memo(function MobileTopBar({
               letterSpacing: "-0.04em",
               background: isDark
                 ? "linear-gradient(135deg, #E6C567, #B8892B)"
-                : "#604320",
-              color: isDark ? "#362612" : "#F0D588",
+                : "#97692B",
+              color: isDark ? "#362612" : "#FFF6DC",
               border: "1px solid rgba(212, 175, 55, 0.42)",
               transition: "transform 200ms ease",
             }}
@@ -261,8 +261,8 @@ export const MobileTopBar = React.memo(function MobileTopBar({
                   "& .MuiBadge-badge": {
                     top: -2,
                     right: -2,
-                    bgcolor: isDark ? "#D4AF37" : "#604320",
-                    color: isDark ? "#362612" : "#F0D588",
+                    bgcolor: isDark ? "#D4AF37" : "#97692B",
+                    color: isDark ? "#362612" : "#FFF6DC",
                     fontWeight: 700,
                     fontSize: 10,
                     minWidth: 18,
@@ -304,8 +304,8 @@ export const MobileTopBar = React.memo(function MobileTopBar({
                     height: 40,
                     fontSize: 12,
                     fontWeight: 700,
-                    bgcolor: isDark ? "#704E25" : "#604320",
-                    color: isDark ? "#F0D588" : "#FFFFFF",
+                    bgcolor: isDark ? "#704E25" : "#97692B",
+                    color: isDark ? "#FFF6DC" : "#FFFFFF",
                     border: "1px solid rgba(212, 175, 55, 0.38)",
                     transition: "transform 180ms ease",
                     "&:hover": { transform: "scale(1.05)" },
@@ -378,11 +378,11 @@ export const MobileTopBar = React.memo(function MobileTopBar({
                       bgcolor: active
                         ? isDark
                           ? "rgba(212, 175, 55, 0.2)"
-                          : "#604320"
+                          : "#97692B"
                         : "transparent",
                       color: active
                         ? isDark
-                          ? "#F5DF99"
+                          ? "#FFF6DC"
                           : "#FFFFFF"
                         : "text.primary",
                       "&:hover": {
@@ -467,11 +467,11 @@ export const MobileTopBar = React.memo(function MobileTopBar({
                       bgcolor: active
                         ? isDark
                           ? "rgba(212, 175, 55, 0.18)"
-                          : "#604320"
+                          : "#97692B"
                         : "transparent",
                       color: active
                         ? isDark
-                          ? "#F5DF99"
+                          ? "#FFF6DC"
                           : "#FFFFFF"
                         : "text.primary",
                       "&:hover": {

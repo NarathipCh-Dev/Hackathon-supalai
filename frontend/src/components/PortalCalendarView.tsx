@@ -586,14 +586,14 @@ export function PortalCalendarView({
                       fontWeight: isSelected || isToday || dayEvents.length > 0 ? 700 : 500,
                       bgcolor: isSelected
                         ? lightPhone
-                          ? "#604320"
+                          ? "#97692B"
                           : "#D4AF37"
                         : isToday
                         ? "rgba(212,175,55,0.22)"
                         : "transparent",
                       color: isSelected
                         ? lightPhone
-                          ? "#F5DF99"
+                          ? "#FFF6DC"
                           : "#362612"
                         : strongColor,
                       border:
@@ -678,7 +678,7 @@ export function PortalCalendarView({
                   fontFamily: "inherit",
                   bgcolor: isSelected
                     ? lightPhone
-                      ? "#604320"
+                      ? "#97692B"
                       : "#D4AF37"
                     : dayEvents.length > 0
                     ? lightPhone
@@ -699,7 +699,7 @@ export function PortalCalendarView({
                   "&:hover": {
                     bgcolor: isSelected
                       ? lightPhone
-                        ? "#604320"
+                        ? "#97692B"
                         : "#E6C567"
                       : lightPhone
                       ? "rgba(96, 67, 32,0.06)"
@@ -780,12 +780,12 @@ export function PortalCalendarView({
                 gap: 0.5,
                 bgcolor: active
                   ? lightPhone
-                    ? "#604320"
+                    ? "#97692B"
                     : "#D4AF37"
                   : softTileBg,
                 color: active
                   ? lightPhone
-                    ? "#F5DF99"
+                    ? "#FFF6DC"
                     : "#362612"
                   : mutedColor,
               }}

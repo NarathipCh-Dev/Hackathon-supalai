@@ -321,7 +321,7 @@ export function PortalDocOcrModal({
           sx={{
             px: 2.25,
             py: 1.75,
-            background: "linear-gradient(135deg, #745127 0%, #3F2C15 100%)",
+            background: "linear-gradient(135deg, #9C6F2E 0%, #7E5620 100%)",
             color: "#FFFFFF",
             borderBottom: "1px solid rgba(212, 175, 55, 0.25)",
           }}
@@ -577,8 +577,8 @@ export function PortalDocOcrModal({
                   sx={{
                     height: 22,
                     fontSize: 10.5,
-                    bgcolor: "#604320",
-                    color: "#F0D588",
+                    bgcolor: "#97692B",
+                    color: "#FFF6DC",
                   }}
                 />
               </Stack>

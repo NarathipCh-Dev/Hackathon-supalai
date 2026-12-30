@@ -578,7 +578,7 @@ export function NewHireDetailModal({
               <Grid container spacing={1.5}>
                 <Grid size={{ xs: 12, sm: 4 }}>
                   <Box className="talmo-hero-card" sx={{ p: 2, height: "100%" }}>
-                    <Typography sx={{ fontSize: 11, color: "#D5CBBF" }}>
+                    <Typography sx={{ fontSize: 11, color: "#FFF4D9" }}>
                       ความพร้อมวันแรก
                     </Typography>
                     <Typography
@@ -587,13 +587,13 @@ export function NewHireDetailModal({
                     >
                       {detail.status === "pending_confirmation" ? "—" : `${detail.readiness?.pct ?? 0}%`}
                     </Typography>
-                    <Typography sx={{ mt: 0.75, fontSize: 11.5, color: "#F0D588" }}>
+                    <Typography sx={{ mt: 0.75, fontSize: 11.5, color: "#FFF4D9" }}>
                       {detail.readiness && detail.status !== "pending_confirmation"
                         ? `เสร็จแล้ว ${detail.readiness.done}/${detail.readiness.total} งานสำคัญวันแรก`
                         : "รอ HR ยืนยันสร้างแผน"}
                     </Typography>
                     {taskCount.tasksTotal > 0 && (
-                      <Typography sx={{ mt: 0.25, fontSize: 11.5, color: "#D5CBBF" }}>
+                      <Typography sx={{ mt: 0.25, fontSize: 11.5, color: "#FFF4D9" }}>
                         งานทั้งแผน {taskCount.tasksDone}/{taskCount.tasksTotal}
                       </Typography>
                     )}
@@ -743,8 +743,8 @@ export function NewHireDetailModal({
                                   height: 20,
                                   fontSize: 10.5,
                                   fontWeight: 700,
-                                  bgcolor: "#604320",
-                                  color: "#F0D588",
+                                  bgcolor: "#97692B",
+                                  color: "#FFF6DC",
                                 }}
                               />
                             )}
@@ -1169,13 +1169,13 @@ export function NewHireDetailModal({
                             fontSize: 11,
                             bgcolor:
                               activeReview.status === "hr_confirmed"
-                                ? "#604320"
+                                ? "#97692B"
                                 : "rgba(212,175,55,0.18)",
                             color:
                               activeReview.status === "hr_confirmed"
-                                ? "#F0D588"
+                                ? "#FFF6DC"
                                 : isDark
-                                ? "#F0D588"
+                                ? "#FFF6DC"
                                 : "#8C6D23",
                           }}
                         />

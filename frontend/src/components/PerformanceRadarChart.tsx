@@ -148,8 +148,8 @@ export const PerformanceRadarChart = React.memo(function PerformanceRadarChart({
                   }
                 : grade.tone === "navy"
                 ? {
-                    bgcolor: isDark ? "rgba(212,175,55,0.22)" : "#604320",
-                    color: "#F0D588",
+                    bgcolor: isDark ? "rgba(212,175,55,0.22)" : "#97692B",
+                    color: "#FFF6DC",
                   }
                 : grade.tone === "warn"
                 ? {
@@ -372,8 +372,8 @@ export const PerformanceRadarChart = React.memo(function PerformanceRadarChart({
                 px: 1.25,
                 py: 0.5,
                 borderRadius: "10px",
-                bgcolor: "#604320",
-                color: "#F5DF99",
+                bgcolor: "#97692B",
+                color: "#FFF6DC",
                 border: "1px solid rgba(212,175,55,0.45)",
                 boxShadow: "0 8px 20px rgba(0,0,0,0.35)",
                 textAlign: "center",
@@ -484,7 +484,7 @@ export const PerformanceRadarChart = React.memo(function PerformanceRadarChart({
                         border: "none",
                         background: isDark
                           ? "linear-gradient(90deg, #C89B3C, #F5DF99)"
-                          : "linear-gradient(90deg, #604320, #C89B3C)",
+                          : "linear-gradient(90deg, #97692B, #C89B3C)",
                       },
                       "& .MuiSlider-mark": {
                         width: 4,
@@ -525,7 +525,7 @@ export const PerformanceRadarChart = React.memo(function PerformanceRadarChart({
                         background: isEvaluated
                           ? isDark
                             ? "linear-gradient(90deg, #C89B3C, #F5DF99)"
-                            : "linear-gradient(90deg, #604320, #C89B3C)"
+                            : "linear-gradient(90deg, #97692B, #C89B3C)"
                           : "rgba(177, 167, 155,0.4)",
                       },
                     }}

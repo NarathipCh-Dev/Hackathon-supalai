@@ -811,7 +811,7 @@ export default function OnboardingApp() {
                                 borderRadius: 99,
                                 background: isDark
                                   ? "linear-gradient(90deg, #C89B3C, #F0D588)"
-                                  : "linear-gradient(90deg, #604320, #C89B3C)",
+                                  : "linear-gradient(90deg, #97692B, #C89B3C)",
                               },
                             }}
                           />
@@ -1169,12 +1169,12 @@ export default function OnboardingApp() {
                   background: active
                     ? isDark
                       ? "linear-gradient(90deg, #E6C567, #C89B3C)"
-                      : "#604320"
+                      : "#97692B"
                     : "transparent",
                   color: active
                     ? isDark
                       ? "#362612"
-                      : "#F5DF99"
+                      : "#FFF6DC"
                     : isDark
                     ? "#B1A79B"
                     : "#6F665C",

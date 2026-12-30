@@ -248,8 +248,8 @@ export function NewHireWebWorkspace({
                     height: 24,
                     fontSize: 11,
                     fontWeight: 700,
-                    bgcolor: isDark ? "#D4AF37" : "#604320",
-                    color: isDark ? "#362612" : "#F5DF99",
+                    bgcolor: isDark ? "#D4AF37" : "#97692B",
+                    color: isDark ? "#362612" : "#FFF6DC",
                   }}
                 />
               )}
@@ -315,7 +315,7 @@ export function NewHireWebWorkspace({
                     <Box className="talmo-hero-card" sx={{ p: 2.5, height: "100%" }}>
                       <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
                         <Box>
-                          <Typography sx={{ fontSize: 11.5, color: "#D5CBBF" }}>
+                          <Typography sx={{ fontSize: 11.5, color: "#FFF4D9" }}>
                             บริษัทเตรียมพร้อมให้คุณ
                           </Typography>
                           <Typography
@@ -337,7 +337,7 @@ export function NewHireWebWorkspace({
                           }
                           sx={{
                             bgcolor: "rgba(212,175,55,0.22)",
-                            color: "#F5DF99",
+                            color: "#FFF4D9",
                             fontWeight: 700,
                             border: "1px solid rgba(212,175,55,0.38)",
                           }}
@@ -353,11 +353,11 @@ export function NewHireWebWorkspace({
                           bgcolor: "rgba(255,255,255,0.16)",
                           "& .MuiLinearProgress-bar": {
                             borderRadius: 99,
-                            background: "linear-gradient(90deg, #C89B3C, #F5DF99)",
+                            background: "linear-gradient(90deg, #C89B3C, #FFF4D9)",
                           },
                         }}
                       />
-                      <Typography sx={{ mt: 1, fontSize: 11.5, color: "#F0D588" }}>
+                      <Typography sx={{ mt: 1, fontSize: 11.5, color: "#FFF4D9" }}>
                         พร้อมแล้ว {preparedDone} จาก {preparedTotal} รายการสำคัญวันแรก
                       </Typography>
                     </Box>
@@ -469,8 +469,8 @@ export function NewHireWebWorkspace({
                             className="tabular-nums"
                             label={`${preparedDone}/${preparedTotal} พร้อมแล้ว`}
                             sx={{
-                              bgcolor: isDark ? "rgba(212,175,55,0.2)" : "#604320",
-                              color: "#F0D588",
+                              bgcolor: isDark ? "rgba(212,175,55,0.2)" : "#97692B",
+                              color: "#FFF6DC",
                               fontWeight: 700,
                             }}
                           />
@@ -632,7 +632,7 @@ export function NewHireWebWorkspace({
                     <Chip
                       size="small"
                       label={formatThaiDate(data.startDate)}
-                      sx={{ bgcolor: "#604320", color: "#F0D588", fontWeight: 600 }}
+                      sx={{ bgcolor: "#97692B", color: "#FFF6DC", fontWeight: 600 }}
                     />
                   </Stack>
 
@@ -675,8 +675,8 @@ export function NewHireWebWorkspace({
                                       height: 40,
                                       flexShrink: 0,
                                       borderRadius: "12px",
-                                      bgcolor: "#604320",
-                                      color: "#F0D588",
+                                      bgcolor: "#97692B",
+                                      color: "#FFF6DC",
                                       display: "flex",
                                       alignItems: "center",
                                       justifyContent: "center",
@@ -758,10 +758,10 @@ export function NewHireWebWorkspace({
                       icon={<ScanLine size={14} />}
                       label="Mistral OCR Ready"
                       sx={{
-                        bgcolor: "#604320",
-                        color: "#F0D588",
+                        bgcolor: "#97692B",
+                        color: "#FFF6DC",
                         fontWeight: 600,
-                        "& .MuiChip-icon": { color: "#F0D588" },
+                        "& .MuiChip-icon": { color: "#FFF6DC" },
                       }}
                     />
                   </Stack>
@@ -797,14 +797,14 @@ export function NewHireWebWorkspace({
                                     flexShrink: 0,
                                     borderRadius: "11px",
                                     bgcolor: approved
-                                      ? "#604320"
+                                      ? "#97692B"
                                       : isDark
                                       ? "rgba(212,175,55,0.14)"
                                       : "rgba(96, 67, 32,0.06)",
                                     color: approved
-                                      ? "#F0D588"
+                                      ? "#FFF6DC"
                                       : isDark
-                                      ? "#F0D588"
+                                      ? "#FFF6DC"
                                       : "#604320",
                                     display: "flex",
                                     alignItems: "center",
@@ -951,8 +951,8 @@ export function NewHireWebWorkspace({
                               width: 42,
                               height: 42,
                               borderRadius: "14px",
-                              bgcolor: active ? "#604320" : "rgba(212,175,55,0.16)",
-                              color: active ? "#F0D588" : "#C89B3C",
+                              bgcolor: active ? "#97692B" : "rgba(212,175,55,0.16)",
+                              color: active ? "#FFF6DC" : "#C89B3C",
                               display: "flex",
                               alignItems: "center",
                               justifyContent: "center",
@@ -964,11 +964,11 @@ export function NewHireWebWorkspace({
                             size="small"
                             label={BENEFIT_STATUS_LABELS[b.status] ?? b.status}
                             sx={{
-                              bgcolor: active ? "#604320" : "rgba(212,175,55,0.16)",
+                              bgcolor: active ? "#97692B" : "rgba(212,175,55,0.16)",
                               color: active
-                                ? "#F0D588"
+                                ? "#FFF6DC"
                                 : isDark
-                                ? "#F0D588"
+                                ? "#FFF6DC"
                                 : "#8C6D23",
                               fontWeight: 600,
                             }}
@@ -1013,8 +1013,8 @@ export function NewHireWebWorkspace({
           fontFamily: "inherit",
           background: isDark
             ? "linear-gradient(135deg, #E6C567 0%, #C89B3C 100%)"
-            : "linear-gradient(135deg, #604320 0%, #956832 100%)",
-          color: isDark ? "#362612" : "#F5DF99",
+            : "linear-gradient(135deg, #97692B 0%, #956832 100%)",
+          color: isDark ? "#362612" : "#FFF6DC",
           border: isDark
             ? "1px solid rgba(255, 245, 210, 0.55)"
             : "1px solid rgba(212, 175, 55, 0.55)",

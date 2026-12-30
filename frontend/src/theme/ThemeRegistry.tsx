@@ -161,11 +161,11 @@ export function createSupalaiTheme(mode: PaletteMode) {
                 },
               }
             : {
-                backgroundColor: "#604320",
+                backgroundColor: "#97692B",
                 color: "#FFFFFF",
                 border: "1px solid rgba(212, 175, 55, 0.28)",
                 "&:hover": {
-                  backgroundColor: "#875F2D",
+                  backgroundColor: "#835A22",
                 },
               },
           outlined: {

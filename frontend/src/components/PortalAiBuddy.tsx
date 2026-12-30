@@ -331,7 +331,7 @@ export function PortalAiBuddy({
           sx={{
             px: 2.25,
             py: 1.75,
-            background: "linear-gradient(135deg, #745127 0%, #3F2C15 100%)",
+            background: "linear-gradient(135deg, #9C6F2E 0%, #7E5620 100%)",
             color: "#FFFFFF",
             borderBottom: "1px solid rgba(212, 175, 55, 0.28)",
           }}
@@ -404,7 +404,7 @@ export function PortalAiBuddy({
                     borderRadius: isUser
                       ? "18px 18px 4px 18px"
                       : "18px 18px 18px 4px",
-                    bgcolor: isUser ? "#604320" : bubbleAiBg,
+                    bgcolor: isUser ? "#97692B" : bubbleAiBg,
                     color: isUser ? "#FFFFFF" : strongColor,
                     border: isUser
                       ? "1px solid rgba(212,175,55,0.35)"

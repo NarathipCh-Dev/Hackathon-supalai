@@ -249,8 +249,8 @@ export function OnboardingJourneyStepper({
               height: 26,
               fontSize: 11.5,
               fontWeight: 700,
-              bgcolor: "#604320",
-              color: "#F5DF99",
+              bgcolor: "#97692B",
+              color: "#FFF6DC",
             }}
           />
         </Stack>
@@ -644,13 +644,13 @@ export function OnboardingJourneyStepper({
                 borderRadius: "11px",
                 bgcolor:
                   focusedNode.state === "done"
-                    ? "#604320"
+                    ? "#97692B"
                     : "rgba(212,175,55,0.18)",
                 color:
                   focusedNode.state === "done"
-                    ? "#F5DF99"
+                    ? "#FFF6DC"
                     : isDark
-                    ? "#F5DF99"
+                    ? "#FFF6DC"
                     : "#8C6D23",
                 display: "flex",
                 alignItems: "center",
@@ -685,7 +685,7 @@ export function OnboardingJourneyStepper({
                     fontWeight: 700,
                     bgcolor:
                       focusedNode.state === "done"
-                        ? "#604320"
+                        ? "#97692B"
                         : focusedNode.state === "active"
                         ? "rgba(212,175,55,0.22)"
                         : isDark
@@ -693,7 +693,7 @@ export function OnboardingJourneyStepper({
                         : "rgba(96, 67, 32,0.07)",
                     color:
                       focusedNode.state === "done"
-                        ? "#F5DF99"
+                        ? "#FFF6DC"
                         : focusedNode.state === "active"
                         ? isDark
                           ? "#F5DF99"

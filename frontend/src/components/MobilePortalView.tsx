@@ -400,8 +400,8 @@ export function MobilePortalView({
               height: 32,
               fontSize: 11,
               fontWeight: 800,
-              bgcolor: "#604320",
-              color: "#F0D588",
+              bgcolor: "#97692B",
+              color: "#FFF6DC",
               border: "1px solid rgba(212,175,55,0.4)",
             }}
           >
@@ -537,14 +537,14 @@ export function MobilePortalView({
                           height: 22,
                           fontSize: 10.5,
                           bgcolor: "rgba(212,175,55,0.2)",
-                          color: "#F5DF99",
+                          color: "#FFF4D9",
                           border: "1px solid rgba(212,175,55,0.3)",
                         }}
                       />
                       <Typography sx={{ mt: 1.25, fontSize: 22, fontWeight: 700, color: "#FFF" }}>
                         สวัสดี, {data.name.split(" ")[0]}
                       </Typography>
-                      <Typography sx={{ fontSize: 12.5, color: "#D5CBBF" }}>
+                      <Typography sx={{ fontSize: 12.5, color: "#FFF4D9" }}>
                         วันเริ่มงาน {formatThaiDate(data.startDate)}
                       </Typography>
                     </Box>
@@ -562,7 +562,7 @@ export function MobilePortalView({
                     >
                       <Typography
                         className="tabular-nums"
-                        sx={{ fontSize: 22, fontWeight: 800, lineHeight: 1, color: "#F5DF99" }}
+                        sx={{ fontSize: 22, fontWeight: 800, lineHeight: 1, color: "#FFF4D9" }}
                       >
                         {data.status === "passed"
                           ? "ผ่าน"
@@ -572,7 +572,7 @@ export function MobilePortalView({
                           ? "วันนี้!"
                           : `D+${Math.abs(data.daysToStart)}`}
                       </Typography>
-                      <Typography sx={{ mt: 0.5, fontSize: 10, color: "rgba(255,255,255,0.75)" }}>
+                      <Typography sx={{ mt: 0.5, fontSize: 10, color: "#FFF4D9" }}>
                         {data.status === "passed"
                           ? "ทดลองงาน"
                           : data.daysToStart > 0
@@ -907,7 +907,7 @@ export function MobilePortalView({
                     <Chip
                       size="small"
                       label={formatThaiDate(data.startDate)}
-                      sx={{ bgcolor: "#604320", color: "#F0D588", fontSize: 11 }}
+                      sx={{ bgcolor: "#97692B", color: "#FFF6DC", fontSize: 11 }}
                     />
                   </Stack>
 
@@ -942,8 +942,8 @@ export function MobilePortalView({
                                   height: 36,
                                   flexShrink: 0,
                                   borderRadius: "12px",
-                                  bgcolor: "#604320",
-                                  color: "#F0D588",
+                                  bgcolor: "#97692B",
+                                  color: "#FFF6DC",
                                   display: "flex",
                                   alignItems: "center",
                                   justifyContent: "center",
@@ -1022,8 +1022,8 @@ export function MobilePortalView({
                               justifyContent: "center",
                               fontSize: 10,
                               fontWeight: 700,
-                              bgcolor: m.done ? "#C89B3C" : "#604320",
-                              color: m.done ? "#362612" : "#F0D588",
+                              bgcolor: m.done ? "#C89B3C" : "#97692B",
+                              color: m.done ? "#362612" : "#FFF6DC",
                               border: "2px solid rgba(212,175,55,0.35)",
                             }}
                           >
@@ -1073,9 +1073,9 @@ export function MobilePortalView({
                     sx={{
                       height: 24,
                       fontSize: 10.5,
-                      bgcolor: "#604320",
-                      color: "#F0D588",
-                      "& .MuiChip-icon": { color: "#F0D588" },
+                      bgcolor: "#97692B",
+                      color: "#FFF6DC",
+                      "& .MuiChip-icon": { color: "#FFF6DC" },
                     }}
                   />
                 </Stack>
@@ -1248,12 +1248,12 @@ export function MobilePortalView({
                           sx={{
                             height: 24,
                             fontSize: 11,
-                            bgcolor: active ? "#604320" : "rgba(212,175,55,0.18)",
+                            bgcolor: active ? "#97692B" : "rgba(212,175,55,0.18)",
                             color: active
-                              ? "#F0D588"
+                              ? "#FFF6DC"
                               : lightPhone
                               ? "#8C6D23"
-                              : "#F0D588",
+                              : "#FFF6DC",
                           }}
                         />
                       </Stack>
@@ -1281,8 +1281,8 @@ export function MobilePortalView({
             px: 1.75,
             py: 1,
             borderRadius: "14px",
-            bgcolor: "#604320",
-            color: "#F5DF99",
+            bgcolor: "#97692B",
+            color: "#FFF6DC",
             border: "1px solid rgba(212,175,55,0.45)",
             boxShadow: "0 12px 28px -8px rgba(0,0,0,0.45)",
             display: "flex",
@@ -1314,7 +1314,7 @@ export function MobilePortalView({
           display: "inline-flex",
           alignItems: "center",
           gap: 0.85,
-          background: "linear-gradient(135deg, #745127 0%, #3F2C15 100%)",
+          background: "linear-gradient(135deg, #9C6F2E 0%, #7E5620 100%)",
           color: "#F5DF99",
           border: "1px solid rgba(240, 213, 136, 0.55)",
           boxShadow: "0 10px 26px -6px rgba(63, 44, 21, 0.65)",
@@ -1396,7 +1396,7 @@ export function MobilePortalView({
               borderRadius: "20px",
               willChange: "transform, width",
               background: lightPhone
-                ? "#604320"
+                ? "#97692B"
                 : "linear-gradient(90deg, #E6C567, #C89B3C)",
             }}
           />
@@ -1530,8 +1530,8 @@ export function MobilePortalView({
               label={`เข้าสู่ระบบในนาม: ${forcedEmployeeLabel ?? activeHireMeta.short} (${forcedEmployeeId})`}
               sx={{
                 fontWeight: 600,
-                bgcolor: outerDark ? "rgba(212,175,55,0.2)" : "#604320",
-                color: "#F0D588",
+                bgcolor: outerDark ? "rgba(212,175,55,0.2)" : "#97692B",
+                color: "#FFF6DC",
                 border: "1px solid rgba(212,175,55,0.35)",
               }}
             />

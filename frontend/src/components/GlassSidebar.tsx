@@ -327,7 +327,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
             </Typography>
             <Typography
               noWrap
-              sx={{ fontSize: 11, color: "rgba(230, 197, 103, 0.85)" }}
+              sx={{ fontSize: 11, color: "#FFF0C8" }}
             >
               Onboarding 119 วัน
             </Typography>
@@ -360,7 +360,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
               <Typography noWrap sx={{ fontSize: 14, fontWeight: 700, color: "#FFF" }}>
                 ติดตามพนักงานใหม่
               </Typography>
-              <Typography noWrap sx={{ fontSize: 11, color: "rgba(255,255,255,0.58)" }}>
+              <Typography noWrap sx={{ fontSize: 11, color: "rgba(255,255,255,0.86)" }}>
                 กำลังดูแลทั้งหมด {newHires.length} คน
               </Typography>
             </Box>
@@ -384,7 +384,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                 fontSize: 10,
                 fontWeight: 700,
                 letterSpacing: "0.1em",
-                color: "#F0D588",
+                color: "#FFF0C8",
               }}
             >
               ความพร้อมวันแรกเฉลี่ย
@@ -401,7 +401,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
               justifyContent="space-between"
               sx={{ mt: 1.25 }}
             >
-              <Typography sx={{ fontSize: 11, color: "rgba(255,255,255,0.78)" }}>
+              <Typography sx={{ fontSize: 11, color: "rgba(255,255,255,0.93)" }}>
                 อัปเดตสดจากระบบ
               </Typography>
               <ButtonBase
@@ -439,7 +439,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                   bgcolor: "rgba(255,255,255,0.06)",
                   textAlign: "center",
                   fontSize: 12,
-                  color: "rgba(255,255,255,0.6)",
+                  color: "rgba(255,255,255,0.86)",
                 }}
               >
                 ยังไม่มีพนักงานใหม่
@@ -488,13 +488,13 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                       <Typography noWrap sx={{ fontSize: 12.5, fontWeight: 600, color: "#FFF" }}>
                         {h.name}
                       </Typography>
-                      <Typography noWrap sx={{ fontSize: 10.5, color: "rgba(255,255,255,0.55)" }}>
+                      <Typography noWrap sx={{ fontSize: 10.5, color: "rgba(255,255,255,0.86)" }}>
                         {h.position || h.orgUnit || "พนักงานใหม่"}
                       </Typography>
                     </Box>
                     <Typography
                       className="tabular-nums"
-                      sx={{ fontSize: 11, fontWeight: 600, color: "#F0D588" }}
+                      sx={{ fontSize: 11, fontWeight: 600, color: "#FFF0C8" }}
                     >
                       {readinessText(h)}
                     </Typography>
@@ -533,7 +533,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                   <Search size={16} />
                   {expanded && (
                     <>
-                      <Box component="span" sx={{ flex: 1, textAlign: "left", color: "rgba(255,255,255,0.62)" }}>
+                      <Box component="span" sx={{ flex: 1, textAlign: "left", color: "rgba(255,255,255,0.86)" }}>
                         ค้นหา...
                       </Box>
                       <Box
@@ -546,7 +546,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                           fontWeight: 600,
                           fontFamily: "inherit",
                           bgcolor: "rgba(255,255,255,0.12)",
-                          color: "rgba(255,255,255,0.75)",
+                          color: "rgba(255,255,255,0.93)",
                         }}
                       >
                         ⌘K
@@ -590,7 +590,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                   fontSize: 10,
                   fontWeight: 600,
                   letterSpacing: "0.12em",
-                  color: "rgba(255,255,255,0.45)",
+                  color: "rgba(255,255,255,0.86)",
                 }}
               >
                 เมนูหลัก
@@ -685,7 +685,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                         fontSize: 13.5,
                         fontWeight: active ? 600 : 400,
                         fontFamily: "inherit",
-                        color: active ? "#FFFFFF" : "rgba(255,255,255,0.74)",
+                        color: active ? "#FFFFFF" : "rgba(255,255,255,0.93)",
                         transition: "color 200ms ease, background-color 180ms ease",
                         "&:hover": {
                           bgcolor: active ? "transparent" : "rgba(255,255,255,0.06)",
@@ -773,7 +773,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                         fontSize: 10,
                         fontWeight: 600,
                         letterSpacing: "0.1em",
-                        color: "rgba(255,255,255,0.45)",
+                        color: "rgba(255,255,255,0.86)",
                       }}
                     >
                       สลับทีมด่วน
@@ -784,7 +784,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                           <IconButton
                             size="small"
                             onClick={onOpenImportModal}
-                            sx={{ width: 22, height: 22, color: "rgba(255,255,255,0.6)", "&:hover": { color: "#FFF" } }}
+                            sx={{ width: 22, height: 22, color: "rgba(255,255,255,0.86)", "&:hover": { color: "#FFF" } }}
                           >
                             <Plus size={14} />
                           </IconButton>
@@ -797,7 +797,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                         sx={{
                           width: 22,
                           height: 22,
-                          color: "rgba(255,255,255,0.6)",
+                          color: "rgba(255,255,255,0.86)",
                           transform: rolesFolded ? "rotate(-90deg)" : "none",
                           transition: "transform 250ms ease",
                           "&:hover": { color: "#FFF" },
@@ -901,7 +901,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                                   />
                                 )}
                                 {item.isSpotlight && (
-                                  <ChevronRight size={15} color="rgba(240, 213, 136, 0.75)" />
+                                  <ChevronRight size={15} color="#FFF0C8" />
                                 )}
                               </>
                             )}
@@ -1034,11 +1034,11 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                   <Typography noWrap sx={{ fontSize: 12.5, fontWeight: 600, color: "#FFF" }}>
                     {currentPersona.label}
                   </Typography>
-                  <Typography noWrap sx={{ fontSize: 10.5, color: "rgba(240, 213, 136, 0.85)" }}>
+                  <Typography noWrap sx={{ fontSize: 10.5, color: "#FFF0C8" }}>
                     {currentPersona.roleLabel}
                   </Typography>
                 </Box>
-                <ChevronsUpDown size={14} color="rgba(255,255,255,0.55)" />
+                <ChevronsUpDown size={14} color="rgba(255,255,255,0.86)" />
               </>
             )}
           </ButtonBase>
@@ -1061,6 +1061,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                 borderRadius: "20px",
                 p: 1,
                 bgcolor: "#3B2914",
+                ":root:not(.dark) &": { bgcolor: "#7E5620" },
                 backgroundImage: "none",
                 backdropFilter: "none",
                 WebkitBackdropFilter: "none",

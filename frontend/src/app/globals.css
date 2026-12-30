@@ -108,7 +108,7 @@ html.theme-transitioning *::after {
 
 /* Supalai Prestige Hero KPI Card */
 .talmo-hero-card {
-  background: linear-gradient(145deg, #745127 0%, #3F2C15 100%);
+  background: linear-gradient(145deg, #9C6F2E 0%, #7E5620 100%);
   color: #ffffff;
   border-radius: 20px;
   border: 1px solid rgba(212, 175, 55, 0.3);
@@ -123,13 +123,13 @@ html.theme-transitioning *::after {
     inset 0 1px 0 rgba(240, 213, 136, 0.26);
 }
 
-/* Wavely Smoked Navy Glass Sidebar — Ultra-Fast GPU Composited (Zero blur frame drops!) */
+/* Wavely Golden Brown Glass Sidebar — Ultra-Fast GPU Composited (Zero blur frame drops!) */
 .wavely-glass {
   background: linear-gradient(
     165deg,
-    rgba(119, 83, 40, 0.96) 0%,
-    rgba(68, 47, 23, 0.98) 52%,
-    rgba(44, 31, 15, 0.99) 100%
+    #9c6f2e 0%,
+    #90652a 52%,
+    #7e5620 100%
   );
   border: 1px solid rgba(240, 213, 136, 0.25);
   box-shadow: 0 22px 50px -14px rgba(39, 28, 13, 0.44),

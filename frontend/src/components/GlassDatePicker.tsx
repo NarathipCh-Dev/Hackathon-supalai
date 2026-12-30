@@ -371,14 +371,14 @@ export function GlassDatePicker({
                     bgcolor: active
                       ? isDark
                         ? "#D4AF37"
-                        : "#604320"
+                        : "#97692B"
                       : isDark
                       ? "rgba(255,255,255,0.05)"
                       : "rgba(255,255,255,0.65)",
                     color: active
                       ? isDark
                         ? "#362612"
-                        : "#F5DF99"
+                        : "#FFF6DC"
                       : isDark
                       ? "#F0EAE2"
                       : "#604320",
@@ -450,17 +450,17 @@ export function GlassDatePicker({
                       bgcolor: isSelected
                         ? isDark
                           ? "#D4AF37"
-                          : "#604320"
+                          : "#97692B"
                         : "transparent",
                       background: isSelected
                         ? isDark
                           ? "linear-gradient(135deg, #F0D588, #C89B3C)"
-                          : "linear-gradient(135deg, #875F2D, #604320)"
+                          : "linear-gradient(135deg, #875F2D, #97692B)"
                         : undefined,
                       color: isSelected
                         ? isDark
                           ? "#362612"
-                          : "#F5DF99"
+                          : "#FFF6DC"
                         : isDark
                         ? "#F9F6F1"
                         : "#604320",
