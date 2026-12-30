@@ -1103,6 +1103,9 @@ export function MobilePortalView({
                                 ส่งภายใน {formatThaiDate(d.dueDate)}
                               </Typography>
                             ) : null}
+                            {d.note && !sent && (
+                              <Typography sx={{ mt: 0.25, fontSize: 11.5, color: mutedColor }}>{d.note}</Typography>
+                            )}
                           </Box>
                           <DocStatusChip status={d.status} dark={!lightPhone} />
                         </Stack>

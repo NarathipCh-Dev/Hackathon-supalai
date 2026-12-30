@@ -826,7 +826,7 @@ export function NewHireWebWorkspace({
                                     </Typography>
                                   ) : (
                                     <Typography sx={{ mt: 0.35, fontSize: 12, color: "text.secondary" }}>
-                                      รองรับไฟล์ภาพและ PDF · ตรวจอัตโนมัติด้วย OCR
+                                      {d.note ?? "รองรับไฟล์ภาพและ PDF"}
                                     </Typography>
                                   )}
                                 </Box>

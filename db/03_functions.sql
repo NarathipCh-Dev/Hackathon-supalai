@@ -30,9 +30,26 @@ ALTER TABLE onboarding.document_types ADD COLUMN IF NOT EXISTS submission_mode t
 UPDATE onboarding.document_types SET submission_mode = 'onsite', name_th = 'สัญญาจ้าง', due_offset_days = 0
  WHERE code = 'CONTRACT' AND submission_mode = 'online';
 UPDATE onboarding.document_types SET submission_mode = 'copy_then_original'
- WHERE code IN ('ID_CARD', 'HOUSE_REG', 'EDUCATION') AND submission_mode = 'online';
+ WHERE code IN ('ID_CARD', 'HOUSE_REG', 'EDUCATION', 'MEDICAL_CERT') AND submission_mode = 'online';
+UPDATE onboarding.document_types SET description = 'ออกให้ไม่เกิน 1 เดือนก่อนวันเริ่มงาน' WHERE code = 'MEDICAL_CERT' AND description IS NULL;
 INSERT INTO onboarding.document_types (code, name_th, is_required, due_offset_days, sort_order)
 VALUES ('PARKING', 'สำเนาทะเบียนรถ (ขอที่จอดรถ)', false, -3, 9) ON CONFLICT (code) DO NOTHING;
+-- เอกสารเฉพาะประเภทพนักงาน (พี่สตาฟแจ้ง 30 ธ.ค.) วิธีส่งเป็นค่าเริ่มต้น รอ HR ยืนยัน
+INSERT INTO onboarding.document_types (code, name_th, description, applies_employment_types, submission_mode, sort_order) VALUES
+  ('INTERNSHIP_LETTER', 'หนังสือส่งตัวจากสถานศึกษา', 'ขอได้จากคณะหรือศูนย์สหกิจของสถานศึกษา', ARRAY['intern'], 'copy_then_original', 10),
+  ('SALARY_CERT', 'หนังสือรับรองเงินเดือน (ที่ทำงานเดิม)', 'ถ้าไม่เคยทำงานมาก่อน แจ้ง HR เพื่อขอยกเว้น', ARRAY['permanent', 'contract'], 'copy_then_original', 11),
+  ('RESIGNATION_CERT', 'หนังสือรับรองการออกจากงาน (ที่ทำงานเดิม)', 'ถ้าไม่เคยทำงานมาก่อน แจ้ง HR เพื่อขอยกเว้น', ARRAY['permanent', 'contract'], 'copy_then_original', 12)
+ON CONFLICT (code) DO NOTHING;
+-- คนที่มีแผนอยู่แล้ว: เพิ่มให้เฉพาะคนที่ยังไม่เริ่มงานและยังส่งเอกสารไม่ครบ กำหนดส่งเท่ากับเอกสารใบอื่น
+INSERT INTO onboarding.new_hire_documents (new_hire_id, document_type_id, due_date)
+SELECT h.id, dt.id, ref.due_date
+  FROM onboarding.new_hires h
+  JOIN onboarding.document_types dt ON dt.code IN ('INTERNSHIP_LETTER', 'SALARY_CERT', 'RESIGNATION_CERT') AND h.employment_type = ANY (dt.applies_employment_types)
+  JOIN onboarding.document_types rt ON rt.code = 'EDUCATION'
+  JOIN onboarding.new_hire_documents ref ON ref.new_hire_id = h.id AND ref.document_type_id = rt.id
+ WHERE h.status = 'preboarding'
+   AND EXISTS (SELECT 1 FROM onboarding.tasks t WHERE t.new_hire_id = h.id AND t.code = 'NH_UPLOAD_DOCS' AND t.status IN ('pending', 'in_progress', 'blocked'))
+ON CONFLICT (new_hire_id, document_type_id) DO NOTHING;
 UPDATE onboarding.task_templates SET title_th = 'เตรียมโต๊ะทำงาน' WHERE code = 'GA_PARKING_DESK' AND title_th = 'ที่จอดรถ + โต๊ะทำงาน';
 UPDATE onboarding.tasks          SET title_th = 'เตรียมโต๊ะทำงาน' WHERE code = 'GA_PARKING_DESK' AND title_th = 'ที่จอดรถ + โต๊ะทำงาน' AND status <> 'done';
 UPDATE onboarding.task_templates SET title_th = 'แจ้งรายการเอกสาร + นัดเซ็นสัญญาวันเริ่มงาน' WHERE code = 'HR_SEND_CONTRACT' AND title_th = 'ส่งสัญญาและรายการเอกสาร 8 รายการ';
@@ -100,16 +117,17 @@ LANGUAGE sql STABLE AS $$
   SELECT greatest(current_date, (SELECT (value #>> '{}')::date FROM onboarding.app_settings WHERE key = 'demo_today'));
 $$;
 
--- นับเฉพาะเอกสารที่น้องต้องอัปโหลด (ไม่นับที่เซ็นตัวจริงวันเริ่มงาน และที่ขอเพิ่มเองอย่างที่จอดรถ)
+-- นับเฉพาะเอกสารที่น้องต้องอัปโหลด (ไม่นับที่ HR ยกเว้น ที่เซ็นตัวจริงวันเริ่มงาน และที่ขอเพิ่มเองอย่างที่จอดรถ)
 CREATE OR REPLACE VIEW onboarding.v_new_hire_overview AS
 SELECT h.id, h.nickname, h.first_name_th, h.last_name_th, h.employment_type, h.work_mode, h.status,
        h.start_date, (onboarding.app_today() - h.start_date) AS day_no,
        r.readiness_pct,
        (SELECT count(*) FROM onboarding.new_hire_documents d JOIN onboarding.document_types dt ON dt.id = d.document_type_id
          WHERE d.new_hire_id = h.id AND dt.is_required AND dt.submission_mode <> 'onsite'
-           AND d.status IN ('approved','waived')) AS docs_ok,
+           AND d.status = 'approved') AS docs_ok,
        (SELECT count(*) FROM onboarding.new_hire_documents d JOIN onboarding.document_types dt ON dt.id = d.document_type_id
-         WHERE d.new_hire_id = h.id AND dt.is_required AND dt.submission_mode <> 'onsite') AS docs_total,
+         WHERE d.new_hire_id = h.id AND dt.is_required AND dt.submission_mode <> 'onsite'
+           AND d.status <> 'waived') AS docs_total,
        (SELECT count(*) FROM onboarding.tasks t WHERE t.new_hire_id = h.id AND t.status IN ('pending','in_progress','blocked')
            AND t.due_date < onboarding.app_today()) AS overdue_tasks,
        (SELECT mood_score FROM onboarding.pulse_responses pr WHERE pr.new_hire_id = h.id ORDER BY responded_at DESC LIMIT 1) AS last_mood,
@@ -1461,12 +1479,28 @@ BEGIN
   RETURN jsonb_build_object('storageKey', f.storage_key, 'originalName', f.original_name, 'mimeType', f.mime_type);
 END $$;
 
+-- เหลือเอกสารที่ต้องอัปโหลดกี่ใบ ถ้าครบแล้วปิดงานอัปโหลดเอกสารให้เอง
+CREATE OR REPLACE FUNCTION onboarding.close_docs_task_if_complete(p_hire uuid, p_by uuid) RETURNS jsonb
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_left int;
+  v_task uuid;
+BEGIN
+  SELECT count(*) INTO v_left FROM onboarding.new_hire_documents x JOIN onboarding.document_types dt ON dt.id = x.document_type_id
+   WHERE x.new_hire_id = p_hire AND dt.is_required AND dt.submission_mode <> 'onsite' AND x.status NOT IN ('approved', 'waived');
+  IF v_left = 0 THEN
+    SELECT t.id INTO v_task FROM onboarding.tasks t JOIN onboarding.onboarding_plans p ON p.id = t.plan_id AND p.status = 'active'
+     WHERE t.new_hire_id = p_hire AND t.code = 'NH_UPLOAD_DOCS' AND t.status IN ('pending', 'in_progress', 'blocked');
+    IF v_task IS NOT NULL THEN PERFORM onboarding.complete_task(v_task, p_by, 'web', NULL); END IF;
+  END IF;
+  RETURN jsonb_build_object('remaining', v_left, 'taskClosed', v_task IS NOT NULL);
+END $$;
+
 CREATE OR REPLACE FUNCTION onboarding.review_document(p_hire uuid, p_code text, p_by uuid, p_approve boolean, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql AS $$
 DECLARE
   d      onboarding.new_hire_documents%ROWTYPE;
-  v_left int;
-  v_task uuid;
+  v_left jsonb;
 BEGIN
   IF NOT onboarding.is_hr(p_by) THEN RAISE EXCEPTION 'เฉพาะ HR ตรวจเอกสารได้' USING ERRCODE = 'OB403'; END IF;
   SELECT x.* INTO d FROM onboarding.new_hire_documents x JOIN onboarding.document_types dt ON dt.id = x.document_type_id
@@ -1492,15 +1526,36 @@ BEGIN
     FROM onboarding.new_hires h WHERE h.id = p_hire;
   END IF;
 
-  SELECT count(*) INTO v_left FROM onboarding.new_hire_documents x JOIN onboarding.document_types dt ON dt.id = x.document_type_id
-   WHERE x.new_hire_id = p_hire AND dt.is_required AND dt.submission_mode <> 'onsite' AND x.status NOT IN ('approved', 'waived');
-  IF v_left = 0 THEN
-    SELECT t.id INTO v_task FROM onboarding.tasks t JOIN onboarding.onboarding_plans p ON p.id = t.plan_id AND p.status = 'active'
-     WHERE t.new_hire_id = p_hire AND t.code = 'NH_UPLOAD_DOCS' AND t.status IN ('pending', 'in_progress', 'blocked');
-    IF v_task IS NOT NULL THEN PERFORM onboarding.complete_task(v_task, p_by, 'web', NULL); END IF;
+  v_left := onboarding.close_docs_task_if_complete(p_hire, p_by);
+  RETURN jsonb_build_object('code', p_code, 'status', CASE WHEN p_approve THEN 'approved' ELSE 'rejected' END) || v_left;
+END $$;
+
+-- เอกสารที่น้องคนนี้ไม่มี เช่น เพิ่งเรียนจบจึงไม่มีหนังสือจากที่ทำงานเดิม (p_waive = false คือเลิกยกเว้น)
+CREATE OR REPLACE FUNCTION onboarding.waive_document(p_hire uuid, p_code text, p_by uuid, p_waive boolean, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql AS $$
+DECLARE
+  d onboarding.new_hire_documents%ROWTYPE;
+BEGIN
+  IF NOT onboarding.is_hr(p_by) THEN RAISE EXCEPTION 'เฉพาะ HR ยกเว้นเอกสารได้' USING ERRCODE = 'OB403'; END IF;
+  SELECT x.* INTO d FROM onboarding.new_hire_documents x JOIN onboarding.document_types dt ON dt.id = x.document_type_id
+   WHERE x.new_hire_id = p_hire AND dt.code = p_code FOR UPDATE OF x;
+  IF NOT FOUND THEN RAISE EXCEPTION 'ไม่พบรายการเอกสารนี้' USING ERRCODE = 'OB404'; END IF;
+  IF EXISTS (SELECT 1 FROM onboarding.document_types WHERE id = d.document_type_id AND applies_employment_types IS NULL) THEN
+    RAISE EXCEPTION 'เอกสารนี้ยกเว้นไม่ได้ ทุกคนต้องส่ง' USING ERRCODE = 'OB422';
   END IF;
-  RETURN jsonb_build_object('code', p_code, 'status', CASE WHEN p_approve THEN 'approved' ELSE 'rejected' END,
-                            'remaining', v_left, 'taskClosed', v_task IS NOT NULL);
+  IF p_waive AND coalesce(trim(p_reason), '') = '' THEN RAISE EXCEPTION 'ต้องบอกเหตุผลที่ยกเว้น' USING ERRCODE = 'OB400'; END IF;
+  IF p_waive AND d.status NOT IN ('not_submitted', 'rejected') THEN
+    RAISE EXCEPTION 'ยกเว้นได้เฉพาะเอกสารที่ยังไม่ส่ง' USING ERRCODE = 'OB409';
+  ELSIF NOT p_waive AND d.status <> 'waived' THEN
+    RAISE EXCEPTION 'เอกสารนี้ไม่ได้ถูกยกเว้น' USING ERRCODE = 'OB409';
+  END IF;
+  UPDATE onboarding.new_hire_documents
+     SET status = CASE WHEN p_waive THEN 'waived' ELSE 'not_submitted' END,
+         waived_reason = CASE WHEN p_waive THEN trim(p_reason) END,
+         reviewed_by = p_by, reviewed_at = now(), updated_at = now()
+   WHERE id = d.id;
+  RETURN jsonb_build_object('code', p_code, 'status', CASE WHEN p_waive THEN 'waived' ELSE 'not_submitted' END)
+         || CASE WHEN p_waive THEN onboarding.close_docs_task_if_complete(p_hire, p_by) ELSE '{}'::jsonb END;
 END $$;
 
 -- HR ได้รับเอกสารตัวจริงแล้ว (สัญญาจ้าง = เซ็นตัวจริงแล้ว ถือว่าผ่านเลย)
@@ -1718,7 +1773,7 @@ LANGUAGE sql STABLE AS $$
            'passedAt', (SELECT max(s.changed_at) FROM onboarding.new_hire_status_history s
                          WHERE s.new_hire_id = o.id AND s.to_status = 'passed' AND o.status = 'passed'),
            -- เลขรุ่นของไฟล์นี้ หน้าเว็บใช้เตือนเมื่อฐานข้อมูลเก่า (เพิ่มเลขพร้อม DB_VERSION ใน lib/types.ts)
-           'dbVersion', 20,
+           'dbVersion', 21,
            'reviewPending', EXISTS (SELECT 1 FROM onboarding.probation_reviews r
                                      WHERE r.new_hire_id = o.id AND r.status = 'submitted'),
            'probationEndDate', h.probation_end_date,
@@ -1801,7 +1856,7 @@ LANGUAGE sql STABLE AS $$
     'documents', (SELECT jsonb_agg(jsonb_build_object('code', dt.code, 'name', dt.name_th, 'status', d.status,
                                                       'dueDate', d.due_date, 'rejectReason', d.reject_reason,
                                                       'submittedAt', d.submitted_at, 'fileName', f.original_name,
-                                                      'mode', dt.submission_mode, 'required', dt.is_required,
+                                                      'mode', dt.submission_mode, 'required', dt.is_required, 'waivedReason', d.waived_reason, 'waivable', dt.applies_employment_types IS NOT NULL,
                                                       'originalReceivedAt', d.original_received_at) ORDER BY dt.sort_order)
                   FROM onboarding.new_hire_documents d JOIN onboarding.document_types dt ON dt.id = d.document_type_id
                   LEFT JOIN onboarding.document_files f ON f.new_hire_document_id = d.id AND f.is_current AND f.deleted_at IS NULL
@@ -1958,10 +2013,10 @@ LANGUAGE sql STABLE AS $$
                        WHERE t.new_hire_id = h.id AND t.blocks_day1 AND t.status NOT IN ('cancelled', 'skipped')),
     'documents', (SELECT jsonb_agg(jsonb_build_object('code', dt.code, 'name', dt.name_th, 'status', d.status, 'dueDate', d.due_date,
                                                       'rejectReason', d.reject_reason, 'fileName', f.original_name,
-                                                      'mode', dt.submission_mode, 'originalReceivedAt', d.original_received_at) ORDER BY dt.sort_order)
+                                                      'mode', dt.submission_mode, 'note', dt.description, 'originalReceivedAt', d.original_received_at) ORDER BY dt.sort_order)
                   FROM onboarding.new_hire_documents d JOIN onboarding.document_types dt ON dt.id = d.document_type_id
                   LEFT JOIN onboarding.document_files f ON f.new_hire_document_id = d.id AND f.is_current AND f.deleted_at IS NULL
-                  WHERE d.new_hire_id = h.id AND dt.is_required AND dt.submission_mode <> 'onsite'),
+                  WHERE d.new_hire_id = h.id AND dt.is_required AND dt.submission_mode <> 'onsite' AND d.status <> 'waived'),
     'onsiteDocuments', (SELECT jsonb_agg(jsonb_build_object('code', dt.code, 'name', dt.name_th, 'done', d.status = 'approved',
                                                             'dueDate', h.start_date) ORDER BY dt.sort_order)
                         FROM onboarding.new_hire_documents d JOIN onboarding.document_types dt ON dt.id = d.document_type_id
