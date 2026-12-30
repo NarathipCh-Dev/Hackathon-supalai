@@ -52,24 +52,25 @@ import {
   type PortalHomeData,
 } from "@/lib/types";
 import { useLiquidIndicator } from "@/lib/useLiquidIndicator";
-import { pollWhileVisible, readView, saveView } from "@/lib/viewState";
+import { PORTAL_VIEW_KEY, pollWhileVisible, readView, saveView } from "@/lib/viewState";
 import { PortalAiBuddy, type PortalTabId } from "./PortalAiBuddy";
 import { PortalCalendarView } from "./PortalCalendarView";
 import { PortalDocOcrModal } from "./PortalDocOcrModal";
 import { DocStatusChip } from "./DocStatusChip";
+import { BringOriginalsCard, ContactManagerCard, ParkingRequestCard } from "./PortalExtras";
 import { PortalActivityBell } from "./PortalActivityBell";
 import { PortalQrCard } from "./PortalQrCard";
 import { PulseCheckCard } from "./PulseCheckCard";
 
 const DEMO_HIRES = [
-  { id: "EMP-DEMO-0001", short: "ปาล์ม", tag: "ประจำ · ออฟฟิศ" },
+  { id: "EMP-DEMO-0001", short: "กิต", tag: "ประจำ · ออฟฟิศ" },
   { id: "EMP-DEMO-0002", short: "บีม", tag: "สัญญาจ้าง · ไซต์งาน" },
   { id: "EMP-DEMO-0003", short: "ฟ้า", tag: "ฝึกงาน · ออฟฟิศ" },
 ];
 
 type PortalTab = PortalTabId;
 
-const PORTAL_VIEW_KEY = "c2c-onboarding:portal";
+
 
 interface MobilePortalViewProps {
   standalone?: boolean;
@@ -468,7 +469,7 @@ export function MobilePortalView({
           spacing={0.75}
           sx={{ overflowX: "auto", px: 2.5, pt: 1.5, pb: 0.5 }}
         >
-          {DEMO_HIRES.map((h) => (
+          {hireOptions.map((h) => (
             <Chip
               key={h.id}
               clickable
@@ -634,6 +635,8 @@ export function MobilePortalView({
                     {data.manager || "กำลังยืนยัน"}
                   </Typography>
                 </Paper>
+
+                <ContactManagerCard data={data} dark={!lightPhone} cardSx={cardSx} />
 
                 {/* Quick Jump Shortcuts */}
                 <Grid container spacing={1.25}>
@@ -1036,6 +1039,8 @@ export function MobilePortalView({
 
             {/* TAB 3: DOCUMENTS + MISTRAL OCR SCANNER */}
             {tab === "docs" && (
+              <Stack spacing={1.5}>
+              <BringOriginalsCard data={data} dark={!lightPhone} cardSx={cardSx} />
               <Paper sx={{ p: 2, borderRadius: "24px", ...cardSx }}>
                 <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5 }}>
                   <Box>
@@ -1083,6 +1088,9 @@ export function MobilePortalView({
                                 ส่งภายใน {formatThaiDate(d.dueDate)}
                               </Typography>
                             ) : null}
+                            {d.note && !sent && (
+                              <Typography sx={{ mt: 0.25, fontSize: 11.5, color: mutedColor }}>{d.note}</Typography>
+                            )}
                           </Box>
                           <DocStatusChip status={d.status} dark={!lightPhone} />
                         </Stack>
@@ -1175,6 +1183,15 @@ export function MobilePortalView({
                   })}
                 </Stack>
               </Paper>
+              <ParkingRequestCard
+                key={employeeId}
+                data={data}
+                employeeId={employeeId}
+                dark={!lightPhone}
+                cardSx={cardSx}
+                onSent={() => loadPortal(employeeId, true)}
+              />
+              </Stack>
             )}
 
             {/* TAB 4: BENEFITS */}
@@ -1477,12 +1494,12 @@ export function MobilePortalView({
             variant="h1"
             sx={{ fontSize: 28, color: outerDark ? "#FFF" : "#0D2545" }}
           >
-            พอร์ทัลน้องใหม่ (Mobile App)
+            พอร์ทัลของฉัน (หน้าจอมือถือ)
           </Typography>
           <Typography sx={{ mt: 0.25, fontSize: 13, color: "text.secondary" }}>
             ออกแบบสำหรับหน้าจอมือถือโดยเฉพาะ แบ่ง 5 แท็บพร้อมปฏิทินกำหนดการ · เปิดเต็มจอได้ที่{" "}
             <Link
-              href="/portal"
+              href={`/portal?emp=${encodeURIComponent(employeeId)}&view=phone`}
               target="_blank"
               style={{
                 fontWeight: 600,
@@ -1522,7 +1539,7 @@ export function MobilePortalView({
           )}
           <Button
             component={Link}
-            href={`/portal?emp=${encodeURIComponent(employeeId)}`}
+            href={`/portal?emp=${encodeURIComponent(employeeId)}&view=phone`}
             target="_blank"
             size="small"
             variant="contained"

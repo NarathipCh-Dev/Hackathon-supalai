@@ -13,6 +13,7 @@ public static class DocumentEndpoints
     private const int MaxBytes = 10 * 1024 * 1024;
 
     public sealed record ReviewBody(bool Approve, string? Reason);
+    public sealed record WaiveBody(bool Waive, string? Reason);
     private sealed record StoredFile(string StorageKey, string OriginalName, string MimeType);
 
     public static void MapDocumentEndpoints(this RouteGroupBuilder api)
@@ -70,6 +71,24 @@ public static class DocumentEndpoints
             var user = await me.RequireAsync(ctx, ct, "HR");
             return await db.JsonResultAsync("select onboarding.review_document(@id, @code, @by, @ok, @reason)", ct,
                 ("id", id), ("code", code), ("by", user.Id), ("ok", body.Approve), ("reason", body.Reason ?? ""));
+        });
+
+        // เอกสารที่น้องคนนี้ไม่มี HR ยกเว้นให้ (หรือเลิกยกเว้น)
+        api.MapPost("/new-hires/{id:guid}/documents/{code}/waive", async (Guid id, string code, WaiveBody body,
+            HttpContext ctx, CurrentUser me, Db db, CancellationToken ct) =>
+        {
+            var user = await me.RequireAsync(ctx, ct, "HR");
+            return await db.JsonResultAsync("select onboarding.waive_document(@id, @code, @by, @waive, @reason)", ct,
+                ("id", id), ("code", code), ("by", user.Id), ("waive", body.Waive), ("reason", body.Reason ?? ""));
+        });
+
+        // HR ได้รับเอกสารตัวจริง (หรือน้องเซ็นสัญญาตัวจริงแล้ว)
+        api.MapPost("/new-hires/{id:guid}/documents/{code}/original", async (Guid id, string code,
+            HttpContext ctx, CurrentUser me, Db db, CancellationToken ct) =>
+        {
+            var user = await me.RequireAsync(ctx, ct, "HR");
+            return await db.JsonResultAsync("select onboarding.receive_original(@id, @code, @by)", ct,
+                ("id", id), ("code", code), ("by", user.Id));
         });
     }
 

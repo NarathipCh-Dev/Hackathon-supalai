@@ -54,9 +54,11 @@ import {
 import { pollWhileVisible } from "@/lib/viewState";
 import { DocStatusChip } from "./DocStatusChip";
 import { OnboardingJourneyStepper } from "./OnboardingJourneyStepper";
-import { PortalAiBuddy, type PortalTabId } from "./PortalAiBuddy";
+import { MobilePortalView } from "./MobilePortalView";
+import { PortalAiBuddy, type NewHireTabId, type PortalTabId } from "./PortalAiBuddy";
 import { PortalCalendarView } from "./PortalCalendarView";
 import { PortalDocOcrModal } from "./PortalDocOcrModal";
+import { BringOriginalsCard, ContactManagerCard, ParkingRequestCard } from "./PortalExtras";
 import { PortalQrCard } from "./PortalQrCard";
 import { PulseCheckCard } from "./PulseCheckCard";
 
@@ -64,7 +66,7 @@ interface NewHireWebWorkspaceProps {
   employeeId: string;
   employeeLabel: string;
   roleLabel: string;
-  activeTab: PortalTabId;
+  activeTab: NewHireTabId;
   onSelectTab: (tab: PortalTabId) => void;
 }
 
@@ -219,6 +221,14 @@ export function NewHireWebWorkspace({
     : [];
 
   const firstName = (data?.name || employeeLabel).split(" ")[0];
+
+  // เมนู "พอร์ทัล": หน้าแบบจอมือถือ + QR ของคนที่เข้าสู่ระบบอยู่ (สลับไปดูของคนอื่นไม่ได้)
+  if (activeTab === "portal")
+    return (
+      <Box key="nh-portal" className="animate-view-enter">
+        <MobilePortalView forcedEmployeeId={employeeId} forcedEmployeeLabel={employeeLabel} />
+      </Box>
+    );
 
   return (
     <Box sx={{ position: "relative" }}>
@@ -443,6 +453,8 @@ export function NewHireWebWorkspace({
                   </Grid>
                 </Grid>
 
+                <ContactManagerCard data={data} dark={isDark} />
+
                 {/* Main 2-Column Overview Grid */}
                 <Grid container spacing={2.5}>
                   {/* Left: Prepared for You + My Tasks */}
@@ -624,6 +636,18 @@ export function NewHireWebWorkspace({
             {/* ==================== TAB 4: DOCUMENTS & OCR UPLOAD ==================== */}
             {activeTab === "docs" && (
               <Stack spacing={2} key="nh-docs" className="animate-view-enter">
+                {/* เอกสารฉบับจริง | ที่จอดรถ วางคู่กันบนสุด จอแคบเรียงลงมา */}
+                <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 1.55fr) minmax(0, 1fr)" }, alignItems: "stretch" }}>
+                  <BringOriginalsCard wide data={data} dark={isDark} />
+                  <ParkingRequestCard
+                    wide
+                    key={employeeId}
+                    data={data}
+                    employeeId={employeeId}
+                    dark={isDark}
+                    onSent={() => loadPortal(true)}
+                  />
+                </Box>
                 <Paper variant="outlined" sx={{ p: 2.5, borderRadius: "24px" }}>
                   <Stack
                     direction="row"
@@ -633,16 +657,16 @@ export function NewHireWebWorkspace({
                     gap={1.5}
                   >
                     <Box>
-                      <Typography sx={{ fontSize: 17, fontWeight: 700 }}>
-                        เอกสารที่ต้องเตรียมส่ง ({docsSent}/{docsTotal})
+                      <Typography sx={{ fontSize: 18, fontWeight: 700 }}>
+                        เอกสารที่ต้องอัปโหลด ({docsSent}/{docsTotal})
                       </Typography>
-                      <Typography sx={{ fontSize: 13, color: "text.secondary" }}>
-                        ดาวน์โหลดแบบฟอร์มเปล่า A4 ของศุภาลัย หรืออัปโหลดไฟล์ส่งตรงถึง HR พร้อมสแกน OCR อัตโนมัติ (ตรวจผ่านแล้ว {docsApproved} รายการ)
+                      <Typography sx={{ mt: 0.25, fontSize: 14, color: "text.secondary" }}>
+                        กรุณาอัปโหลดเป็นไฟล์ภาพหรือ PDF เพื่อส่งให้ฝ่ายทรัพยากรบุคคลตรวจสอบ (ผ่านการตรวจแล้ว {docsApproved} รายการ)
                       </Typography>
                     </Box>
                     <Chip
                       icon={<ScanLine size={14} />}
-                      label="Mistral OCR Ready"
+                      label="OCR จำลอง"
                       sx={{
                         bgcolor: "#0D2545",
                         color: "#F0D588",
@@ -659,7 +683,7 @@ export function NewHireWebWorkspace({
                     const rejected = d.status === "rejected";
                     const waiting = ["submitted", "under_review"].includes(d.status);
                     return (
-                      <Grid size={{ xs: 12, md: 6 }} key={d.code ?? idx}>
+                      <Grid size={{ xs: 12, lg: idx === docsTotal - 1 && docsTotal % 2 === 1 ? 12 : 6 }} key={d.code ?? idx}>
                         <Paper
                           variant="outlined"
                           sx={{
@@ -712,7 +736,7 @@ export function NewHireWebWorkspace({
                                     </Typography>
                                   ) : (
                                     <Typography sx={{ mt: 0.35, fontSize: 12, color: "text.secondary" }}>
-                                      รองรับไฟล์ภาพและ PDF · ตรวจอัตโนมัติด้วย OCR
+                                      {d.note ?? "รองรับไฟล์ภาพและ PDF"}
                                     </Typography>
                                   )}
                                 </Box>
@@ -729,6 +753,7 @@ export function NewHireWebWorkspace({
 
                           <Stack
                             direction={{ xs: "column", sm: "row" }}
+                            flexWrap="wrap"
                             alignItems={{ xs: "stretch", sm: "center" }}
                             justifyContent="space-between"
                             gap={1.25}

@@ -38,6 +38,7 @@ export default function ActionLinkPublicPage() {
     evidenceType?: string;
     status?: string;
     usedAt?: string | null;
+    acknowledgedAt?: string | null;
     people?: Array<{ id: string; name: string }> | null;
   } | null>(null);
   const [actorId, setActorId] = useState("");
@@ -65,8 +66,25 @@ export default function ActionLinkPublicPage() {
     info && (info.usedAt || ["done", "skipped", "cancelled"].includes(info.status ?? ""))
   );
 
+  // ต้องรับทราบก่อน จึงจะเห็นช่องกรอกและปุ่มปิดงาน (undefined = ฐานข้อมูลรุ่นเก่า)
+  const mustAck = info?.acknowledgedAt === null;
+
+  async function handleAcknowledge() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await api.acknowledgeActionLink(token, actorId || null);
+      setInfo((prev) => prev && { ...prev, acknowledgedAt: res.acknowledgedAt ?? "" });
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleComplete(e: React.FormEvent) {
     e.preventDefault();
+    if (mustAck) return handleAcknowledge();
     setBusy(true);
     setError(null);
     try {
@@ -125,7 +143,7 @@ export default function ActionLinkPublicPage() {
           maxWidth: 448,
           p: 3.5,
           borderRadius: "30px",
-          bgcolor: "rgba(13, 30, 56, 0.78)",
+          background: "#0D1E38 !important", // ธีมสว่างใส่พื้นขาวทับ ทำให้ตัวหนังสือขาวอ่านไม่ออก
           color: "#FFFFFF",
           border: "1px solid rgba(240, 213, 136, 0.24)",
           backdropFilter: "blur(24px)",
@@ -237,7 +255,7 @@ export default function ActionLinkPublicPage() {
                 )
               )}
 
-              <TextField
+              {!mustAck && <TextField
                 fullWidth
                 size="small"
                 required={field.required}
@@ -247,7 +265,7 @@ export default function ActionLinkPublicPage() {
                 value={evidenceText}
                 onChange={(e) => setEvidenceText(e.target.value)}
                 sx={FIELD_SX}
-              />
+              />}
 
               <Button
                 type="submit"
@@ -262,10 +280,10 @@ export default function ActionLinkPublicPage() {
                   "&:hover": { background: "linear-gradient(90deg, #F0D588, #D4AF37)" },
                 }}
               >
-                {busy ? "กำลังบันทึก..." : "ยืนยันทำเสร็จแล้ว"}
+                {busy ? "กำลังบันทึก..." : mustAck ? "รับทราบงานนี้" : "ยืนยันทำเสร็จแล้ว"}
               </Button>
               <Typography sx={{ fontSize: 11.5, textAlign: "center", color: "rgba(255,255,255,0.6)" }}>
-                ระบบจะบันทึกชื่อ{actorName ? ` ${actorName}` : "คุณ"} และเวลาที่ปิดงาน
+                ระบบจะบันทึกชื่อ{actorName ? ` ${actorName}` : "คุณ"} {mustAck ? " และแจ้ง HR ว่ารับทราบแล้ว ทำเสร็จแล้วกลับมาปิดงานที่ลิงก์เดิม" : " และเวลาที่ปิดงาน"}
               </Typography>
 
               <Divider sx={{ borderColor: "rgba(255,255,255,0.12)" }} />

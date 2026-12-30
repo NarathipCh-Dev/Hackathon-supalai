@@ -29,12 +29,15 @@ import {
   X,
 } from "lucide-react";
 import { formatThaiDate } from "@/lib/api";
+import { HireAvatar } from "@/components/HireAvatar";
+import { TaskAckNote } from "@/components/TaskAckNote";
 import { TaskDoneNote } from "@/components/TaskDoneNote";
 import { TaskIssueNote } from "@/components/TaskIssueNote";
 import {
   canCompleteTask,
   isOpenTask,
   isReviewTask,
+  needsAck,
   taskOwnerLabel,
 } from "@/lib/taskAccess";
 import type {
@@ -53,6 +56,7 @@ interface TasksByHireBoardProps {
   onQuickCompleteTask: (task: OnboardingTask) => Promise<void>;
   onCompleteTask: (task: OnboardingTask) => void;
   onReportIssue: (task: OnboardingTask) => void;
+  onAcknowledge: (tasks: OnboardingTask[]) => Promise<void>;
   onOpenHireDetail: (hireId: string) => void;
 }
 
@@ -72,19 +76,6 @@ interface HireTaskGroup {
   allTasks: OnboardingTask[];
 }
 
-const AVATAR_GRADIENTS = [
-  "linear-gradient(135deg, #102D54 0%, #1C4B8A 55%, #C89B3C 100%)",
-  "linear-gradient(135deg, #163B6B 0%, #0D2545 60%, #E6C567 100%)",
-  "linear-gradient(135deg, #C89B3C 0%, #9A7422 52%, #0D2545 100%)",
-  "linear-gradient(135deg, #1E40AF 0%, #0F2749 60%, #D4AF37 100%)",
-];
-
-function getInitials(name: string): string {
-  const clean = name.trim();
-  if (!clean) return "SP";
-  return clean.slice(0, 2);
-}
-
 export function TasksByHireBoard({
   rawTasks,
   displayedTasks,
@@ -95,12 +86,20 @@ export function TasksByHireBoard({
   onQuickCompleteTask,
   onCompleteTask,
   onReportIssue,
+  onAcknowledge,
   onOpenHireDetail,
 }: TasksByHireBoardProps) {
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
+  const [acking, setAcking] = useState(false);
+
+  async function acknowledge(tasks: OnboardingTask[]) {
+    setAcking(true);
+    await onAcknowledge(tasks);
+    setAcking(false);
+  }
 
   const hireMap = useMemo(() => {
     const map = new Map<string, NewHireSummary>();
@@ -220,7 +219,8 @@ export function TasksByHireBoard({
     const isDone = t.status === "done" || t.status === "skipped";
     const blocked = Boolean(t.waitingFor && t.waitingFor.length);
     const canAct = canCompleteTask(t, currentPersona);
-    const canTick = isOpenTask(t) && canAct && !blocked && !t.lockReason;
+    const waitAck = needsAck(t);
+    const canTick = isOpenTask(t) && canAct && !waitAck && !blocked && !t.lockReason;
     const needsExtraInfo = Boolean(t.evidenceType && t.evidenceType !== "none");
     const isBusy = busyTaskId === t.id;
 
@@ -230,6 +230,8 @@ export function TasksByHireBoard({
         : "ปิดงานเรียบร้อยแล้ว"
       : !canAct
       ? "งานนี้รับผิดชอบโดยฝ่ายอื่น"
+      : waitAck
+      ? "กดรับทราบงานก่อน จึงจะปิดงานได้"
       : blocked
       ? `ต้องทำ "${t.waitingFor!.join(", ")}" ให้เสร็จก่อน`
       : t.lockReason
@@ -409,6 +411,7 @@ export function TasksByHireBoard({
                 {blocked && ` · รอ: ${t.waitingFor!.join(", ")}`}
                 {t.lockReason && ` · ${t.lockReason}`}
               </Typography>
+              <TaskAckNote task={t} />
               <TaskIssueNote task={t} />
               <TaskDoneNote task={t} />
             </Box>
@@ -417,6 +420,16 @@ export function TasksByHireBoard({
           {/* Right: Compact Secondary Actions (Review / Report Issue) */}
           {isOpenTask(t) && (
             <Stack direction="row" spacing={0.75} alignItems="center" flexShrink={0}>
+              {waitAck && canAct && (
+                <Button
+                  size="small"
+                  variant="contained"
+                  disabled={acking}
+                  onClick={() => acknowledge([t])}
+                >
+                  รับทราบงาน
+                </Button>
+              )}
               {isReviewTask(t) && canAct && t.newHireId && (
                 <Button
                   size="small"
@@ -472,7 +485,7 @@ export function TasksByHireBoard({
         <>
           {/* 4-Column Employee Profile Cards Grid */}
           <Grid container spacing={2}>
-            {groups.map((g, idx) => {
+            {groups.map((g) => {
               const allDone = g.openCount === 0 && g.totalCount > 0;
               return (
                 <Grid size={{ xs: 12, sm: 6, md: 4, lg: 3 }} key={g.key}>
@@ -544,43 +557,8 @@ export function TasksByHireBoard({
                     </Box>
 
                     {/* Large Circular Avatar */}
-                    <Box
-                      sx={{
-                        mt: 2.5,
-                        mb: 1.75,
-                        width: 86,
-                        height: 86,
-                        borderRadius: "50%",
-                        p: "3px",
-                        background: allDone
-                          ? "linear-gradient(135deg, #F5DF99, #C89B3C)"
-                          : isDark
-                          ? "linear-gradient(135deg, rgba(212,175,55,0.5), rgba(255,255,255,0.14))"
-                          : "linear-gradient(135deg, rgba(13,37,69,0.22), rgba(212,175,55,0.45))",
-                        boxShadow: isDark
-                          ? "0 12px 28px -8px rgba(0,0,0,0.65)"
-                          : "0 12px 26px -10px rgba(13,37,69,0.24)",
-                      }}
-                    >
-                      <Box
-                        sx={{
-                          width: "100%",
-                          height: "100%",
-                          borderRadius: "50%",
-                          background: AVATAR_GRADIENTS[idx % AVATAR_GRADIENTS.length],
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          fontSize: 26,
-                          fontWeight: 800,
-                          letterSpacing: "-0.03em",
-                          color: "#FFFFFF",
-                          border: "2px solid",
-                          borderColor: isDark ? "#0D1726" : "rgba(255,255,255,0.92)",
-                        }}
-                      >
-                        {getInitials(g.name)}
-                      </Box>
+                    <Box sx={{ mt: 2.5, mb: 1.75 }}>
+                      <HireAvatar name={g.name} size={86} gold={allDone} dark={isDark} />
                     </Box>
 
                     {/* Employee Name & Meta */}
@@ -628,7 +606,7 @@ export function TasksByHireBoard({
                     >
                       <ClipboardCheck size={12} />
                       <Typography sx={{ fontSize: 10.5, fontWeight: 600 }}>
-                        คลิกเพื่อพลิกดูเช็กลิสต์
+                        คลิกเพื่อดูเช็กลิสต์
                       </Typography>
                     </Stack>
 
@@ -744,37 +722,7 @@ export function TasksByHireBoard({
                     spacing={1.5}
                   >
                     <Stack direction="row" spacing={1.75} alignItems="center" sx={{ minWidth: 0 }}>
-                      <Box
-                        sx={{
-                          width: 48,
-                          height: 48,
-                          flexShrink: 0,
-                          borderRadius: "50%",
-                          p: "2px",
-                          background: "linear-gradient(135deg, #F0D588, #C89B3C)",
-                        }}
-                      >
-                        <Box
-                          sx={{
-                            width: "100%",
-                            height: "100%",
-                            borderRadius: "50%",
-                            background:
-                              AVATAR_GRADIENTS[
-                                Math.max(0, activeGroupIndex) %
-                                  AVATAR_GRADIENTS.length
-                              ],
-                            color: "#FFF",
-                            fontSize: 16,
-                            fontWeight: 800,
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                          }}
-                        >
-                          {getInitials(activeGroup.name)}
-                        </Box>
-                      </Box>
+                      <HireAvatar name={activeGroup.name} size={48} gold dark={isDark} />
 
                       <Box sx={{ minWidth: 0 }}>
                         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
