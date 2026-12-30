@@ -3,7 +3,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
-  Avatar,
   Box,
   Button,
   Checkbox,
@@ -51,6 +50,7 @@ import { DocumentReviewList } from "@/components/DocumentReviewList";
 import { GlassDatePicker } from "@/components/GlassDatePicker";
 import { ProbationGate } from "@/components/ProbationGate";
 import { AddPlanTaskForm, EditPlanTaskForm } from "@/components/PlanEditor";
+import { HireAvatar } from "@/components/HireAvatar";
 import { TaskAckNote } from "@/components/TaskAckNote";
 import { TaskDoneNote } from "@/components/TaskDoneNote";
 import { TaskIssueNote } from "@/components/TaskIssueNote";
@@ -1068,19 +1068,7 @@ export function NewHireDetailModal({
                       }}
                     >
                       <Stack direction="row" spacing={2} alignItems="center">
-                        <Avatar
-                          sx={{
-                            width: 58,
-                            height: 58,
-                            fontSize: 22,
-                            fontWeight: 700,
-                            background: "linear-gradient(135deg, #0D2545 0%, #1E4474 100%)",
-                            color: "#F0D588",
-                            border: "2px solid rgba(212, 175, 55, 0.55)",
-                          }}
-                        >
-                          {detail.name.trim().slice(0, 1)}
-                        </Avatar>
+                        <HireAvatar name={detail.name} size={64} gold dark={isDark} />
                         <Box>
                           <Typography sx={{ fontSize: 18, fontWeight: 700 }}>
                             {detail.name}

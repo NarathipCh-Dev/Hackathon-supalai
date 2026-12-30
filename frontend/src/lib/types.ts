@@ -1,3 +1,5 @@
+import { avatarName } from "@/lib/avatar";
+
 export interface StaffProfile {
   id: string;
   email: string;
@@ -407,7 +409,7 @@ export function buildNewHirePersonas(hires?: NewHireSummary[]): DemoPersona[] {
       : `${
           h.employmentType === "intern" ? "นักศึกษาฝึกงาน" : "พนักงานใหม่"
         } · ${EMPLOYMENT_LABELS[h.employmentType] ?? h.employmentType}`,
-    shortCode: h.name.trim().slice(0, 2) || "NH",
+    shortCode: avatarName(h.name),
     accent: "from-amber-400 to-blue-900",
     isNewHire: true,
     employeeId: h.employeeId!,

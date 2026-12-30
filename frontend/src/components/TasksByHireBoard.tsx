@@ -28,6 +28,7 @@ import {
   X,
 } from "lucide-react";
 import { formatThaiDate } from "@/lib/api";
+import { HireAvatar } from "@/components/HireAvatar";
 import { TaskAckNote } from "@/components/TaskAckNote";
 import { TaskDoneNote } from "@/components/TaskDoneNote";
 import { TaskIssueNote } from "@/components/TaskIssueNote";
@@ -73,19 +74,6 @@ interface HireTaskGroup {
   pct: number;
   visibleTasks: OnboardingTask[];
   allTasks: OnboardingTask[];
-}
-
-const AVATAR_GRADIENTS = [
-  "linear-gradient(135deg, #102D54 0%, #1C4B8A 55%, #C89B3C 100%)",
-  "linear-gradient(135deg, #163B6B 0%, #0D2545 60%, #E6C567 100%)",
-  "linear-gradient(135deg, #C89B3C 0%, #9A7422 52%, #0D2545 100%)",
-  "linear-gradient(135deg, #1E40AF 0%, #0F2749 60%, #D4AF37 100%)",
-];
-
-function getInitials(name: string): string {
-  const clean = name.trim();
-  if (!clean) return "SP";
-  return clean.slice(0, 2);
 }
 
 export function TasksByHireBoard({
@@ -622,43 +610,8 @@ export function TasksByHireBoard({
                     </Box>
 
                     {/* Large Circular Avatar */}
-                    <Box
-                      sx={{
-                        mt: 2.5,
-                        mb: 1.75,
-                        width: 86,
-                        height: 86,
-                        borderRadius: "50%",
-                        p: "3px",
-                        background: allDone
-                          ? "linear-gradient(135deg, #F5DF99, #C89B3C)"
-                          : isDark
-                          ? "linear-gradient(135deg, rgba(212,175,55,0.5), rgba(255,255,255,0.14))"
-                          : "linear-gradient(135deg, rgba(13,37,69,0.22), rgba(212,175,55,0.45))",
-                        boxShadow: isDark
-                          ? "0 12px 28px -8px rgba(0,0,0,0.65)"
-                          : "0 12px 26px -10px rgba(13,37,69,0.24)",
-                      }}
-                    >
-                      <Box
-                        sx={{
-                          width: "100%",
-                          height: "100%",
-                          borderRadius: "50%",
-                          background: AVATAR_GRADIENTS[idx % AVATAR_GRADIENTS.length],
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          fontSize: 26,
-                          fontWeight: 800,
-                          letterSpacing: "-0.03em",
-                          color: "#FFFFFF",
-                          border: "2px solid",
-                          borderColor: isDark ? "#0D1726" : "rgba(255,255,255,0.92)",
-                        }}
-                      >
-                        {getInitials(g.name)}
-                      </Box>
+                    <Box sx={{ mt: 2.5, mb: 1.75 }}>
+                      <HireAvatar name={g.name} size={86} gold={allDone} dark={isDark} />
                     </Box>
 
                     {/* Employee Name & Meta */}
@@ -850,37 +803,7 @@ export function TasksByHireBoard({
                             : "0 34px 80px -18px rgba(13, 37, 69, 0.35)",
                         }}
                       >
-                        <Box
-                          sx={{
-                            width: 112,
-                            height: 112,
-                            borderRadius: "50%",
-                            p: "4px",
-                            background: "linear-gradient(135deg, #F5DF99, #C89B3C)",
-                            boxShadow: "0 16px 36px -8px rgba(13,37,69,0.35)",
-                          }}
-                        >
-                          <Box
-                            sx={{
-                              width: "100%",
-                              height: "100%",
-                              borderRadius: "50%",
-                              background:
-                                AVATAR_GRADIENTS[
-                                  Math.max(0, activeGroupIndex) %
-                                    AVATAR_GRADIENTS.length
-                                ],
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              fontSize: 36,
-                              fontWeight: 800,
-                              color: "#FFF",
-                            }}
-                          >
-                            {getInitials(activeGroup.name)}
-                          </Box>
-                        </Box>
+                        <HireAvatar name={activeGroup.name} size={112} gold dark={isDark} />
                         <Typography
                           sx={{
                             mt: 2.25,
@@ -968,37 +891,7 @@ export function TasksByHireBoard({
                     spacing={1.5}
                   >
                     <Stack direction="row" spacing={1.75} alignItems="center" sx={{ minWidth: 0 }}>
-                      <Box
-                        sx={{
-                          width: 52,
-                          height: 52,
-                          flexShrink: 0,
-                          borderRadius: "50%",
-                          p: "2.5px",
-                          background: "linear-gradient(135deg, #F0D588, #C89B3C)",
-                        }}
-                      >
-                        <Box
-                          sx={{
-                            width: "100%",
-                            height: "100%",
-                            borderRadius: "50%",
-                            background:
-                              AVATAR_GRADIENTS[
-                                Math.max(0, activeGroupIndex) %
-                                  AVATAR_GRADIENTS.length
-                              ],
-                            color: "#FFF",
-                            fontSize: 17,
-                            fontWeight: 800,
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                          }}
-                        >
-                          {getInitials(activeGroup.name)}
-                        </Box>
-                      </Box>
+                      <HireAvatar name={activeGroup.name} size={52} gold dark={isDark} />
 
                       <Box sx={{ minWidth: 0 }}>
                         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
