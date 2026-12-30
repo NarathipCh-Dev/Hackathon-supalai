@@ -77,14 +77,14 @@ export const MobileTopBar = React.memo(function MobileTopBar({
   const newHirePersonas = buildNewHirePersonas(newHires);
 
   const surfacePill = {
-    bgcolor: isDark ? "rgba(14, 26, 43, 0.96)" : "rgba(255, 255, 255, 0.72)",
+    bgcolor: isDark ? "rgba(57, 40, 19, 0.96)" : "rgba(255, 255, 255, 0.72)",
     backdropFilter: isDark ? undefined : "blur(14px)",
     border: isDark
       ? "1px solid rgba(212, 175, 55, 0.16)"
       : "1px solid rgba(255, 255, 255, 0.88)",
     boxShadow: isDark
       ? "0 4px 14px -4px rgba(0,0,0,0.42)"
-      : "0 4px 16px -4px rgba(13, 37, 69, 0.1), 0 0 0 1px rgba(13, 37, 69, 0.05)",
+      : "0 4px 16px -4px rgba(96, 67, 32, 0.1), 0 0 0 1px rgba(96, 67, 32, 0.05)",
   };
 
   return (
@@ -100,8 +100,8 @@ export const MobileTopBar = React.memo(function MobileTopBar({
         pt: 2,
         pb: 1.5,
         background: isDark
-          ? "linear-gradient(180deg, #060C16 74%, rgba(6, 12, 22, 0.85) 92%, rgba(6, 12, 22, 0) 100%)"
-          : "linear-gradient(180deg, rgba(238, 243, 249, 0.92) 74%, rgba(238, 243, 249, 0.72) 92%, rgba(238, 243, 249, 0) 100%)",
+          ? "linear-gradient(180deg, #1E150A 74%, rgba(30, 21, 10, 0.85) 92%, rgba(30, 21, 10, 0) 100%)"
+          : "linear-gradient(180deg, rgba(249, 245, 238, 0.92) 74%, rgba(249, 245, 238, 0.72) 92%, rgba(249, 245, 238, 0) 100%)",
       }}
     >
       <Box
@@ -139,8 +139,8 @@ export const MobileTopBar = React.memo(function MobileTopBar({
               letterSpacing: "-0.04em",
               background: isDark
                 ? "linear-gradient(135deg, #E6C567, #B8892B)"
-                : "#0D2545",
-              color: isDark ? "#08182E" : "#F0D588",
+                : "#604320",
+              color: isDark ? "#362612" : "#F0D588",
               border: "1px solid rgba(212, 175, 55, 0.42)",
               transition: "transform 200ms ease",
             }}
@@ -153,7 +153,7 @@ export const MobileTopBar = React.memo(function MobileTopBar({
                 fontSize: 15,
                 fontWeight: 700,
                 letterSpacing: "-0.02em",
-                color: isDark ? "#FFFFFF" : "#0D2545",
+                color: isDark ? "#FFFFFF" : "#604320",
               }}
             >
               Supalai
@@ -189,12 +189,12 @@ export const MobileTopBar = React.memo(function MobileTopBar({
               gap: 1,
               fontSize: 13,
               fontFamily: "inherit",
-              color: isDark ? "#94A3B8" : "#667080",
+              color: isDark ? "#B1A79B" : "#746D65",
               transition: "border-color 200ms ease, color 200ms ease",
               ...surfacePill,
               "&:hover": {
                 borderColor: "rgba(212, 175, 55, 0.45)",
-                color: isDark ? "#FFFFFF" : "#0D2545",
+                color: isDark ? "#FFFFFF" : "#604320",
               },
             }}
           >
@@ -213,7 +213,7 @@ export const MobileTopBar = React.memo(function MobileTopBar({
                 fontFamily: "inherit",
                 bgcolor: isDark
                   ? "rgba(255,255,255,0.1)"
-                  : "rgba(13, 37, 69, 0.06)",
+                  : "rgba(96, 67, 32, 0.06)",
               }}
             >
               ⌘K
@@ -227,7 +227,7 @@ export const MobileTopBar = React.memo(function MobileTopBar({
               sx={{
                 width: 40,
                 height: 40,
-                color: isDark ? "#F0D588" : "#0D2545",
+                color: isDark ? "#F0D588" : "#604320",
                 ...surfacePill,
                 "&:hover": {
                   borderColor: "rgba(212, 175, 55, 0.5)",
@@ -246,7 +246,7 @@ export const MobileTopBar = React.memo(function MobileTopBar({
               sx={{
                 width: 40,
                 height: 40,
-                color: isDark ? "#FFFFFF" : "#0D2545",
+                color: isDark ? "#FFFFFF" : "#604320",
                 ...surfacePill,
                 "&:hover": {
                   borderColor: "rgba(212, 175, 55, 0.5)",
@@ -261,13 +261,13 @@ export const MobileTopBar = React.memo(function MobileTopBar({
                   "& .MuiBadge-badge": {
                     top: -2,
                     right: -2,
-                    bgcolor: isDark ? "#D4AF37" : "#0D2545",
-                    color: isDark ? "#08182E" : "#F0D588",
+                    bgcolor: isDark ? "#D4AF37" : "#604320",
+                    color: isDark ? "#362612" : "#F0D588",
                     fontWeight: 700,
                     fontSize: 10,
                     minWidth: 18,
                     height: 18,
-                    border: `2px solid ${isDark ? "#060C16" : "#F2F0EB"}`,
+                    border: `2px solid ${isDark ? "#1E150A" : "#F2F0EB"}`,
                   },
                 }}
               >
@@ -294,7 +294,7 @@ export const MobileTopBar = React.memo(function MobileTopBar({
                     height: 10,
                     borderRadius: "50%",
                     bgcolor: "#D4AF37",
-                    border: `2px solid ${isDark ? "#060C16" : "#F2F0EB"}`,
+                    border: `2px solid ${isDark ? "#1E150A" : "#F2F0EB"}`,
                   },
                 }}
               >
@@ -304,7 +304,7 @@ export const MobileTopBar = React.memo(function MobileTopBar({
                     height: 40,
                     fontSize: 12,
                     fontWeight: 700,
-                    bgcolor: isDark ? "#152B4B" : "#0D2545",
+                    bgcolor: isDark ? "#704E25" : "#604320",
                     color: isDark ? "#F0D588" : "#FFFFFF",
                     border: "1px solid rgba(212, 175, 55, 0.38)",
                     transition: "transform 180ms ease",
@@ -331,15 +331,15 @@ export const MobileTopBar = React.memo(function MobileTopBar({
                   p: 1,
                   borderRadius: "20px",
                   bgcolor: isDark
-                    ? "rgba(13, 24, 42, 0.96)"
+                    ? "rgba(55, 39, 18, 0.96)"
                     : "rgba(255, 255, 255, 0.96)",
                   backdropFilter: "blur(24px)",
                   border: isDark
                     ? "1px solid rgba(212, 175, 55, 0.24)"
-                    : "1px solid rgba(13, 37, 69, 0.1)",
+                    : "1px solid rgba(96, 67, 32, 0.1)",
                   boxShadow: isDark
                     ? "0 26px 64px -12px rgba(0, 0, 0, 0.82)"
-                    : "0 22px 54px -14px rgba(13, 37, 69, 0.22)",
+                    : "0 22px 54px -14px rgba(96, 67, 32, 0.22)",
                 },
               },
             }}
@@ -378,7 +378,7 @@ export const MobileTopBar = React.memo(function MobileTopBar({
                       bgcolor: active
                         ? isDark
                           ? "rgba(212, 175, 55, 0.2)"
-                          : "#0D2545"
+                          : "#604320"
                         : "transparent",
                       color: active
                         ? isDark
@@ -390,7 +390,7 @@ export const MobileTopBar = React.memo(function MobileTopBar({
                           ? undefined
                           : isDark
                           ? "rgba(255,255,255,0.08)"
-                          : "rgba(13, 37, 69, 0.05)",
+                          : "rgba(96, 67, 32, 0.05)",
                       },
                     }}
                   >
@@ -403,7 +403,7 @@ export const MobileTopBar = React.memo(function MobileTopBar({
                         fontSize: 10.5,
                         fontWeight: 700,
                         background:
-                          "linear-gradient(135deg, #1B4278 0%, #0D2545 55%, #D4AF37 100%)",
+                          "linear-gradient(135deg, #A97638 0%, #604320 55%, #D4AF37 100%)",
                         color: "#F5DF99",
                       }}
                     >
@@ -467,7 +467,7 @@ export const MobileTopBar = React.memo(function MobileTopBar({
                       bgcolor: active
                         ? isDark
                           ? "rgba(212, 175, 55, 0.18)"
-                          : "#0D2545"
+                          : "#604320"
                         : "transparent",
                       color: active
                         ? isDark
@@ -479,7 +479,7 @@ export const MobileTopBar = React.memo(function MobileTopBar({
                           ? undefined
                           : isDark
                           ? "rgba(255,255,255,0.08)"
-                          : "rgba(13, 37, 69, 0.05)",
+                          : "rgba(96, 67, 32, 0.05)",
                       },
                     }}
                   >
@@ -493,7 +493,7 @@ export const MobileTopBar = React.memo(function MobileTopBar({
                         fontWeight: 700,
                         background:
                           PERSONA_GRADIENTS[p.shortCode] ||
-                          "linear-gradient(135deg, #0D2545, #1B4278)",
+                          "linear-gradient(135deg, #604320, #A97638)",
                         color: "#FFFFFF",
                       }}
                     >

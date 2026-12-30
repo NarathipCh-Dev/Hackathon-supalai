@@ -415,7 +415,7 @@ export const NEW_HIRE_PERSONAS: DemoPersona[] = [
     label: "กิต ตัวอย่าง",
     roleLabel: "พนักงานใหม่ · ประจำ / ออฟฟิศ",
     shortCode: "กิ",
-    accent: "from-amber-400 to-blue-900",
+    accent: "from-amber-400 to-amber-900",
     isNewHire: true,
     employeeId: "EMP-DEMO-0001",
   },
@@ -424,7 +424,7 @@ export const NEW_HIRE_PERSONAS: DemoPersona[] = [
     label: "บีม หน้างาน",
     roleLabel: "พนักงานใหม่ · สัญญาจ้าง / ไซต์งาน",
     shortCode: "บี",
-    accent: "from-sky-400 to-blue-900",
+    accent: "from-sky-400 to-amber-900",
     isNewHire: true,
     employeeId: "EMP-DEMO-0002",
   },
@@ -461,7 +461,7 @@ export function buildNewHirePersonas(hires?: NewHireSummary[]): DemoPersona[] {
       WORKMODE_LABELS[h.workMode] ?? h.workMode
     }`,
     shortCode: h.name.trim().slice(0, 2) || "NH",
-    accent: "from-amber-400 to-blue-900",
+    accent: "from-amber-400 to-amber-900",
     isNewHire: true,
     employeeId: h.employeeId!,
   }));

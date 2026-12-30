@@ -192,7 +192,7 @@ export function downloadBlankDocumentForm({
       margin: 0;
       padding: 24px;
       background: #f2f0eb;
-      color: #0d213b;
+      color: #473218;
       font-family: "IBM Plex Sans Thai", "Sarabun", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
     .toolbar {
@@ -203,7 +203,7 @@ export function downloadBlankDocumentForm({
       gap: 8px;
     }
     .print-btn {
-      background: #0d2545;
+      background: #604320;
       color: #f0d588;
       border: 1px solid rgba(212, 175, 55, 0.5);
       border-radius: 999px;
@@ -219,8 +219,8 @@ export function downloadBlankDocumentForm({
       background: #ffffff;
       border-radius: 14px;
       padding: 36px 40px;
-      border-top: 6px solid #0d2545;
-      box-shadow: 0 14px 40px rgba(13, 37, 69, 0.12);
+      border-top: 6px solid #604320;
+      box-shadow: 0 14px 40px rgba(96, 67, 32, 0.12);
     }
     .header {
       display: flex;
@@ -239,7 +239,7 @@ export function downloadBlankDocumentForm({
       width: 44px;
       height: 44px;
       border-radius: 50%;
-      background: #0d2545;
+      background: #604320;
       color: #f0d588;
       font-weight: 800;
       font-size: 15px;
@@ -248,10 +248,10 @@ export function downloadBlankDocumentForm({
       justify-content: center;
       border: 2px solid #d4af37;
     }
-    .brand h1 { margin: 0; font-size: 18px; color: #0d2545; }
+    .brand h1 { margin: 0; font-size: 18px; color: #604320; }
     .brand p { margin: 2px 0 0; font-size: 12px; color: #8c6d23; font-weight: 600; }
-    .meta { text-align: right; font-size: 12px; color: #526075; }
-    .meta strong { color: #0d2545; }
+    .meta { text-align: right; font-size: 12px; color: #685E53; }
+    .meta strong { color: #604320; }
     .doc-banner {
       background: #f8f6f0;
       border: 1px solid rgba(212, 175, 55, 0.45);
@@ -259,8 +259,8 @@ export function downloadBlankDocumentForm({
       padding: 14px 18px;
       margin-bottom: 22px;
     }
-    .doc-banner h2 { margin: 0; font-size: 17px; color: #0d2545; }
-    .doc-banner p { margin: 4px 0 0; font-size: 12.5px; color: #637082; }
+    .doc-banner h2 { margin: 0; font-size: 17px; color: #604320; }
+    .doc-banner p { margin: 4px 0 0; font-size: 12.5px; color: #756C63; }
     .info-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -270,16 +270,16 @@ export function downloadBlankDocumentForm({
     }
     .info-box {
       padding: 10px 14px;
-      border: 1px solid #e2e8f0;
+      border: 1px solid #F0EAE2;
       border-radius: 8px;
     }
-    .info-box span { display: block; font-size: 11px; color: #637082; }
-    .info-box strong { color: #0d2545; }
+    .info-box span { display: block; font-size: 11px; color: #756C63; }
+    .info-box strong { color: #604320; }
     .section { margin-bottom: 24px; }
     .section h3 {
       margin: 0 0 12px;
       font-size: 14px;
-      color: #0d2545;
+      color: #604320;
       border-left: 4px solid #d4af37;
       padding-left: 10px;
     }
@@ -291,10 +291,10 @@ export function downloadBlankDocumentForm({
       font-size: 13px;
     }
     .field-row span { white-space: nowrap; font-weight: 600; }
-    .line { flex: 1; border-bottom: 1px dotted #64748b; height: 20px; }
+    .line { flex: 1; border-bottom: 1px dotted #7C7165; height: 20px; }
     .attach-frame {
       height: 240px;
-      border: 2px dashed #cbd5e1;
+      border: 2px dashed #DDD6CF;
       border-radius: 12px;
       background: #fafafa;
       display: flex;
@@ -302,7 +302,7 @@ export function downloadBlankDocumentForm({
       align-items: center;
       justify-content: center;
       text-align: center;
-      color: #64748b;
+      color: #7C7165;
       font-size: 13px;
       padding: 16px;
     }
@@ -310,8 +310,8 @@ export function downloadBlankDocumentForm({
     .note {
       margin: 12px 0 0;
       font-size: 12px;
-      color: #526075;
-      background: #f8fafc;
+      color: #685E53;
+      background: #FCFAF8;
       padding: 10px 12px;
       border-radius: 8px;
     }
@@ -322,14 +322,14 @@ export function downloadBlankDocumentForm({
       margin-top: 32px;
     }
     .sign-box { text-align: center; font-size: 12.5px; }
-    .sign-line { border-bottom: 1px solid #334155; height: 42px; margin-bottom: 8px; }
-    .small { font-size: 11px; color: #64748b; margin-top: 4px; }
+    .sign-line { border-bottom: 1px solid #4A4136; height: 42px; margin-bottom: 8px; }
+    .small { font-size: 11px; color: #7C7165; margin-top: 4px; }
     .footer {
       margin-top: 28px;
       padding-top: 12px;
-      border-top: 1px solid #e2e8f0;
+      border-top: 1px solid #F0EAE2;
       font-size: 11px;
-      color: #64748b;
+      color: #7C7165;
       display: flex;
       justify-content: space-between;
     }

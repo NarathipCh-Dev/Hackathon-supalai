@@ -92,18 +92,18 @@ export function PulseCheckCard({
     }
   }, [sameCheckpoint, latest?.id, latest?.moodScore, latest?.comment]);
 
-  const strongColor = lightSurface ? "#0D2545" : "#F5F3EE";
-  const mutedColor = lightSurface ? "#5E6B7D" : "#94A3B8";
+  const strongColor = lightSurface ? "#604320" : "#F5F3EE";
+  const mutedColor = lightSurface ? "#70685E" : "#B1A79B";
   const cardSx = compact
     ? {
-        bgcolor: lightSurface ? "#FFFFFF" : "#101E34",
+        bgcolor: lightSurface ? "#FFFFFF" : "#442F17",
         backgroundImage: "none",
         backdropFilter: "none",
         border: lightSurface
-          ? "1px solid rgba(13,37,69,0.08)"
+          ? "1px solid rgba(96, 67, 32,0.08)"
           : "1px solid rgba(212,175,55,0.18)",
         boxShadow: lightSurface
-          ? "0 4px 16px -4px rgba(13,37,69,0.06)"
+          ? "0 4px 16px -4px rgba(96, 67, 32,0.06)"
           : "0 8px 24px -8px rgba(0,0,0,0.45)",
       }
     : {};
@@ -148,13 +148,13 @@ export function PulseCheckCard({
                 selectedMood === 1
                   ? "rgba(229,72,77,0.16)"
                   : lightSurface
-                  ? "rgba(13,37,69,0.08)"
+                  ? "rgba(96, 67, 32,0.08)"
                   : "rgba(212,175,55,0.18)",
               color:
                 selectedMood === 1
                   ? "#E5484D"
                   : lightSurface
-                  ? "#0D2545"
+                  ? "#604320"
                   : "#F0D588",
               display: "flex",
               alignItems: "center",
@@ -189,9 +189,9 @@ export function PulseCheckCard({
               fontSize: 10.5,
               fontWeight: 700,
               bgcolor: lightSurface
-                ? "rgba(13,37,69,0.07)"
+                ? "rgba(96, 67, 32,0.07)"
                 : "rgba(212,175,55,0.18)",
-              color: lightSurface ? "#0D2545" : "#F5DF99",
+              color: lightSurface ? "#604320" : "#F5DF99",
             }}
           />
         )}
@@ -222,13 +222,13 @@ export function PulseCheckCard({
                 bgcolor: active
                   ? opt.activeBg
                   : lightSurface
-                  ? "rgba(13,37,69,0.035)"
+                  ? "rgba(96, 67, 32,0.035)"
                   : "rgba(255,255,255,0.04)",
                 border: "1.5px solid",
                 borderColor: active
                   ? opt.activeBorder
                   : lightSurface
-                  ? "rgba(13,37,69,0.08)"
+                  ? "rgba(96, 67, 32,0.08)"
                   : "rgba(255,255,255,0.1)",
                 transition:
                   "transform 160ms ease, border-color 160ms ease, background-color 160ms ease",
@@ -313,10 +313,10 @@ export function PulseCheckCard({
                 fontSize: 12.5,
                 borderRadius: "12px",
                 bgcolor: lightSurface
-                  ? "rgba(13,37,69,0.045)"
+                  ? "rgba(96, 67, 32,0.045)"
                   : "rgba(255,255,255,0.07)",
                 border: lightSurface
-                  ? "1px solid rgba(13,37,69,0.1)"
+                  ? "1px solid rgba(96, 67, 32,0.1)"
                   : "1px solid rgba(255,255,255,0.12)",
                 color: strongColor,
               }}
@@ -340,7 +340,7 @@ export function PulseCheckCard({
                     }
                   : {
                       background: "linear-gradient(90deg, #E6C567, #C89B3C)",
-                      color: "#08182E",
+                      color: "#362612",
                       "&:hover": {
                         background: "linear-gradient(90deg, #F0D588, #D4AF37)",
                       },
@@ -370,7 +370,7 @@ export function PulseCheckCard({
             pt: 1.2,
             borderTop: "1px solid",
             borderColor: lightSurface
-              ? "rgba(13,37,69,0.08)"
+              ? "rgba(96, 67, 32,0.08)"
               : "rgba(255,255,255,0.1)",
           }}
         >

@@ -293,18 +293,18 @@ export function MobilePortalView({
         .filter(Boolean)
     : [];
 
-  const phoneBg = lightPhone ? "#F6F4EF" : "#07101E";
+  const phoneBg = lightPhone ? "#F6F4EF" : "#271B0D";
   const cardSx = lightPhone
     ? {
         bgcolor: "#FFFFFF",
         backgroundImage: "none",
         backdropFilter: "none",
         WebkitBackdropFilter: "none",
-        border: "1px solid rgba(13, 37, 69, 0.08)",
-        boxShadow: "0 2px 12px -4px rgba(13, 37, 69, 0.06)",
+        border: "1px solid rgba(96, 67, 32, 0.08)",
+        boxShadow: "0 2px 12px -4px rgba(96, 67, 32, 0.06)",
       }
     : {
-        bgcolor: "rgba(14, 28, 51, 0.96)",
+        bgcolor: "rgba(65, 45, 22, 0.96)",
         backgroundImage: "none",
         backdropFilter: "none",
         WebkitBackdropFilter: "none",
@@ -312,8 +312,8 @@ export function MobilePortalView({
         boxShadow: "0 8px 24px -8px rgba(0, 0, 0, 0.45)",
       };
   const softTileBg = lightPhone ? "#F6F4EF" : "rgba(255,255,255,0.05)";
-  const strongColor = lightPhone ? "#0D2545" : "#FFFFFF";
-  const mutedColor = lightPhone ? "#637082" : "#94A3B8";
+  const strongColor = lightPhone ? "#604320" : "#FFFFFF";
+  const mutedColor = lightPhone ? "#756C63" : "#B1A79B";
 
   const phoneBody = (
     <Box
@@ -353,7 +353,7 @@ export function MobilePortalView({
               height: 22,
               width: 88,
               borderRadius: 99,
-              bgcolor: "#091220",
+              bgcolor: "#2A1E0E",
               border: "1px solid rgba(255,255,255,0.1)",
             }}
           />
@@ -387,9 +387,9 @@ export function MobilePortalView({
           px: 2.5,
           py: 1.5,
           backdropFilter: "blur(20px)",
-          bgcolor: lightPhone ? "rgba(246,244,239,0.9)" : "rgba(7,16,30,0.9)",
+          bgcolor: lightPhone ? "rgba(246,244,239,0.9)" : "rgba(39, 27, 13,0.9)",
           borderBottom: lightPhone
-            ? "1px solid rgba(13,37,69,0.06)"
+            ? "1px solid rgba(96, 67, 32,0.06)"
             : "1px solid rgba(212,175,55,0.14)",
         }}
       >
@@ -400,7 +400,7 @@ export function MobilePortalView({
               height: 32,
               fontSize: 11,
               fontWeight: 800,
-              bgcolor: "#0D2545",
+              bgcolor: "#604320",
               color: "#F0D588",
               border: "1px solid rgba(212,175,55,0.4)",
             }}
@@ -440,8 +440,8 @@ export function MobilePortalView({
               width: 32,
               height: 32,
               bgcolor: lightPhone ? "#FFFFFF" : "rgba(255,255,255,0.1)",
-              color: lightPhone ? "#0D2545" : "#F0D588",
-              border: lightPhone ? "1px solid rgba(13,37,69,0.1)" : "none",
+              color: lightPhone ? "#604320" : "#F0D588",
+              border: lightPhone ? "1px solid rgba(96, 67, 32,0.1)" : "none",
             }}
           >
             {lightPhone ? <Moon size={14} /> : <Sun size={14} />}
@@ -453,8 +453,8 @@ export function MobilePortalView({
               width: 32,
               height: 32,
               bgcolor: lightPhone ? "#FFFFFF" : "rgba(255,255,255,0.1)",
-              color: lightPhone ? "#0D2545" : "#FFFFFF",
-              border: lightPhone ? "1px solid rgba(13,37,69,0.1)" : "none",
+              color: lightPhone ? "#604320" : "#FFFFFF",
+              border: lightPhone ? "1px solid rgba(96, 67, 32,0.1)" : "none",
             }}
           >
             <RefreshCw size={14} />
@@ -480,7 +480,7 @@ export function MobilePortalView({
                 fontSize: 12,
                 bgcolor:
                   employeeId === h.id
-                    ? "#0D2545"
+                    ? "#604320"
                     : lightPhone
                     ? "#FFFFFF"
                     : "rgba(255,255,255,0.1)",
@@ -488,12 +488,12 @@ export function MobilePortalView({
                   employeeId === h.id
                     ? "#F0D588"
                     : lightPhone
-                    ? "#526075"
-                    : "#CBD5E1",
+                    ? "#685E53"
+                    : "#DDD6CF",
                 border:
                   employeeId === h.id
                     ? "1px solid rgba(212,175,55,0.4)"
-                    : "1px solid rgba(13,37,69,0.1)",
+                    : "1px solid rgba(96, 67, 32,0.1)",
               }}
             />
           ))}
@@ -544,7 +544,7 @@ export function MobilePortalView({
                       <Typography sx={{ mt: 1.25, fontSize: 22, fontWeight: 700, color: "#FFF" }}>
                         สวัสดี, {data.name.split(" ")[0]}
                       </Typography>
-                      <Typography sx={{ fontSize: 12.5, color: "#B8C7DC" }}>
+                      <Typography sx={{ fontSize: 12.5, color: "#D5CBBF" }}>
                         วันเริ่มงาน {formatThaiDate(data.startDate)}
                       </Typography>
                     </Box>
@@ -831,8 +831,8 @@ export function MobilePortalView({
                       sx={{
                         height: 22,
                         fontSize: 11,
-                        bgcolor: lightPhone ? "rgba(13,37,69,0.07)" : "rgba(212,175,55,0.2)",
-                        color: lightPhone ? "#0D2545" : "#F0D588",
+                        bgcolor: lightPhone ? "rgba(96, 67, 32,0.07)" : "rgba(212,175,55,0.2)",
+                        color: lightPhone ? "#604320" : "#F0D588",
                       }}
                     />
                   </Stack>
@@ -850,7 +850,7 @@ export function MobilePortalView({
                           {item.done ? (
                             <CheckCircle2 size={18} color="#C89B3C" />
                           ) : (
-                            <Circle size={18} color="rgba(148,163,184,0.6)" />
+                            <Circle size={18} color="rgba(177, 167, 155,0.6)" />
                           )}
                           <Typography
                             sx={{
@@ -907,7 +907,7 @@ export function MobilePortalView({
                     <Chip
                       size="small"
                       label={formatThaiDate(data.startDate)}
-                      sx={{ bgcolor: "#0D2545", color: "#F0D588", fontSize: 11 }}
+                      sx={{ bgcolor: "#604320", color: "#F0D588", fontSize: 11 }}
                     />
                   </Stack>
 
@@ -942,7 +942,7 @@ export function MobilePortalView({
                                   height: 36,
                                   flexShrink: 0,
                                   borderRadius: "12px",
-                                  bgcolor: "#0D2545",
+                                  bgcolor: "#604320",
                                   color: "#F0D588",
                                   display: "flex",
                                   alignItems: "center",
@@ -1022,8 +1022,8 @@ export function MobilePortalView({
                               justifyContent: "center",
                               fontSize: 10,
                               fontWeight: 700,
-                              bgcolor: m.done ? "#C89B3C" : "#0D2545",
-                              color: m.done ? "#08182E" : "#F0D588",
+                              bgcolor: m.done ? "#C89B3C" : "#604320",
+                              color: m.done ? "#362612" : "#F0D588",
                               border: "2px solid rgba(212,175,55,0.35)",
                             }}
                           >
@@ -1073,7 +1073,7 @@ export function MobilePortalView({
                     sx={{
                       height: 24,
                       fontSize: 10.5,
-                      bgcolor: "#0D2545",
+                      bgcolor: "#604320",
                       color: "#F0D588",
                       "& .MuiChip-icon": { color: "#F0D588" },
                     }}
@@ -1143,9 +1143,9 @@ export function MobilePortalView({
                               bgcolor: lightPhone
                                 ? "#FFFFFF"
                                 : "rgba(255,255,255,0.08)",
-                              color: lightPhone ? "#0D2545" : "#E6C567",
+                              color: lightPhone ? "#604320" : "#E6C567",
                               border: lightPhone
-                                ? "1px solid rgba(13,37,69,0.16)"
+                                ? "1px solid rgba(96, 67, 32,0.16)"
                                 : "1px solid rgba(212,175,55,0.28)",
                               "&:hover": {
                                 borderColor: "#C89B3C",
@@ -1173,13 +1173,13 @@ export function MobilePortalView({
                                 ...(sent
                                   ? {
                                       bgcolor: lightPhone
-                                        ? "rgba(13,37,69,0.08)"
+                                        ? "rgba(96, 67, 32,0.08)"
                                         : "rgba(255,255,255,0.1)",
                                       color: strongColor,
                                     }
                                   : {
                                       background: "linear-gradient(90deg, #E6C567, #C89B3C)",
-                                      color: "#08182E",
+                                      color: "#362612",
                                     }),
                               }}
                             >
@@ -1248,7 +1248,7 @@ export function MobilePortalView({
                           sx={{
                             height: 24,
                             fontSize: 11,
-                            bgcolor: active ? "#0D2545" : "rgba(212,175,55,0.18)",
+                            bgcolor: active ? "#604320" : "rgba(212,175,55,0.18)",
                             color: active
                               ? "#F0D588"
                               : lightPhone
@@ -1281,7 +1281,7 @@ export function MobilePortalView({
             px: 1.75,
             py: 1,
             borderRadius: "14px",
-            bgcolor: "#0D2545",
+            bgcolor: "#604320",
             color: "#F5DF99",
             border: "1px solid rgba(212,175,55,0.45)",
             boxShadow: "0 12px 28px -8px rgba(0,0,0,0.45)",
@@ -1314,10 +1314,10 @@ export function MobilePortalView({
           display: "inline-flex",
           alignItems: "center",
           gap: 0.85,
-          background: "linear-gradient(135deg, #102D54 0%, #091C36 100%)",
+          background: "linear-gradient(135deg, #745127 0%, #3F2C15 100%)",
           color: "#F5DF99",
           border: "1px solid rgba(240, 213, 136, 0.55)",
-          boxShadow: "0 10px 26px -6px rgba(9, 28, 54, 0.65)",
+          boxShadow: "0 10px 26px -6px rgba(63, 44, 21, 0.65)",
           fontFamily: "inherit",
           transition: "transform 180ms ease",
           "&:hover": { transform: "scale(1.04)" },
@@ -1364,12 +1364,12 @@ export function MobilePortalView({
           borderRadius: "26px",
           p: "6px",
           backdropFilter: "blur(20px)",
-          bgcolor: lightPhone ? "rgba(255,255,255,0.95)" : "rgba(13,28,52,0.95)",
+          bgcolor: lightPhone ? "rgba(255,255,255,0.95)" : "rgba(65, 45, 22,0.95)",
           border: lightPhone
-            ? "1px solid rgba(13,37,69,0.1)"
+            ? "1px solid rgba(96, 67, 32,0.1)"
             : "1px solid rgba(212,175,55,0.24)",
           boxShadow: lightPhone
-            ? "0 12px 30px -8px rgba(13,37,69,0.22)"
+            ? "0 12px 30px -8px rgba(96, 67, 32,0.22)"
             : "0 14px 34px -8px rgba(0,0,0,0.75)",
         }}
       >
@@ -1396,7 +1396,7 @@ export function MobilePortalView({
               borderRadius: "20px",
               willChange: "transform, width",
               background: lightPhone
-                ? "#0D2545"
+                ? "#604320"
                 : "linear-gradient(90deg, #E6C567, #C89B3C)",
             }}
           />
@@ -1431,10 +1431,10 @@ export function MobilePortalView({
                   color: active
                     ? lightPhone
                       ? "#F5DF99"
-                      : "#08182E"
+                      : "#362612"
                     : lightPhone
-                    ? "#5C697C"
-                    : "#94A3B8",
+                    ? "#6F665C"
+                    : "#B1A79B",
                 }}
               >
                 <Box sx={{ position: "relative", display: "flex" }}>
@@ -1472,7 +1472,7 @@ export function MobilePortalView({
         sx={{
           minHeight: "100vh",
           width: "100%",
-          bgcolor: lightPhone ? "#ECEAE3" : "#040912",
+          bgcolor: lightPhone ? "#ECEAE3" : "#181108",
           py: { xs: 0, sm: 3 },
         }}
       >
@@ -1504,7 +1504,7 @@ export function MobilePortalView({
         <Box>
           <Typography
             variant="h1"
-            sx={{ fontSize: 28, color: outerDark ? "#FFF" : "#0D2545" }}
+            sx={{ fontSize: 28, color: outerDark ? "#FFF" : "#604320" }}
           >
             พอร์ทัลน้องใหม่ (Mobile App)
           </Typography>
@@ -1530,7 +1530,7 @@ export function MobilePortalView({
               label={`เข้าสู่ระบบในนาม: ${forcedEmployeeLabel ?? activeHireMeta.short} (${forcedEmployeeId})`}
               sx={{
                 fontWeight: 600,
-                bgcolor: outerDark ? "rgba(212,175,55,0.2)" : "#0D2545",
+                bgcolor: outerDark ? "rgba(212,175,55,0.2)" : "#604320",
                 color: "#F0D588",
                 border: "1px solid rgba(212,175,55,0.35)",
               }}
@@ -1573,10 +1573,10 @@ export function MobilePortalView({
           borderRadius: "32px",
           border: "1px solid rgba(212,175,55,0.22)",
           background:
-            "linear-gradient(135deg, #0A1A32 0%, #071224 55%, #0C1D38 100%)",
+            "linear-gradient(135deg, #3C2A14 0%, #2C1F0F 55%, #442F17 100%)",
           px: { xs: 2, md: 4 },
           py: 4,
-          boxShadow: "0 24px 64px -16px rgba(6,16,32,0.5)",
+          boxShadow: "0 24px 64px -16px rgba(39, 28, 13,0.5)",
         }}
       >
         <Box
@@ -1586,7 +1586,7 @@ export function MobilePortalView({
             position: "absolute",
             inset: 0,
             background:
-              "radial-gradient(circle at 26% 24%, rgba(212,175,55,0.22), transparent 50%), radial-gradient(circle at 78% 76%, rgba(30,78,140,0.4), transparent 52%)",
+              "radial-gradient(circle at 26% 24%, rgba(212,175,55,0.22), transparent 50%), radial-gradient(circle at 78% 76%, rgba(176, 123, 59,0.4), transparent 52%)",
           }}
         />
         <Stack

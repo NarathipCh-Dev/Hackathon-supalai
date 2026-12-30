@@ -303,7 +303,7 @@ export const NotificationsView = React.memo(function NotificationsView({
         <Box>
           <Typography
             variant="h1"
-            sx={{ fontSize: 30, color: isDark ? "#FFF" : "#0D2545" }}
+            sx={{ fontSize: 30, color: isDark ? "#FFF" : "#604320" }}
           >
             แจ้งเตือน
           </Typography>
@@ -371,8 +371,8 @@ export const NotificationsView = React.memo(function NotificationsView({
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                bgcolor: isDark ? "rgba(212,175,55,0.15)" : "rgba(13,37,69,0.06)",
-                color: isDark ? "#F0D588" : "#0D2545",
+                bgcolor: isDark ? "rgba(212,175,55,0.15)" : "rgba(96, 67, 32,0.06)",
+                color: isDark ? "#F0D588" : "#604320",
               }}
             >
               <Bell size={22} />
@@ -409,8 +409,8 @@ export const NotificationsView = React.memo(function NotificationsView({
                 fg: isDark ? "#F5DF99" : "#8C6D23",
               },
               navy: {
-                bg: isDark ? "rgba(25,52,91,0.9)" : "rgba(13,37,69,0.08)",
-                fg: isDark ? "#F0D588" : "#0D2545",
+                bg: isDark ? "rgba(134, 94, 45,0.9)" : "rgba(96, 67, 32,0.08)",
+                fg: isDark ? "#F0D588" : "#604320",
               },
             }[view.tone];
 
@@ -429,7 +429,7 @@ export const NotificationsView = React.memo(function NotificationsView({
                     "&:hover": {
                       bgcolor: isDark
                         ? "rgba(255,255,255,0.025)"
-                        : "rgba(13,37,69,0.02)",
+                        : "rgba(96, 67, 32,0.02)",
                     },
                   }}
                 >

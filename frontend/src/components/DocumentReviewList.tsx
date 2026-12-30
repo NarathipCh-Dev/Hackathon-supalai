@@ -105,7 +105,7 @@ export function DocumentReviewList({ detail, demoUser, isHr, onReviewed }: Props
               <Box sx={{ px: 2.25, py: 1.75 }}>
                 <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1.5}>
                   <Stack direction="row" alignItems="center" spacing={1.25} sx={{ minWidth: 0 }}>
-                    <FileText size={16} color={waiting ? "#C89B3C" : "#94A3B8"} style={{ flexShrink: 0 }} />
+                    <FileText size={16} color={waiting ? "#C89B3C" : "#B1A79B"} style={{ flexShrink: 0 }} />
                     <Box sx={{ minWidth: 0 }}>
                       <Typography sx={{ fontSize: 13.5, fontWeight: 500 }}>
                         {d.name}

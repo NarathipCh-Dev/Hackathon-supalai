@@ -57,14 +57,14 @@ export function LiquidSegmentedControl<T extends string>({
         scrollbarWidth: "none",
         borderRadius: 9999,
         p: "4px",
-        bgcolor: isDark ? "rgba(19, 36, 60, 0.9)" : "rgba(255, 255, 255, 0.56)",
+        bgcolor: isDark ? "rgba(93, 65, 31, 0.9)" : "rgba(255, 255, 255, 0.56)",
         backdropFilter: isDark ? undefined : "blur(14px)",
         border: isDark
           ? "1px solid rgba(212, 175, 55, 0.14)"
           : "1px solid rgba(255, 255, 255, 0.88)",
         boxShadow: isDark
           ? "none"
-          : "0 6px 20px -8px rgba(13, 37, 69, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 0 0 1px rgba(13, 37, 69, 0.05)",
+          : "0 6px 20px -8px rgba(96, 67, 32, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 0 0 1px rgba(96, 67, 32, 0.05)",
       }}
     >
       <Box
@@ -96,7 +96,7 @@ export function LiquidSegmentedControl<T extends string>({
               : "#FFFFFF",
             boxShadow: isDark
               ? "0 2px 12px -1px rgba(212, 175, 55, 0.35)"
-              : "0 2px 8px -1px rgba(13, 37, 69, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.95)",
+              : "0 2px 8px -1px rgba(96, 67, 32, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.95)",
           }}
         />
         {options.map((opt) => {
@@ -120,13 +120,13 @@ export function LiquidSegmentedControl<T extends string>({
                 fontFamily: "inherit",
                 whiteSpace: "nowrap",
                 color: active
-                  ? "#0D2545"
+                  ? "#604320"
                   : isDark
-                  ? "#94A3B8"
-                  : "#5C697C",
+                  ? "#B1A79B"
+                  : "#6F665C",
                 transition: "color 220ms ease, transform 150ms ease",
                 "&:hover": {
-                  color: active ? "#0D2545" : isDark ? "#FFFFFF" : "#0D2545",
+                  color: active ? "#604320" : isDark ? "#FFFFFF" : "#604320",
                 },
                 "&:active": {
                   transform: "scale(0.97)",
@@ -146,7 +146,7 @@ export function LiquidSegmentedControl<T extends string>({
                     height: 9,
                     borderRadius: "50%",
                     bgcolor: "#E5484D",
-                    boxShadow: isDark ? "0 0 0 2px #13243C" : "0 0 0 2px #FFFFFF",
+                    boxShadow: isDark ? "0 0 0 2px #5D411F" : "0 0 0 2px #FFFFFF",
                   }}
                 />
               )}

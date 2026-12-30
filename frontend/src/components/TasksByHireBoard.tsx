@@ -69,10 +69,10 @@ interface HireTaskGroup {
 }
 
 const AVATAR_GRADIENTS = [
-  "linear-gradient(135deg, #102D54 0%, #1C4B8A 55%, #C89B3C 100%)",
-  "linear-gradient(135deg, #163B6B 0%, #0D2545 60%, #E6C567 100%)",
-  "linear-gradient(135deg, #C89B3C 0%, #9A7422 52%, #0D2545 100%)",
-  "linear-gradient(135deg, #1E40AF 0%, #0F2749 60%, #D4AF37 100%)",
+  "linear-gradient(135deg, #745127 0%, #B07B3B 55%, #C89B3C 100%)",
+  "linear-gradient(135deg, #956832 0%, #604320 60%, #E6C567 100%)",
+  "linear-gradient(135deg, #C89B3C 0%, #9A7422 52%, #604320 100%)",
+  "linear-gradient(135deg, #B07B3B 0%, #674822 60%, #D4AF37 100%)",
 ];
 
 function getInitials(name: string): string {
@@ -210,7 +210,7 @@ export function TasksByHireBoard({
               {t.status === "done" ? (
                 <CheckCircle2 size={16} color="#C89B3C" />
               ) : (
-                <Clock size={16} color="#94A3B8" />
+                <Clock size={16} color="#B1A79B" />
               )}
               <Typography
                 sx={{
@@ -236,8 +236,8 @@ export function TasksByHireBoard({
                     fontSize: 10.5,
                     bgcolor: isDark
                       ? "rgba(212,175,55,0.2)"
-                      : "rgba(13,37,69,0.08)",
-                    color: isDark ? "#F0D588" : "#0D2545",
+                      : "rgba(96, 67, 32,0.08)",
+                    color: isDark ? "#F0D588" : "#604320",
                   }}
                 />
               )}
@@ -389,12 +389,12 @@ export function TasksByHireBoard({
                       borderColor: isSelected
                         ? isDark
                           ? "#E6C567"
-                          : "#0D2545"
+                          : "#604320"
                         : undefined,
                       boxShadow: isSelected
                         ? isDark
                           ? "0 16px 36px -10px rgba(212, 175, 55, 0.3)"
-                          : "0 16px 38px -12px rgba(13, 37, 69, 0.24)"
+                          : "0 16px 38px -12px rgba(96, 67, 32, 0.24)"
                         : undefined,
                       transition:
                         "transform 200ms cubic-bezier(0.22,1,0.36,1), border-color 200ms ease, box-shadow 200ms ease",
@@ -403,7 +403,7 @@ export function TasksByHireBoard({
                         borderColor: isSelected
                           ? isDark
                             ? "#F0D588"
-                            : "#0D2545"
+                            : "#604320"
                           : "rgba(212, 175, 55, 0.55)",
                       },
                     }}
@@ -428,7 +428,7 @@ export function TasksByHireBoard({
                             ? {
                                 background:
                                   "linear-gradient(90deg, #E6C567, #C89B3C)",
-                                color: "#08182E",
+                                color: "#362612",
                               }
                             : g.overdueCount > 0
                             ? {
@@ -438,8 +438,8 @@ export function TasksByHireBoard({
                             : {
                                 bgcolor: isDark
                                   ? "rgba(212,175,55,0.18)"
-                                  : "rgba(13,37,69,0.08)",
-                                color: isDark ? "#F0D588" : "#0D2545",
+                                  : "rgba(96, 67, 32,0.08)",
+                                color: isDark ? "#F0D588" : "#604320",
                               }),
                         }}
                       />
@@ -457,13 +457,13 @@ export function TasksByHireBoard({
                         background: allDone
                           ? "linear-gradient(135deg, #F5DF99, #C89B3C)"
                           : isSelected
-                          ? "linear-gradient(135deg, #E6C567, #0D2545)"
+                          ? "linear-gradient(135deg, #E6C567, #604320)"
                           : isDark
                           ? "linear-gradient(135deg, rgba(212,175,55,0.5), rgba(255,255,255,0.14))"
-                          : "linear-gradient(135deg, rgba(13,37,69,0.22), rgba(212,175,55,0.45))",
+                          : "linear-gradient(135deg, rgba(96, 67, 32,0.22), rgba(212,175,55,0.45))",
                         boxShadow: isDark
                           ? "0 12px 28px -8px rgba(0,0,0,0.65)"
-                          : "0 12px 26px -10px rgba(13,37,69,0.24)",
+                          : "0 12px 26px -10px rgba(96, 67, 32,0.24)",
                       }}
                     >
                       <Box
@@ -480,7 +480,7 @@ export function TasksByHireBoard({
                           letterSpacing: "-0.03em",
                           color: "#FFFFFF",
                           border: "2px solid",
-                          borderColor: isDark ? "#0D1726" : "rgba(255,255,255,0.92)",
+                          borderColor: isDark ? "#342411" : "rgba(255,255,255,0.92)",
                         }}
                       >
                         {getInitials(g.name)}
@@ -494,7 +494,7 @@ export function TasksByHireBoard({
                         width: "100%",
                         fontSize: 16,
                         fontWeight: 700,
-                        color: isDark ? "#FFFFFF" : "#0D2545",
+                        color: isDark ? "#FFFFFF" : "#604320",
                       }}
                     >
                       {g.name}
@@ -527,7 +527,7 @@ export function TasksByHireBoard({
                           sx={{
                             fontSize: 11.5,
                             fontWeight: 700,
-                            color: isDark ? "#F0D588" : "#0D2545",
+                            color: isDark ? "#F0D588" : "#604320",
                           }}
                         >
                           {g.pct}%
@@ -541,12 +541,12 @@ export function TasksByHireBoard({
                           borderRadius: 99,
                           bgcolor: isDark
                             ? "rgba(255,255,255,0.1)"
-                            : "rgba(13,37,69,0.09)",
+                            : "rgba(96, 67, 32,0.09)",
                           "& .MuiLinearProgress-bar": {
                             borderRadius: 99,
                             background: isDark
                               ? "linear-gradient(90deg, #C89B3C, #F5DF99)"
-                              : "linear-gradient(90deg, #0D2545, #C89B3C)",
+                              : "linear-gradient(90deg, #604320, #C89B3C)",
                           },
                         }}
                       />
@@ -568,7 +568,7 @@ export function TasksByHireBoard({
                 overflow: "hidden",
                 borderColor: isDark
                   ? "rgba(212, 175, 55, 0.38)"
-                  : "rgba(13, 37, 69, 0.16)",
+                  : "rgba(96, 67, 32, 0.16)",
               }}
             >
               <Stack
@@ -584,7 +584,7 @@ export function TasksByHireBoard({
                   borderColor: "divider",
                   bgcolor: isDark
                     ? "rgba(212,175,55,0.06)"
-                    : "rgba(13,37,69,0.03)",
+                    : "rgba(96, 67, 32,0.03)",
                 }}
               >
                 <Stack direction="row" spacing={1.5} alignItems="center">
@@ -609,7 +609,7 @@ export function TasksByHireBoard({
                       sx={{
                         fontSize: 15.5,
                         fontWeight: 700,
-                        color: isDark ? "#FFF" : "#0D2545",
+                        color: isDark ? "#FFF" : "#604320",
                       }}
                     >
                       งานของ {activeGroup.name}

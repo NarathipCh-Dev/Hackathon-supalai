@@ -62,7 +62,7 @@ export function HrOverview({
   const today = dashboard?.today ?? addDaysIso(0);
   const c = isDark
     ? { strong: "#FFFFFF", red: "#F2B3B8", gold: "#F0D59A", blue: "#B0CEEC", green: "#A9DDBB", track: "rgba(255,255,255,0.12)", bar: "#E6C567" }
-    : { strong: "#0D2545", red: "#A3262F", gold: "#80590F", blue: "#2F557D", green: "#2F6B45", track: "rgba(13,37,69,0.1)", bar: "#0D2545" };
+    : { strong: "#604320", red: "#A3262F", gold: "#80590F", blue: "#2F557D", green: "#2F6B45", track: "rgba(96, 67, 32,0.1)", bar: "#604320" };
 
   const by = (key: (h: NewHireSummary) => string) => (a: NewHireSummary, b: NewHireSummary) =>
     key(a).localeCompare(key(b));
@@ -141,7 +141,7 @@ export function HrOverview({
     { label: "เริ่มงานใน 14 วัน", value: `${soon.length} คน`, note: notReady ? `ยังไม่พร้อม ${notReady} คน` : soon.length ? "พร้อมทุกคน" : "ยังไม่มี", warn: notReady > 0 },
     ...(isHr
       ? [
-          { label: "งานที่ยังไม่มีใครรับทราบ", value: `${waitingAck} งาน`, note: waitingAck ? `จาก ${owners.filter((o) => o.waitingAck).length} ฝ่าย` : "ทุกฝ่ายรับทราบแล้ว", warn: false },
+          { label: "งานที่ยังไม่รับทราบ", value: `${waitingAck} งาน`, note: waitingAck ? `จาก ${owners.filter((o) => o.waitingAck).length} ฝ่าย` : "ทุกฝ่ายรับทราบแล้ว", warn: false },
           { label: "งานเลยกำหนด", value: `${overdue} งาน`, note: overdue ? `จาก ${owners.filter((o) => o.overdue).length} ฝ่าย` : "ไม่มีงานเลยกำหนด", warn: overdue > 0 },
         ]
       : []),

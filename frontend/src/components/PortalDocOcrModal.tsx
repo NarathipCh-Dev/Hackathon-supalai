@@ -244,13 +244,13 @@ export function PortalDocOcrModal({
     c.lineWidth = 6;
     c.strokeRect(24, 24, 852, 552);
     c.textAlign = "center";
-    c.fillStyle = "#0D2545";
+    c.fillStyle = "#604320";
     c.font = "bold 52px sans-serif";
     c.fillText("เอกสารตัวอย่าง", 450, 220);
     c.font = "32px sans-serif";
     c.fillText(docName!, 450, 300, 800);
     c.fillText(employeeName, 450, 360, 800);
-    c.fillStyle = "#637082";
+    c.fillStyle = "#756C63";
     c.font = "24px sans-serif";
     c.fillText("ใช้สาธิตระบบเท่านั้น ไม่ใช่เอกสารจริง", 450, 450);
     canvas.toBlob(
@@ -276,10 +276,10 @@ export function PortalDocOcrModal({
     }
   }
 
-  const sheetBg = lightPhone ? "#F8F6F1" : "#081222";
-  const cardBg = lightPhone ? "#FFFFFF" : "rgba(18, 35, 62, 0.96)";
-  const strongColor = lightPhone ? "#0D2545" : "#F5F3EE";
-  const mutedColor = lightPhone ? "#637082" : "#94A3B8";
+  const sheetBg = lightPhone ? "#F8F6F1" : "#2B1E0E";
+  const cardBg = lightPhone ? "#FFFFFF" : "rgba(94, 66, 31, 0.96)";
+  const strongColor = lightPhone ? "#604320" : "#F5F3EE";
+  const mutedColor = lightPhone ? "#756C63" : "#B1A79B";
 
   return (
     <Box
@@ -291,7 +291,7 @@ export function PortalDocOcrModal({
         flexDirection: "column",
         justifyContent: "flex-end",
         alignItems: "center",
-        bgcolor: "rgba(5, 11, 22, 0.62)",
+        bgcolor: "rgba(29, 20, 10, 0.62)",
         backdropFilter: "blur(4px)",
       }}
     >
@@ -321,7 +321,7 @@ export function PortalDocOcrModal({
           sx={{
             px: 2.25,
             py: 1.75,
-            background: "linear-gradient(135deg, #102D54 0%, #091C36 100%)",
+            background: "linear-gradient(135deg, #745127 0%, #3F2C15 100%)",
             color: "#FFFFFF",
             borderBottom: "1px solid rgba(212, 175, 55, 0.25)",
           }}
@@ -333,7 +333,7 @@ export function PortalDocOcrModal({
                 height: 34,
                 borderRadius: "10px",
                 background: "linear-gradient(135deg, #F0D588, #C89B3C)",
-                color: "#08182E",
+                color: "#362612",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -431,7 +431,7 @@ export function PortalDocOcrModal({
                 sx={{
                   py: 1.25,
                   background: "linear-gradient(90deg, #E6C567, #C89B3C)",
-                  color: "#08182E",
+                  color: "#362612",
                   fontWeight: 700,
                   "&:hover": {
                     background: "linear-gradient(90deg, #F0D588, #D4AF37)",
@@ -448,7 +448,7 @@ export function PortalDocOcrModal({
                 sx={{
                   p: 1.25,
                   borderRadius: "14px",
-                  bgcolor: lightPhone ? "rgba(13,37,69,0.05)" : "rgba(255,255,255,0.05)",
+                  bgcolor: lightPhone ? "rgba(96, 67, 32,0.05)" : "rgba(255,255,255,0.05)",
                 }}
               >
                 <ShieldCheck size={16} color="#C89B3C" />
@@ -469,7 +469,7 @@ export function PortalDocOcrModal({
                   height: 150,
                   borderRadius: "20px",
                   overflow: "hidden",
-                  bgcolor: "#09182E",
+                  bgcolor: "#372712",
                   border: "1px solid rgba(212,175,55,0.45)",
                   display: "flex",
                   alignItems: "center",
@@ -527,7 +527,7 @@ export function PortalDocOcrModal({
                   sx={{
                     height: 7,
                     borderRadius: 99,
-                    bgcolor: lightPhone ? "rgba(13,37,69,0.1)" : "rgba(255,255,255,0.12)",
+                    bgcolor: lightPhone ? "rgba(96, 67, 32,0.1)" : "rgba(255,255,255,0.12)",
                     "& .MuiLinearProgress-bar": {
                       borderRadius: 99,
                       background: "linear-gradient(90deg, #C89B3C, #F5DF99)",
@@ -555,7 +555,7 @@ export function PortalDocOcrModal({
                 sx={{
                   p: 1.5,
                   borderRadius: "16px",
-                  bgcolor: lightPhone ? "rgba(13,37,69,0.06)" : "rgba(212,175,55,0.14)",
+                  bgcolor: lightPhone ? "rgba(96, 67, 32,0.06)" : "rgba(212,175,55,0.14)",
                   border: "1px solid rgba(212,175,55,0.3)",
                 }}
               >
@@ -577,7 +577,7 @@ export function PortalDocOcrModal({
                   sx={{
                     height: 22,
                     fontSize: 10.5,
-                    bgcolor: "#0D2545",
+                    bgcolor: "#604320",
                     color: "#F0D588",
                   }}
                 />
@@ -591,7 +591,7 @@ export function PortalDocOcrModal({
                   borderRadius: "18px",
                   bgcolor: cardBg,
                   border: lightPhone
-                    ? "1px solid rgba(13,37,69,0.08)"
+                    ? "1px solid rgba(96, 67, 32,0.08)"
                     : "1px solid rgba(212,175,55,0.18)",
                 }}
               >
@@ -604,7 +604,7 @@ export function PortalDocOcrModal({
                     sx={{
                       pb: 0.75,
                       borderBottom: lightPhone
-                        ? "1px solid rgba(13,37,69,0.06)"
+                        ? "1px solid rgba(96, 67, 32,0.06)"
                         : "1px solid rgba(255,255,255,0.08)",
                       "&:last-of-type": { pb: 0, borderBottom: "none" },
                     }}
@@ -637,7 +637,7 @@ export function PortalDocOcrModal({
                   sx={{
                     fontSize: 12.5,
                     background: "linear-gradient(90deg, #E6C567, #C89B3C)",
-                    color: "#08182E",
+                    color: "#362612",
                     fontWeight: 700,
                     "&:hover": {
                       background: "linear-gradient(90deg, #F0D588, #D4AF37)",

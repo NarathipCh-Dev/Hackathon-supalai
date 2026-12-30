@@ -237,8 +237,8 @@ export function OnboardingJourneyStepper({
               fontWeight: 700,
               bgcolor: isDark
                 ? "rgba(212,175,55,0.18)"
-                : "rgba(13,37,69,0.08)",
-              color: isDark ? "#F5DF99" : "#0D2545",
+                : "rgba(96, 67, 32,0.08)",
+              color: isDark ? "#F5DF99" : "#604320",
             }}
           />
           <Chip
@@ -249,7 +249,7 @@ export function OnboardingJourneyStepper({
               height: 26,
               fontSize: 11.5,
               fontWeight: 700,
-              bgcolor: "#0D2545",
+              bgcolor: "#604320",
               color: "#F5DF99",
             }}
           />
@@ -305,13 +305,13 @@ export function OnboardingJourneyStepper({
                     bgcolor: isSelected
                       ? isDark
                         ? "rgba(255,255,255,0.035)"
-                        : "rgba(13,37,69,0.035)"
+                        : "rgba(96, 67, 32,0.035)"
                       : "transparent",
                     transition: "background-color 180ms ease, transform 180ms ease",
                     "&:hover": {
                       bgcolor: isDark
                         ? "rgba(255,255,255,0.045)"
-                        : "rgba(13,37,69,0.04)",
+                        : "rgba(96, 67, 32,0.04)",
                       transform: "translateY(-2px)",
                     },
                   }}
@@ -329,7 +329,7 @@ export function OnboardingJourneyStepper({
                       boxShadow: isActive
                         ? isDark
                           ? "0 0 0 5px rgba(212, 175, 55, 0.14), 0 8px 22px -6px rgba(212, 175, 55, 0.32)"
-                          : "0 0 0 5px rgba(200, 155, 60, 0.16), 0 8px 20px -8px rgba(13, 37, 69, 0.22)"
+                          : "0 0 0 5px rgba(200, 155, 60, 0.16), 0 8px 20px -8px rgba(96, 67, 32, 0.22)"
                         : isDone
                         ? isDark
                           ? "0 0 0 4px rgba(52, 211, 153, 0.12), 0 8px 20px -6px rgba(16, 185, 129, 0.3)"
@@ -379,20 +379,20 @@ export function OnboardingJourneyStepper({
                         fill={
                           isDone
                             ? isDark
-                              ? "rgba(10, 26, 40, 0.96)"
-                              : "rgba(13, 37, 69, 0.96)"
+                              ? "rgba(51, 35, 17, 0.96)"
+                              : "rgba(96, 67, 32, 0.96)"
                             : isActive
                             ? isDark
-                              ? "rgba(15, 34, 62, 0.96)"
+                              ? "rgba(90, 63, 30, 0.96)"
                               : "rgba(255, 255, 255, 0.96)"
                             : isDark
                             ? "rgba(255, 255, 255, 0.03)"
-                            : "rgba(13, 37, 69, 0.035)"
+                            : "rgba(96, 67, 32, 0.035)"
                         }
                         stroke={
                           isDark
                             ? "rgba(255, 255, 255, 0.1)"
-                            : "rgba(13, 37, 69, 0.11)"
+                            : "rgba(96, 67, 32, 0.11)"
                         }
                         strokeWidth={STROKE}
                       />
@@ -458,7 +458,7 @@ export function OnboardingJourneyStepper({
                               fontSize: node.daysDiff === 0 ? 12.5 : 19,
                               fontWeight: 800,
                               lineHeight: 1,
-                              color: isDark ? "#F5DF99" : "#0D2545",
+                              color: isDark ? "#F5DF99" : "#604320",
                             }}
                           >
                             {node.daysDiff === 0 ? "วันนี้" : node.daysDiff}
@@ -583,7 +583,7 @@ export function OnboardingJourneyStepper({
                         overflow: "hidden",
                         bgcolor: isDark
                           ? "rgba(255,255,255,0.09)"
-                          : "rgba(13,37,69,0.1)",
+                          : "rgba(96, 67, 32,0.1)",
                       }}
                     >
                       <Box
@@ -623,11 +623,11 @@ export function OnboardingJourneyStepper({
             borderRadius: "16px",
             bgcolor: isDark
               ? "rgba(255,255,255,0.04)"
-              : "rgba(13,37,69,0.035)",
+              : "rgba(96, 67, 32,0.035)",
             border: "1px solid",
             borderColor: isDark
               ? "rgba(212,175,55,0.2)"
-              : "rgba(13,37,69,0.08)",
+              : "rgba(96, 67, 32,0.08)",
             display: "flex",
             flexWrap: "wrap",
             alignItems: "center",
@@ -644,7 +644,7 @@ export function OnboardingJourneyStepper({
                 borderRadius: "11px",
                 bgcolor:
                   focusedNode.state === "done"
-                    ? "#0D2545"
+                    ? "#604320"
                     : "rgba(212,175,55,0.18)",
                 color:
                   focusedNode.state === "done"
@@ -685,12 +685,12 @@ export function OnboardingJourneyStepper({
                     fontWeight: 700,
                     bgcolor:
                       focusedNode.state === "done"
-                        ? "#0D2545"
+                        ? "#604320"
                         : focusedNode.state === "active"
                         ? "rgba(212,175,55,0.22)"
                         : isDark
                         ? "rgba(255,255,255,0.08)"
-                        : "rgba(13,37,69,0.07)",
+                        : "rgba(96, 67, 32,0.07)",
                     color:
                       focusedNode.state === "done"
                         ? "#F5DF99"

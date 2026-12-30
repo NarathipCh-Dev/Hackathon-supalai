@@ -236,7 +236,7 @@ export function NewHireWebWorkspace({
             <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
               <Typography
                 variant="h1"
-                sx={{ fontSize: { xs: 26, sm: 32 }, color: isDark ? "#FFF" : "#0D2545" }}
+                sx={{ fontSize: { xs: 26, sm: 32 }, color: isDark ? "#FFF" : "#604320" }}
               >
                 สวัสดี, {firstName}
               </Typography>
@@ -248,8 +248,8 @@ export function NewHireWebWorkspace({
                     height: 24,
                     fontSize: 11,
                     fontWeight: 700,
-                    bgcolor: isDark ? "#D4AF37" : "#0D2545",
-                    color: isDark ? "#08182E" : "#F5DF99",
+                    bgcolor: isDark ? "#D4AF37" : "#604320",
+                    color: isDark ? "#362612" : "#F5DF99",
                   }}
                 />
               )}
@@ -315,7 +315,7 @@ export function NewHireWebWorkspace({
                     <Box className="talmo-hero-card" sx={{ p: 2.5, height: "100%" }}>
                       <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
                         <Box>
-                          <Typography sx={{ fontSize: 11.5, color: "#B8C7DC" }}>
+                          <Typography sx={{ fontSize: 11.5, color: "#D5CBBF" }}>
                             บริษัทเตรียมพร้อมให้คุณ
                           </Typography>
                           <Typography
@@ -384,7 +384,7 @@ export function NewHireWebWorkspace({
                       </Stack>
                       <Typography
                         className="tabular-nums"
-                        sx={{ mt: 1, fontSize: 30, fontWeight: 700, color: isDark ? "#FFF" : "#0D2545" }}
+                        sx={{ mt: 1, fontSize: 30, fontWeight: 700, color: isDark ? "#FFF" : "#604320" }}
                       >
                         {docsSent}/{docsTotal}
                       </Typography>
@@ -414,7 +414,7 @@ export function NewHireWebWorkspace({
                         <CalendarDays size={17} color="#C89B3C" />
                       </Stack>
                       <Typography
-                        sx={{ mt: 1, fontSize: 20, fontWeight: 700, color: isDark ? "#FFF" : "#0D2545" }}
+                        sx={{ mt: 1, fontSize: 20, fontWeight: 700, color: isDark ? "#FFF" : "#604320" }}
                       >
                         {formatThaiDate(data.startDate)}
                       </Typography>
@@ -469,7 +469,7 @@ export function NewHireWebWorkspace({
                             className="tabular-nums"
                             label={`${preparedDone}/${preparedTotal} พร้อมแล้ว`}
                             sx={{
-                              bgcolor: isDark ? "rgba(212,175,55,0.2)" : "#0D2545",
+                              bgcolor: isDark ? "rgba(212,175,55,0.2)" : "#604320",
                               color: "#F0D588",
                               fontWeight: 700,
                             }}
@@ -489,13 +489,13 @@ export function NewHireWebWorkspace({
                                 borderRadius: "14px",
                                 bgcolor: isDark
                                   ? "rgba(255,255,255,0.04)"
-                                  : "rgba(13,37,69,0.035)",
+                                  : "rgba(96, 67, 32,0.035)",
                               }}
                             >
                               {item.done ? (
                                 <CheckCircle2 size={18} color="#C89B3C" />
                               ) : (
-                                <Circle size={18} color="#94A3B8" />
+                                <Circle size={18} color="#B1A79B" />
                               )}
                               <Typography
                                 sx={{
@@ -516,12 +516,12 @@ export function NewHireWebWorkspace({
                                   bgcolor: item.done
                                     ? isDark
                                       ? "rgba(212,175,55,0.22)"
-                                      : "rgba(13,37,69,0.08)"
+                                      : "rgba(96, 67, 32,0.08)"
                                     : "transparent",
                                   color: item.done
                                     ? isDark
                                       ? "#F5DF99"
-                                      : "#0D2545"
+                                      : "#604320"
                                     : "text.secondary",
                                 }}
                               />
@@ -632,7 +632,7 @@ export function NewHireWebWorkspace({
                     <Chip
                       size="small"
                       label={formatThaiDate(data.startDate)}
-                      sx={{ bgcolor: "#0D2545", color: "#F0D588", fontWeight: 600 }}
+                      sx={{ bgcolor: "#604320", color: "#F0D588", fontWeight: 600 }}
                     />
                   </Stack>
 
@@ -666,7 +666,7 @@ export function NewHireWebWorkspace({
                                     borderRadius: "16px",
                                     bgcolor: isDark
                                       ? "rgba(255,255,255,0.04)"
-                                      : "rgba(13,37,69,0.035)",
+                                      : "rgba(96, 67, 32,0.035)",
                                   }}
                                 >
                                   <Box
@@ -675,7 +675,7 @@ export function NewHireWebWorkspace({
                                       height: 40,
                                       flexShrink: 0,
                                       borderRadius: "12px",
-                                      bgcolor: "#0D2545",
+                                      bgcolor: "#604320",
                                       color: "#F0D588",
                                       display: "flex",
                                       alignItems: "center",
@@ -705,7 +705,7 @@ export function NewHireWebWorkspace({
                             borderRadius: "16px",
                             bgcolor: isDark
                               ? "rgba(255,255,255,0.04)"
-                              : "rgba(13,37,69,0.035)",
+                              : "rgba(96, 67, 32,0.035)",
                           }}
                         >
                           <Stack
@@ -758,7 +758,7 @@ export function NewHireWebWorkspace({
                       icon={<ScanLine size={14} />}
                       label="Mistral OCR Ready"
                       sx={{
-                        bgcolor: "#0D2545",
+                        bgcolor: "#604320",
                         color: "#F0D588",
                         fontWeight: 600,
                         "& .MuiChip-icon": { color: "#F0D588" },
@@ -797,15 +797,15 @@ export function NewHireWebWorkspace({
                                     flexShrink: 0,
                                     borderRadius: "11px",
                                     bgcolor: approved
-                                      ? "#0D2545"
+                                      ? "#604320"
                                       : isDark
                                       ? "rgba(212,175,55,0.14)"
-                                      : "rgba(13,37,69,0.06)",
+                                      : "rgba(96, 67, 32,0.06)",
                                     color: approved
                                       ? "#F0D588"
                                       : isDark
                                       ? "#F0D588"
-                                      : "#0D2545",
+                                      : "#604320",
                                     display: "flex",
                                     alignItems: "center",
                                     justifyContent: "center",
@@ -895,7 +895,7 @@ export function NewHireWebWorkspace({
                                     fontSize: 12,
                                     background:
                                       "linear-gradient(90deg, #E6C567, #C89B3C)",
-                                    color: "#08182E",
+                                    color: "#362612",
                                     "&:hover": {
                                       background:
                                         "linear-gradient(90deg, #F0D588, #D4AF37)",
@@ -951,7 +951,7 @@ export function NewHireWebWorkspace({
                               width: 42,
                               height: 42,
                               borderRadius: "14px",
-                              bgcolor: active ? "#0D2545" : "rgba(212,175,55,0.16)",
+                              bgcolor: active ? "#604320" : "rgba(212,175,55,0.16)",
                               color: active ? "#F0D588" : "#C89B3C",
                               display: "flex",
                               alignItems: "center",
@@ -964,7 +964,7 @@ export function NewHireWebWorkspace({
                             size="small"
                             label={BENEFIT_STATUS_LABELS[b.status] ?? b.status}
                             sx={{
-                              bgcolor: active ? "#0D2545" : "rgba(212,175,55,0.16)",
+                              bgcolor: active ? "#604320" : "rgba(212,175,55,0.16)",
                               color: active
                                 ? "#F0D588"
                                 : isDark
@@ -1013,21 +1013,21 @@ export function NewHireWebWorkspace({
           fontFamily: "inherit",
           background: isDark
             ? "linear-gradient(135deg, #E6C567 0%, #C89B3C 100%)"
-            : "linear-gradient(135deg, #0D2545 0%, #163B6B 100%)",
-          color: isDark ? "#08182E" : "#F5DF99",
+            : "linear-gradient(135deg, #604320 0%, #956832 100%)",
+          color: isDark ? "#362612" : "#F5DF99",
           border: isDark
             ? "1px solid rgba(255, 245, 210, 0.55)"
             : "1px solid rgba(212, 175, 55, 0.55)",
           boxShadow: isDark
             ? "0 14px 32px -6px rgba(212, 175, 55, 0.45), 0 4px 12px rgba(0,0,0,0.4)"
-            : "0 16px 34px -8px rgba(8, 24, 46, 0.5), 0 0 0 1px rgba(255,255,255,0.22) inset",
+            : "0 16px 34px -8px rgba(54, 38, 18, 0.5), 0 0 0 1px rgba(255,255,255,0.22) inset",
           transition:
             "transform 180ms cubic-bezier(0.22,1,0.36,1), box-shadow 180ms ease",
           "&:hover": {
             transform: "translateY(-2px) scale(1.02)",
             boxShadow: isDark
               ? "0 18px 36px -6px rgba(212, 175, 55, 0.58), 0 6px 16px rgba(0,0,0,0.45)"
-              : "0 20px 38px -8px rgba(8, 24, 46, 0.6), 0 0 0 1px rgba(240,213,136,0.45) inset",
+              : "0 20px 38px -8px rgba(54, 38, 18, 0.6), 0 0 0 1px rgba(240,213,136,0.45) inset",
           },
           "&:active": {
             transform: "translateY(0) scale(0.98)",
@@ -1068,7 +1068,7 @@ export function NewHireWebWorkspace({
 
       {/* QR Code Dialog to open on real phone */}
       <Dialog open={qrOpen} onClose={() => setQrOpen(false)} maxWidth="xs" fullWidth>
-        <DialogContent sx={{ p: 2.5, bgcolor: "#09182E" }}>
+        <DialogContent sx={{ p: 2.5, bgcolor: "#372712" }}>
           <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5, color: "#FFF" }}>
             <Typography sx={{ fontSize: 15, fontWeight: 700 }}>
               ใช้งานต่อบนมือถือจริง
@@ -1117,7 +1117,7 @@ export function NewHireWebWorkspace({
             px: 2.5,
             py: 1.25,
             borderRadius: 9999,
-            bgcolor: "#0A1E3A",
+            bgcolor: "#442F17",
             backgroundImage: "none",
             color: "#FFFFFF",
             border: "1px solid rgba(212,175,55,0.45)",

@@ -517,7 +517,7 @@ export function NewHireDetailModal({
                     fontSize: 20,
                     fontWeight: 700,
                     letterSpacing: "-0.02em",
-                    color: isDark ? "#FFF" : "#0D2545",
+                    color: isDark ? "#FFF" : "#604320",
                   }}
                 >
                   {detail.name}
@@ -578,7 +578,7 @@ export function NewHireDetailModal({
               <Grid container spacing={1.5}>
                 <Grid size={{ xs: 12, sm: 4 }}>
                   <Box className="talmo-hero-card" sx={{ p: 2, height: "100%" }}>
-                    <Typography sx={{ fontSize: 11, color: "#B8C7DC" }}>
+                    <Typography sx={{ fontSize: 11, color: "#D5CBBF" }}>
                       ความพร้อมวันแรก
                     </Typography>
                     <Typography
@@ -593,7 +593,7 @@ export function NewHireDetailModal({
                         : "รอ HR ยืนยันสร้างแผน"}
                     </Typography>
                     {taskCount.tasksTotal > 0 && (
-                      <Typography sx={{ mt: 0.25, fontSize: 11.5, color: "#B8C7DC" }}>
+                      <Typography sx={{ mt: 0.25, fontSize: 11.5, color: "#D5CBBF" }}>
                         งานทั้งแผน {taskCount.tasksDone}/{taskCount.tasksTotal}
                       </Typography>
                     )}
@@ -648,7 +648,7 @@ export function NewHireDetailModal({
                         {t.status === "done" ? (
                           <CheckCircle2 size={15} color="#C89B3C" style={{ flexShrink: 0 }} />
                         ) : (
-                          <Clock size={15} color="#94A3B8" style={{ flexShrink: 0 }} />
+                          <Clock size={15} color="#B1A79B" style={{ flexShrink: 0 }} />
                         )}
                         <Typography
                           sx={{
@@ -709,12 +709,12 @@ export function NewHireDetailModal({
                               ? "rgba(229,72,77,0.18)"
                               : isDark
                               ? "rgba(212,175,55,0.18)"
-                              : "rgba(13,37,69,0.08)",
+                              : "rgba(96, 67, 32,0.08)",
                             color: needsCare
                               ? "#E5484D"
                               : isDark
                               ? "#F0D588"
-                              : "#0D2545",
+                              : "#604320",
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
@@ -743,7 +743,7 @@ export function NewHireDetailModal({
                                   height: 20,
                                   fontSize: 10.5,
                                   fontWeight: 700,
-                                  bgcolor: "#0D2545",
+                                  bgcolor: "#604320",
                                   color: "#F0D588",
                                 }}
                               />
@@ -1005,7 +1005,7 @@ export function NewHireDetailModal({
                       borderRadius: "16px",
                       bgcolor: isDark
                         ? "rgba(255,255,255,0.03)"
-                        : "rgba(13,37,69,0.03)",
+                        : "rgba(96, 67, 32,0.03)",
                       border: "1px solid",
                       borderColor: "divider",
                     }}
@@ -1169,7 +1169,7 @@ export function NewHireDetailModal({
                             fontSize: 11,
                             bgcolor:
                               activeReview.status === "hr_confirmed"
-                                ? "#0D2545"
+                                ? "#604320"
                                 : "rgba(212,175,55,0.18)",
                             color:
                               activeReview.status === "hr_confirmed"
@@ -1276,7 +1276,7 @@ export function NewHireDetailModal({
                             {t.status === "done" ? (
                               <CheckCircle2 size={16} color="#C89B3C" />
                             ) : (
-                              <Clock size={16} color="#94A3B8" />
+                              <Clock size={16} color="#B1A79B" />
                             )}
                             <Typography
                               sx={{
@@ -1298,8 +1298,8 @@ export function NewHireDetailModal({
                                   fontSize: 10,
                                   bgcolor: isDark
                                     ? "rgba(212,175,55,0.2)"
-                                    : "rgba(13,37,69,0.08)",
-                                  color: isDark ? "#F0D588" : "#0D2545",
+                                    : "rgba(96, 67, 32,0.08)",
+                                  color: isDark ? "#F0D588" : "#604320",
                                 }}
                               />
                             )}
@@ -1377,7 +1377,7 @@ export function NewHireDetailModal({
                         {idx > 0 && <Divider />}
                         <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ px: 2.25, py: 1.75 }}>
                           <Stack direction="row" alignItems="center" spacing={1.25}>
-                            <Sparkles size={16} color={m.reachedAt ? "#C89B3C" : "#94A3B8"} />
+                            <Sparkles size={16} color={m.reachedAt ? "#C89B3C" : "#B1A79B"} />
                             <Typography sx={{ fontSize: 13.5, fontWeight: 500 }}>{m.name}</Typography>
                           </Stack>
                           <Typography className="tabular-nums" sx={{ fontSize: 12, color: "text.secondary" }}>

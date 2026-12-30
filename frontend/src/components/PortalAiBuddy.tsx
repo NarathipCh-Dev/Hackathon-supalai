@@ -274,10 +274,10 @@ export function PortalAiBuddy({
     }, 380);
   }
 
-  const sheetBg = lightPhone ? "#F8F6F1" : "#081222";
-  const bubbleAiBg = lightPhone ? "#FFFFFF" : "rgba(18, 35, 62, 0.96)";
-  const strongColor = lightPhone ? "#0D2545" : "#F5F3EE";
-  const mutedColor = lightPhone ? "#637082" : "#94A3B8";
+  const sheetBg = lightPhone ? "#F8F6F1" : "#2B1E0E";
+  const bubbleAiBg = lightPhone ? "#FFFFFF" : "rgba(94, 66, 31, 0.96)";
+  const strongColor = lightPhone ? "#604320" : "#F5F3EE";
+  const mutedColor = lightPhone ? "#756C63" : "#B1A79B";
   const isCorner = placement === "corner";
 
   const chatPanel = (
@@ -301,10 +301,10 @@ export function PortalAiBuddy({
               overflow: "hidden",
               bgcolor: sheetBg,
               border: lightPhone
-                ? "1px solid rgba(13, 37, 69, 0.14)"
+                ? "1px solid rgba(96, 67, 32, 0.14)"
                 : "1px solid rgba(212, 175, 55, 0.34)",
               boxShadow: lightPhone
-                ? "0 24px 60px -12px rgba(13, 37, 69, 0.32), 0 0 0 1px rgba(255,255,255,0.75) inset"
+                ? "0 24px 60px -12px rgba(96, 67, 32, 0.32), 0 0 0 1px rgba(255,255,255,0.75) inset"
                 : "0 28px 64px -12px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(212,175,55,0.16)",
               transformOrigin: "bottom right",
             }
@@ -331,7 +331,7 @@ export function PortalAiBuddy({
           sx={{
             px: 2.25,
             py: 1.75,
-            background: "linear-gradient(135deg, #102D54 0%, #091C36 100%)",
+            background: "linear-gradient(135deg, #745127 0%, #3F2C15 100%)",
             color: "#FFFFFF",
             borderBottom: "1px solid rgba(212, 175, 55, 0.28)",
           }}
@@ -342,7 +342,7 @@ export function PortalAiBuddy({
                 width: 36,
                 height: 36,
                 background: "linear-gradient(135deg, #F0D588, #C89B3C)",
-                color: "#08182E",
+                color: "#362612",
               }}
             >
               <Bot size={19} />
@@ -404,14 +404,14 @@ export function PortalAiBuddy({
                     borderRadius: isUser
                       ? "18px 18px 4px 18px"
                       : "18px 18px 18px 4px",
-                    bgcolor: isUser ? "#0D2545" : bubbleAiBg,
+                    bgcolor: isUser ? "#604320" : bubbleAiBg,
                     color: isUser ? "#FFFFFF" : strongColor,
                     border: isUser
                       ? "1px solid rgba(212,175,55,0.35)"
                       : lightPhone
-                      ? "1px solid rgba(13,37,69,0.08)"
+                      ? "1px solid rgba(96, 67, 32,0.08)"
                       : "1px solid rgba(212,175,55,0.18)",
-                    boxShadow: "0 2px 10px -4px rgba(13,37,69,0.12)",
+                    boxShadow: "0 2px 10px -4px rgba(96, 67, 32,0.12)",
                   }}
                 >
                   <Typography
@@ -438,7 +438,7 @@ export function PortalAiBuddy({
                         fontSize: 11.5,
                         fontWeight: 700,
                         background: "linear-gradient(90deg, #E6C567, #C89B3C)",
-                        color: "#08182E",
+                        color: "#362612",
                         display: "inline-flex",
                         alignItems: "center",
                         gap: 0.5,
@@ -484,7 +484,7 @@ export function PortalAiBuddy({
             px: 2,
             py: 1,
             borderTop: lightPhone
-              ? "1px solid rgba(13,37,69,0.06)"
+              ? "1px solid rgba(96, 67, 32,0.06)"
               : "1px solid rgba(212,175,55,0.12)",
           }}
         >
@@ -501,7 +501,7 @@ export function PortalAiBuddy({
                 bgcolor: lightPhone ? "#FFFFFF" : "rgba(255,255,255,0.08)",
                 color: strongColor,
                 border: lightPhone
-                  ? "1px solid rgba(13,37,69,0.12)"
+                  ? "1px solid rgba(96, 67, 32,0.12)"
                   : "1px solid rgba(212,175,55,0.24)",
                 "&:hover": {
                   borderColor: "#C89B3C",
@@ -524,9 +524,9 @@ export function PortalAiBuddy({
           sx={{
             px: 1.75,
             py: 1.25,
-            bgcolor: lightPhone ? "#FFFFFF" : "#0D1A2E",
+            bgcolor: lightPhone ? "#FFFFFF" : "#3B2914",
             borderTop: lightPhone
-              ? "1px solid rgba(13,37,69,0.08)"
+              ? "1px solid rgba(96, 67, 32,0.08)"
               : "1px solid rgba(212,175,55,0.18)",
           }}
         >
@@ -552,10 +552,10 @@ export function PortalAiBuddy({
               width: 38,
               height: 38,
               background: "linear-gradient(135deg, #E6C567, #C89B3C)",
-              color: "#08182E",
+              color: "#362612",
               "&.Mui-disabled": {
-                background: "rgba(148,163,184,0.25)",
-                color: "rgba(148,163,184,0.6)",
+                background: "rgba(177, 167, 155,0.25)",
+                color: "rgba(177, 167, 155,0.6)",
               },
             }}
           >
@@ -579,7 +579,7 @@ export function PortalAiBuddy({
         flexDirection: "column",
         justifyContent: "flex-end",
         alignItems: "center",
-        bgcolor: "rgba(5, 11, 22, 0.56)",
+        bgcolor: "rgba(29, 20, 10, 0.56)",
         backdropFilter: "blur(4px)",
       }}
     >

@@ -114,7 +114,7 @@ export const PerformanceRadarChart = React.memo(function PerformanceRadarChart({
                 sx={{
                   fontSize: compact ? 13 : 14.5,
                   fontWeight: 700,
-                  color: isDark ? "#FFFFFF" : "#0D2545",
+                  color: isDark ? "#FFFFFF" : "#604320",
                 }}
               >
                 {title}
@@ -144,11 +144,11 @@ export const PerformanceRadarChart = React.memo(function PerformanceRadarChart({
               ...(grade.tone === "gold"
                 ? {
                     background: "linear-gradient(90deg, #E6C567, #C89B3C)",
-                    color: "#08182E",
+                    color: "#362612",
                   }
                 : grade.tone === "navy"
                 ? {
-                    bgcolor: isDark ? "rgba(212,175,55,0.22)" : "#0D2545",
+                    bgcolor: isDark ? "rgba(212,175,55,0.22)" : "#604320",
                     color: "#F0D588",
                   }
                 : grade.tone === "warn"
@@ -159,7 +159,7 @@ export const PerformanceRadarChart = React.memo(function PerformanceRadarChart({
                 : {
                     bgcolor: isDark
                       ? "rgba(255,255,255,0.08)"
-                      : "rgba(13,37,69,0.07)",
+                      : "rgba(96, 67, 32,0.07)",
                     color: "text.secondary",
                   }),
             }}
@@ -195,7 +195,7 @@ export const PerformanceRadarChart = React.memo(function PerformanceRadarChart({
               <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop
                   offset="0%"
-                  stopColor={isDark ? "#F5DF99" : "#0D2545"}
+                  stopColor={isDark ? "#F5DF99" : "#604320"}
                   stopOpacity={isDark ? 0.42 : 0.34}
                 />
                 <stop
@@ -215,17 +215,17 @@ export const PerformanceRadarChart = React.memo(function PerformanceRadarChart({
                   idx % 2 === 0
                     ? isDark
                       ? "rgba(255,255,255,0.025)"
-                      : "rgba(13,37,69,0.022)"
+                      : "rgba(96, 67, 32,0.022)"
                     : "none"
                 }
                 stroke={
                   idx === RINGS.length - 1
                     ? isDark
                       ? "rgba(212,175,55,0.34)"
-                      : "rgba(13,37,69,0.18)"
+                      : "rgba(96, 67, 32,0.18)"
                     : isDark
                     ? "rgba(255,255,255,0.1)"
-                    : "rgba(13,37,69,0.09)"
+                    : "rgba(96, 67, 32,0.09)"
                 }
                 strokeWidth={idx === RINGS.length - 1 ? 1.25 : 0.9}
               />
@@ -246,7 +246,7 @@ export const PerformanceRadarChart = React.memo(function PerformanceRadarChart({
                       ? "#D4AF37"
                       : isDark
                       ? "rgba(255,255,255,0.12)"
-                      : "rgba(13,37,69,0.1)"
+                      : "rgba(96, 67, 32,0.1)"
                   }
                   strokeWidth={hoveredIdx === i ? 1.4 : 0.9}
                 />
@@ -263,7 +263,7 @@ export const PerformanceRadarChart = React.memo(function PerformanceRadarChart({
                     x={cx + 5}
                     y={y + 3}
                     fontSize={9}
-                    fill={isDark ? "rgba(148,163,184,0.7)" : "rgba(100,116,139,0.75)"}
+                    fill={isDark ? "rgba(177, 167, 155,0.7)" : "rgba(124, 113, 101,0.75)"}
                   >
                     {lv}
                   </text>
@@ -274,7 +274,7 @@ export const PerformanceRadarChart = React.memo(function PerformanceRadarChart({
             <polygon
               points={dataPolygonStr}
               fill={`url(#${gradId})`}
-              stroke={isDark ? "#F0D588" : "#0D2545"}
+              stroke={isDark ? "#F0D588" : "#604320"}
               strokeWidth={2.2}
               strokeLinejoin="round"
               style={{
@@ -311,10 +311,10 @@ export const PerformanceRadarChart = React.memo(function PerformanceRadarChart({
                           ? "#F5DF99"
                           : "#D4AF37"
                         : isDark
-                        ? "#475569"
-                        : "#94A3B8"
+                        ? "#5D5349"
+                        : "#B1A79B"
                     }
-                    stroke={isDark ? "#08182E" : "#0D2545"}
+                    stroke={isDark ? "#362612" : "#604320"}
                     strokeWidth={1.75}
                     style={{
                       transition: "all 240ms cubic-bezier(0.22, 1, 0.36, 1)",
@@ -347,8 +347,8 @@ export const PerformanceRadarChart = React.memo(function PerformanceRadarChart({
                     isHover
                       ? "#C89B3C"
                       : isDark
-                      ? "#E2E8F0"
-                      : "#0D2545"
+                      ? "#F0EAE2"
+                      : "#604320"
                   }
                   style={{ cursor: "pointer", transition: "fill 160ms ease" }}
                   onMouseEnter={() => setHoveredIdx(i)}
@@ -372,7 +372,7 @@ export const PerformanceRadarChart = React.memo(function PerformanceRadarChart({
                 px: 1.25,
                 py: 0.5,
                 borderRadius: "10px",
-                bgcolor: "#0D2545",
+                bgcolor: "#604320",
                 color: "#F5DF99",
                 border: "1px solid rgba(212,175,55,0.45)",
                 boxShadow: "0 8px 20px rgba(0,0,0,0.35)",
@@ -408,7 +408,7 @@ export const PerformanceRadarChart = React.memo(function PerformanceRadarChart({
                   bgcolor: isHover
                     ? isDark
                       ? "rgba(212,175,55,0.12)"
-                      : "rgba(13,37,69,0.05)"
+                      : "rgba(96, 67, 32,0.05)"
                     : "transparent",
                   transition: "background-color 160ms ease",
                 }}
@@ -427,7 +427,7 @@ export const PerformanceRadarChart = React.memo(function PerformanceRadarChart({
                       color: isEvaluated
                         ? isDark
                           ? "#F5F3EE"
-                          : "#0D2545"
+                          : "#604320"
                         : "text.secondary",
                     }}
                   >
@@ -469,14 +469,14 @@ export const PerformanceRadarChart = React.memo(function PerformanceRadarChart({
                     }}
                     sx={{
                       py: 0.75,
-                      color: isDark ? "#F0D588" : "#0D2545",
+                      color: isDark ? "#F0D588" : "#604320",
                       "& .MuiSlider-rail": {
                         height: 6,
                         borderRadius: 99,
                         opacity: 1,
                         bgcolor: isDark
                           ? "rgba(255,255,255,0.1)"
-                          : "rgba(13,37,69,0.1)",
+                          : "rgba(96, 67, 32,0.1)",
                       },
                       "& .MuiSlider-track": {
                         height: 6,
@@ -484,7 +484,7 @@ export const PerformanceRadarChart = React.memo(function PerformanceRadarChart({
                         border: "none",
                         background: isDark
                           ? "linear-gradient(90deg, #C89B3C, #F5DF99)"
-                          : "linear-gradient(90deg, #0D2545, #C89B3C)",
+                          : "linear-gradient(90deg, #604320, #C89B3C)",
                       },
                       "& .MuiSlider-mark": {
                         width: 4,
@@ -492,7 +492,7 @@ export const PerformanceRadarChart = React.memo(function PerformanceRadarChart({
                         borderRadius: "50%",
                         bgcolor: isDark
                           ? "rgba(255,255,255,0.28)"
-                          : "rgba(13,37,69,0.22)",
+                          : "rgba(96, 67, 32,0.22)",
                       },
                       "& .MuiSlider-markActive": {
                         bgcolor: "rgba(255,255,255,0.65)",
@@ -502,8 +502,8 @@ export const PerformanceRadarChart = React.memo(function PerformanceRadarChart({
                         height: 16,
                         bgcolor: isDark ? "#F5DF99" : "#FFFFFF",
                         border: "2.5px solid",
-                        borderColor: isDark ? "#08182E" : "#C89B3C",
-                        boxShadow: "0 2px 8px rgba(13,37,69,0.28)",
+                        borderColor: isDark ? "#362612" : "#C89B3C",
+                        boxShadow: "0 2px 8px rgba(96, 67, 32,0.28)",
                         "&:hover, &.Mui-focusVisible, &.Mui-active": {
                           boxShadow: "0 0 0 6px rgba(212,175,55,0.24)",
                         },
@@ -519,14 +519,14 @@ export const PerformanceRadarChart = React.memo(function PerformanceRadarChart({
                       borderRadius: 99,
                       bgcolor: isDark
                         ? "rgba(255,255,255,0.08)"
-                        : "rgba(13,37,69,0.08)",
+                        : "rgba(96, 67, 32,0.08)",
                       "& .MuiLinearProgress-bar": {
                         borderRadius: 99,
                         background: isEvaluated
                           ? isDark
                             ? "linear-gradient(90deg, #C89B3C, #F5DF99)"
-                            : "linear-gradient(90deg, #0D2545, #C89B3C)"
-                          : "rgba(148,163,184,0.4)",
+                            : "linear-gradient(90deg, #604320, #C89B3C)"
+                          : "rgba(177, 167, 155,0.4)",
                       },
                     }}
                   />

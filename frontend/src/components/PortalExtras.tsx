@@ -14,8 +14,8 @@ export interface PortalLook {
 }
 
 const colors = (dark: boolean) => ({
-  strong: dark ? "#FFFFFF" : "#0D2545",
-  muted: dark ? "rgba(255,255,255,0.72)" : "#5C697C",
+  strong: dark ? "#FFFFFF" : "#604320",
+  muted: dark ? "rgba(255,255,255,0.72)" : "#6F665C",
   gold: dark ? "#E6C567" : "#80590F",
 });
 

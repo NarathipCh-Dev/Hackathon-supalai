@@ -28,7 +28,7 @@ svg {
 
 ::selection {
   background: rgba(212, 175, 55, 0.28);
-  color: #0d2545;
+  color: #604320;
 }
 
 .dark ::selection {
@@ -108,16 +108,16 @@ html.theme-transitioning *::after {
 
 /* Supalai Prestige Hero KPI Card */
 .talmo-hero-card {
-  background: linear-gradient(145deg, #102d54 0%, #091c36 100%);
+  background: linear-gradient(145deg, #745127 0%, #3F2C15 100%);
   color: #ffffff;
   border-radius: 20px;
   border: 1px solid rgba(212, 175, 55, 0.3);
-  box-shadow: 0 18px 40px -14px rgba(9, 28, 54, 0.5),
+  box-shadow: 0 18px 40px -14px rgba(63, 44, 21, 0.5),
     inset 0 1px 0 rgba(240, 213, 136, 0.22);
 }
 
 .dark .talmo-hero-card {
-  background: linear-gradient(145deg, #132c50 0%, #0b1a30 100%);
+  background: linear-gradient(145deg, #735126 0%, #3B2914 100%);
   border: 1px solid rgba(212, 175, 55, 0.34);
   box-shadow: 0 20px 44px -14px rgba(0, 0, 0, 0.78),
     inset 0 1px 0 rgba(240, 213, 136, 0.26);
@@ -127,12 +127,12 @@ html.theme-transitioning *::after {
 .wavely-glass {
   background: linear-gradient(
     165deg,
-    rgba(20, 45, 82, 0.96) 0%,
-    rgba(12, 29, 56, 0.98) 52%,
-    rgba(7, 18, 36, 0.99) 100%
+    rgba(119, 83, 40, 0.96) 0%,
+    rgba(68, 47, 23, 0.98) 52%,
+    rgba(44, 31, 15, 0.99) 100%
   );
   border: 1px solid rgba(240, 213, 136, 0.25);
-  box-shadow: 0 22px 50px -14px rgba(6, 16, 32, 0.44),
+  box-shadow: 0 22px 50px -14px rgba(39, 28, 13, 0.44),
     inset 0 1px 0 rgba(240, 213, 136, 0.36);
   color: #ffffff;
   contain: layout style;
@@ -142,9 +142,9 @@ html.theme-transitioning *::after {
 .dark .wavely-glass {
   background: linear-gradient(
     165deg,
-    rgba(14, 30, 54, 0.97) 0%,
-    rgba(9, 19, 36, 0.98) 54%,
-    rgba(6, 13, 25, 0.99) 100%
+    rgba(68, 47, 23, 0.97) 0%,
+    rgba(46, 32, 15, 0.98) 54%,
+    rgba(33, 23, 11, 0.99) 100%
   );
   border: 1px solid rgba(212, 175, 55, 0.24);
   box-shadow: 0 26px 60px -12px rgba(0, 0, 0, 0.8),
@@ -166,14 +166,14 @@ html.theme-transitioning *::after {
     ),
     radial-gradient(
       ellipse 52% 48% at 86% 14%,
-      rgba(29, 78, 148, 0.19) 0%,
-      rgba(96, 152, 224, 0.09) 46%,
+      rgba(176, 123, 59, 0.19) 0%,
+      rgba(200, 163, 120, 0.09) 46%,
       transparent 74%
     ),
     radial-gradient(
       ellipse 48% 44% at 62% 88%,
-      rgba(13, 37, 69, 0.13) 0%,
-      rgba(147, 185, 228, 0.13) 44%,
+      rgba(96, 67, 32, 0.13) 0%,
+      rgba(213, 189, 162, 0.13) 44%,
       transparent 74%
     ),
     radial-gradient(
@@ -181,14 +181,14 @@ html.theme-transitioning *::after {
       rgba(255, 255, 255, 0.85) 0%,
       transparent 70%
     ),
-    linear-gradient(135deg, #eef3f9 0%, #e6edf6 48%, #eeeae0 100%);
+    linear-gradient(135deg, #F9F5EE 0%, #F6F0E6 48%, #eeeae0 100%);
 }
 
 .dark .ambient-aura {
   background: radial-gradient(
     ellipse 52% 46% at 10% 46%,
     rgba(212, 175, 55, 0.18),
-    rgba(22, 59, 107, 0.26) 44%,
+    rgba(149, 104, 50, 0.26) 44%,
     transparent 72%
   );
 }
@@ -199,11 +199,11 @@ html.theme-transitioning *::after {
   width: 100%;
   max-width: 394px;
   border-radius: 46px;
-  border: 8px solid #0c192d;
+  border: 8px solid #392813;
   overflow: hidden;
   isolation: isolate;
   transform: translateZ(0);
-  box-shadow: 0 34px 80px -16px rgba(4, 12, 26, 0.72),
+  box-shadow: 0 34px 80px -16px rgba(32, 22, 11, 0.72),
     0 0 0 1px rgba(212, 175, 55, 0.32),
     inset 0 0 0 1px rgba(255, 255, 255, 0.08);
 }

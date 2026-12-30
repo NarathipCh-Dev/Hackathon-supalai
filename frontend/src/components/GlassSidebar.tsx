@@ -89,7 +89,7 @@ interface GlassSidebarProps {
 }
 
 /**
- * Supalai Prestige Smoked Navy Glass Sidebar (Pure MUI 7)
+ * Supalai Prestige Smoked Brown Glass Sidebar (Pure MUI 7)
  * Focused purely on C2C Onboarding workflows: navigation, quick team switch,
  * active hire quick-peek, theme toggle, and account switcher.
  */
@@ -194,7 +194,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
       persona: DEMO_PERSONAS[1],
       title: "ทีม IT & อุปกรณ์",
       subtitle: "สลับเป็นบัญชีพี่เอ็ม",
-      gradient: "linear-gradient(135deg, #2B5FA3, #1B4278 55%, #0E274A)",
+      gradient: "linear-gradient(135deg, #B07B3B, #A97638 55%, #674822)",
       isSpotlight: false,
     },
     {
@@ -202,7 +202,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
       persona: null,
       title: "ติดตามพนักงานใหม่",
       subtitle: `กำลังดูแล · ${newHires.length} คน`,
-      gradient: "linear-gradient(135deg, #1F4E8C, #153560 55%, #B88D31)",
+      gradient: "linear-gradient(135deg, #B07B3B, #875F2D 55%, #B88D31)",
       isSpotlight: true,
     },
   ];
@@ -239,7 +239,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
           overflow: "hidden",
           borderRadius: "inherit",
           background:
-            "radial-gradient(circle 145px at 50% 42%, rgba(212, 175, 55, 0.2) 0%, rgba(212, 175, 55, 0.05) 52%, transparent 78%), radial-gradient(circle 130px at 12% 80%, rgba(43, 100, 173, 0.26) 0%, transparent 74%)",
+            "radial-gradient(circle 145px at 50% 42%, rgba(212, 175, 55, 0.2) 0%, rgba(212, 175, 55, 0.05) 52%, transparent 78%), radial-gradient(circle 130px at 12% 80%, rgba(176, 123, 59, 0.26) 0%, transparent 74%)",
         }}
       >
         <Box
@@ -268,7 +268,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
             width: 28,
             height: 28,
             bgcolor: "#FFFFFF",
-            color: "#0D2545",
+            color: "#604320",
             boxShadow: "0 6px 18px rgba(0,0,0,0.28)",
             transition: "all 240ms ease",
             "&:hover": { bgcolor: "#FFFFFF", transform: "scale(1.1)" },
@@ -309,7 +309,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
             fontSize: 13,
             fontWeight: 800,
             letterSpacing: "-0.04em",
-            color: "#08182E",
+            color: "#362612",
             transition: "transform 180ms ease",
             "&:hover": { transform: "scale(1.06)" },
           }}
@@ -375,7 +375,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
               p: 2,
               border: "1px solid rgba(240, 213, 136, 0.28)",
               background:
-                "linear-gradient(135deg, #1C457D 0%, #0F2749 55%, rgba(140, 105, 33, 0.88) 100%)",
+                "linear-gradient(135deg, #B07B3B 0%, #674822 55%, rgba(140, 105, 33, 0.88) 100%)",
               boxShadow: "0 12px 28px -8px rgba(0,0,0,0.45)",
             }}
           >
@@ -416,7 +416,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                   fontSize: 11,
                   fontWeight: 700,
                   background: "linear-gradient(135deg, #F0D588, #C89B3C)",
-                  color: "#08182E",
+                  color: "#362612",
                   display: "inline-flex",
                   alignItems: "center",
                   gap: 0.5,
@@ -718,7 +718,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                                 fontSize: 10,
                                 fontWeight: 700,
                                 background: "linear-gradient(90deg, #E6C567, #C89B3C)",
-                                color: "#08182E",
+                                color: "#362612",
                               }}
                             >
                               {item.badge}
@@ -1021,7 +1021,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                 justifyContent: "center",
                 fontSize: 11.5,
                 fontWeight: 700,
-                color: currentPersona.shortCode === "HR" ? "#08182E" : "#FFFFFF",
+                color: currentPersona.shortCode === "HR" ? "#362612" : "#FFFFFF",
                 boxShadow: "0 4px 12px rgba(0,0,0,0.35)",
               }}
             >
@@ -1060,7 +1060,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                 overflowY: "auto",
                 borderRadius: "20px",
                 p: 1,
-                bgcolor: "#0D1A2E",
+                bgcolor: "#3B2914",
                 backgroundImage: "none",
                 backdropFilter: "none",
                 WebkitBackdropFilter: "none",
@@ -1114,7 +1114,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                       flexShrink: 0,
                       borderRadius: "50%",
                       background:
-                        "linear-gradient(135deg, #1B4278 0%, #0D2545 55%, #D4AF37 100%)",
+                        "linear-gradient(135deg, #A97638 0%, #604320 55%, #D4AF37 100%)",
                       border: "1px solid rgba(240, 213, 136, 0.55)",
                       display: "flex",
                       alignItems: "center",
@@ -1192,7 +1192,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                       justifyContent: "center",
                       fontSize: 10,
                       fontWeight: 700,
-                      color: p.shortCode === "HR" ? "#08182E" : "#FFFFFF",
+                      color: p.shortCode === "HR" ? "#362612" : "#FFFFFF",
                     }}
                   >
                     {p.shortCode}

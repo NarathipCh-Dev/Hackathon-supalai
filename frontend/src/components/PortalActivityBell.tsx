@@ -74,8 +74,8 @@ export function PortalActivityBell({ employeeId, activity, lightPhone, onOpenDoc
   }, [open, newest, employeeId]);
 
   const unread = seenAt === null ? 0 : items.filter((a) => isNew(a, seenAt)).length;
-  const strong = lightPhone ? "#0D2545" : "#FFFFFF";
-  const muted = lightPhone ? "#637082" : "#94A3B8";
+  const strong = lightPhone ? "#604320" : "#FFFFFF";
+  const muted = lightPhone ? "#756C63" : "#B1A79B";
 
   return (
     <>
@@ -93,7 +93,7 @@ export function PortalActivityBell({ employeeId, activity, lightPhone, onOpenDoc
           height: 32,
           bgcolor: lightPhone ? "#FFFFFF" : "rgba(255,255,255,0.1)",
           color: strong,
-          border: lightPhone ? "1px solid rgba(13,37,69,0.1)" : "none",
+          border: lightPhone ? "1px solid rgba(96, 67, 32,0.1)" : "none",
         }}
       >
         <Bell size={14} />
@@ -139,7 +139,7 @@ export function PortalActivityBell({ employeeId, activity, lightPhone, onOpenDoc
               maxHeight: 440,
               borderRadius: "20px",
               p: 1,
-              bgcolor: lightPhone ? "#FFFFFF" : "#0E1C33",
+              bgcolor: lightPhone ? "#FFFFFF" : "#412D16",
               backgroundImage: "none",
               color: strong,
             },

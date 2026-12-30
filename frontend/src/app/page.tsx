@@ -183,7 +183,7 @@ export default function OnboardingApp() {
             label: v.persona.replace(/^newhire:/, ""),
             roleLabel: "พนักงานใหม่ · พอร์ทัลน้องใหม่",
             shortCode: "NH",
-            accent: "from-amber-400 to-blue-900",
+            accent: "from-amber-400 to-amber-900",
             isNewHire: true,
             employeeId: v.persona.replace(/^newhire:/, ""),
           }
@@ -624,10 +624,10 @@ export default function OnboardingApp() {
         visibility: restored ? "visible" : "hidden",
       }}
     >
-      {/* Ambient Supalai Prestige Gold & Navy Mist */}
+      {/* Ambient Supalai Prestige Gold & Brown Mist */}
       <Box aria-hidden className="ambient-aura" />
 
-      {/* Supalai Smoked Navy Glass Sidebar (Pure MUI 7) */}
+      {/* Supalai Smoked Brown Glass Sidebar (Pure MUI 7) */}
       <GlassSidebar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -732,7 +732,7 @@ export default function OnboardingApp() {
             <Stack key="tab-hires" spacing={2.5} className="animate-view-enter">
               <Stack direction="row" flexWrap="wrap" alignItems="flex-end" justifyContent="space-between" gap={2}>
                 <Box>
-                  <Typography variant="h1" sx={{ fontSize: 30, color: isDark ? "#FFF" : "#0D2545" }}>
+                  <Typography variant="h1" sx={{ fontSize: 30, color: isDark ? "#FFF" : "#604320" }}>
                     พนักงานใหม่
                   </Typography>
                   <Typography sx={{ mt: 0.5, fontSize: 13.5, color: "text.secondary" }}>
@@ -811,7 +811,7 @@ export default function OnboardingApp() {
                                 borderRadius: 99,
                                 background: isDark
                                   ? "linear-gradient(90deg, #C89B3C, #F0D588)"
-                                  : "linear-gradient(90deg, #0D2545, #C89B3C)",
+                                  : "linear-gradient(90deg, #604320, #C89B3C)",
                               },
                             }}
                           />
@@ -845,7 +845,7 @@ export default function OnboardingApp() {
             <Stack key="tab-tasks" spacing={2.5} className="animate-view-enter">
               <Stack direction="row" flexWrap="wrap" alignItems="flex-end" justifyContent="space-between" gap={2}>
                 <Box>
-                  <Typography variant="h1" sx={{ fontSize: 30, color: isDark ? "#FFF" : "#0D2545" }}>
+                  <Typography variant="h1" sx={{ fontSize: 30, color: isDark ? "#FFF" : "#604320" }}>
                     งานเตรียมความพร้อม
                   </Typography>
                   <Typography sx={{ mt: 0.5, fontSize: 13.5, color: "text.secondary" }}>
@@ -1005,7 +1005,7 @@ export default function OnboardingApp() {
             borderColor: "divider",
           }}
         >
-          <Search size={18} color="#94A3B8" />
+          <Search size={18} color="#B1A79B" />
           <InputBase
             autoFocus
             fullWidth
@@ -1122,10 +1122,10 @@ export default function OnboardingApp() {
           p: "6px",
           border: isDark
             ? "1px solid rgba(212,175,55,0.24)"
-            : "1px solid rgba(13,37,69,0.1)",
-          bgcolor: isDark ? "rgba(13,26,46,0.95)" : "rgba(255,255,255,0.95)",
+            : "1px solid rgba(96, 67, 32,0.1)",
+          bgcolor: isDark ? "rgba(59, 41, 20,0.95)" : "rgba(255,255,255,0.95)",
           backdropFilter: "blur(20px)",
-          boxShadow: "0 14px 36px -8px rgba(13,37,69,0.28)",
+          boxShadow: "0 14px 36px -8px rgba(96, 67, 32,0.28)",
         }}
       >
         <Box sx={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: "2px" }}>
@@ -1169,15 +1169,15 @@ export default function OnboardingApp() {
                   background: active
                     ? isDark
                       ? "linear-gradient(90deg, #E6C567, #C89B3C)"
-                      : "#0D2545"
+                      : "#604320"
                     : "transparent",
                   color: active
                     ? isDark
-                      ? "#08182E"
+                      ? "#362612"
                       : "#F5DF99"
                     : isDark
-                    ? "#94A3B8"
-                    : "#5C697C",
+                    ? "#B1A79B"
+                    : "#6F665C",
                 }}
               >
                 <Icon size={18} />
@@ -1204,10 +1204,10 @@ export default function OnboardingApp() {
             height: 48,
             px: 2.25,
             borderRadius: 9999,
-            bgcolor: "#0A1E3A",
+            bgcolor: "#442F17",
             color: "#FFFFFF",
             border: "1px solid rgba(212,175,55,0.38)",
-            boxShadow: "0 20px 50px -10px rgba(6,18,36,0.6)",
+            boxShadow: "0 20px 50px -10px rgba(43, 30, 14,0.6)",
           }}
         >
           <CheckCircle2 size={16} color="#F0D588" />

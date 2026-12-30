@@ -85,7 +85,7 @@ export function PortalQrCard({
       width: 220,
       errorCorrectionLevel: "M",
       color: {
-        dark: "#0D2545",
+        dark: "#604320",
         light: "#FFFFFF",
       },
     })
@@ -117,7 +117,7 @@ export function PortalQrCard({
           maxWidth: 330,
           borderRadius: "28px",
           p: 2.75,
-          bgcolor: "rgba(13, 28, 52, 0.82)",
+          bgcolor: "rgba(65, 45, 22, 0.82)",
           border: "1px solid rgba(212, 175, 55, 0.28)",
           boxShadow: "0 24px 56px -14px rgba(0,0,0,0.55)",
           color: "#FFFFFF",
@@ -132,7 +132,7 @@ export function PortalQrCard({
                 height: 34,
                 borderRadius: "10px",
                 background: "linear-gradient(135deg, #F0D588, #C89B3C)",
-                color: "#08182E",
+                color: "#362612",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -206,7 +206,7 @@ export function PortalQrCard({
                 sx={{
                   fontSize: 11,
                   bgcolor: useLan ? "#D4AF37" : "rgba(255,255,255,0.08)",
-                  color: useLan ? "#08182E" : "#CBD5E1",
+                  color: useLan ? "#362612" : "#DDD6CF",
                   "& .MuiChip-icon": { color: "inherit" },
                 }}
               />
@@ -218,7 +218,7 @@ export function PortalQrCard({
                 sx={{
                   fontSize: 11,
                   bgcolor: !useLan ? "#D4AF37" : "rgba(255,255,255,0.08)",
-                  color: !useLan ? "#08182E" : "#CBD5E1",
+                  color: !useLan ? "#362612" : "#DDD6CF",
                 }}
               />
             </Stack>
@@ -290,7 +290,7 @@ export function PortalQrCard({
               justifyContent: "flex-start",
               fontSize: 12,
               background: "linear-gradient(90deg, #E6C567, #C89B3C)",
-              color: "#08182E",
+              color: "#362612",
               "&:hover": {
                 background: "linear-gradient(90deg, #F0D588, #D4AF37)",
               },
@@ -350,7 +350,7 @@ export function PortalQrCard({
               borderRadius: "24px",
               bgcolor: "#FFFFFF",
               border: "3px solid rgba(212, 175, 55, 0.55)",
-              boxShadow: "0 16px 40px -10px rgba(13,37,69,0.22)",
+              boxShadow: "0 16px 40px -10px rgba(96, 67, 32,0.22)",
               "& svg": { width: "100%", height: "100%", display: "block" },
             }}
             dangerouslySetInnerHTML={{ __html: svgMarkup }}

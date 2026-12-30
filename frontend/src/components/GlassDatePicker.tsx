@@ -205,7 +205,7 @@ export function GlassDatePicker({
               <InputAdornment position="end">
                 <CalendarDays
                   size={16}
-                  color={open ? "#C89B3C" : isDark ? "#E6C567" : "#0D2545"}
+                  color={open ? "#C89B3C" : isDark ? "#E6C567" : "#604320"}
                 />
               </InputAdornment>
             ),
@@ -233,9 +233,9 @@ export function GlassDatePicker({
               overflow: "hidden",
               ...(isDark
                 ? {
-                    bgcolor: "rgba(11, 23, 42, 0.88)",
+                    bgcolor: "rgba(54, 37, 18, 0.88)",
                     backgroundImage:
-                      "linear-gradient(150deg, rgba(22, 46, 82, 0.72) 0%, rgba(9, 19, 36, 0.94) 100%)",
+                      "linear-gradient(150deg, rgba(121, 85, 40, 0.72) 0%, rgba(46, 32, 15, 0.94) 100%)",
                     backdropFilter: "blur(24px) saturate(155%)",
                     WebkitBackdropFilter: "blur(24px) saturate(155%)",
                     border: "1px solid rgba(212, 175, 55, 0.34)",
@@ -250,7 +250,7 @@ export function GlassDatePicker({
                     WebkitBackdropFilter: "blur(24px) saturate(165%)",
                     border: "1px solid rgba(255, 255, 255, 0.92)",
                     boxShadow:
-                      "0 24px 60px -14px rgba(13, 37, 69, 0.24), 0 0 0 1px rgba(13, 37, 69, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.98)",
+                      "0 24px 60px -14px rgba(96, 67, 32, 0.24), 0 0 0 1px rgba(96, 67, 32, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.98)",
                   }),
             },
           },
@@ -273,16 +273,16 @@ export function GlassDatePicker({
               alignItems: "center",
               gap: 0.6,
               fontFamily: "inherit",
-              color: isDark ? "#FFFFFF" : "#0D2545",
+              color: isDark ? "#FFFFFF" : "#604320",
               bgcolor: monthPickerOpen
                 ? isDark
                   ? "rgba(212,175,55,0.18)"
-                  : "rgba(13,37,69,0.08)"
+                  : "rgba(96, 67, 32,0.08)"
                 : "transparent",
               "&:hover": {
                 bgcolor: isDark
                   ? "rgba(255,255,255,0.08)"
-                  : "rgba(13,37,69,0.06)",
+                  : "rgba(96, 67, 32,0.06)",
               },
             }}
           >
@@ -313,8 +313,8 @@ export function GlassDatePicker({
                   : "rgba(255,255,255,0.75)",
                 border: isDark
                   ? "1px solid rgba(255,255,255,0.1)"
-                  : "1px solid rgba(13,37,69,0.08)",
-                color: isDark ? "#E2E8F0" : "#0D2545",
+                  : "1px solid rgba(96, 67, 32,0.08)",
+                color: isDark ? "#F0EAE2" : "#604320",
               }}
             >
               <ChevronLeft size={15} />
@@ -333,8 +333,8 @@ export function GlassDatePicker({
                   : "rgba(255,255,255,0.75)",
                 border: isDark
                   ? "1px solid rgba(255,255,255,0.1)"
-                  : "1px solid rgba(13,37,69,0.08)",
-                color: isDark ? "#E2E8F0" : "#0D2545",
+                  : "1px solid rgba(96, 67, 32,0.08)",
+                color: isDark ? "#F0EAE2" : "#604320",
               }}
             >
               <ChevronRight size={15} />
@@ -371,22 +371,22 @@ export function GlassDatePicker({
                     bgcolor: active
                       ? isDark
                         ? "#D4AF37"
-                        : "#0D2545"
+                        : "#604320"
                       : isDark
                       ? "rgba(255,255,255,0.05)"
                       : "rgba(255,255,255,0.65)",
                     color: active
                       ? isDark
-                        ? "#08182E"
+                        ? "#362612"
                         : "#F5DF99"
                       : isDark
-                      ? "#E2E8F0"
-                      : "#0D2545",
+                      ? "#F0EAE2"
+                      : "#604320",
                     border: active
                       ? "1px solid rgba(212,175,55,0.6)"
                       : isDark
                       ? "1px solid rgba(255,255,255,0.08)"
-                      : "1px solid rgba(13,37,69,0.06)",
+                      : "1px solid rgba(96, 67, 32,0.06)",
                   }}
                 >
                   {mLabel}
@@ -415,8 +415,8 @@ export function GlassDatePicker({
                       idx === 0 || idx === 6
                         ? "#C89B3C"
                         : isDark
-                        ? "#94A3B8"
-                        : "#64748B",
+                        ? "#B1A79B"
+                        : "#7C7165",
                   }}
                 >
                   {w}
@@ -450,20 +450,20 @@ export function GlassDatePicker({
                       bgcolor: isSelected
                         ? isDark
                           ? "#D4AF37"
-                          : "#0D2545"
+                          : "#604320"
                         : "transparent",
                       background: isSelected
                         ? isDark
                           ? "linear-gradient(135deg, #F0D588, #C89B3C)"
-                          : "linear-gradient(135deg, #143561, #0D2545)"
+                          : "linear-gradient(135deg, #875F2D, #604320)"
                         : undefined,
                       color: isSelected
                         ? isDark
-                          ? "#08182E"
+                          ? "#362612"
                           : "#F5DF99"
                         : isDark
-                        ? "#F1F5F9"
-                        : "#0D2545",
+                        ? "#F9F6F1"
+                        : "#604320",
                       border:
                         isToday && !isSelected
                           ? "1.5px solid #C89B3C"
@@ -473,7 +473,7 @@ export function GlassDatePicker({
                       boxShadow: isSelected
                         ? isDark
                           ? "0 6px 16px -4px rgba(212,175,55,0.55)"
-                          : "0 6px 16px -4px rgba(13,37,69,0.45)"
+                          : "0 6px 16px -4px rgba(96, 67, 32,0.45)"
                         : "none",
                       transition: "all 150ms ease",
                       "&:hover": {
@@ -481,7 +481,7 @@ export function GlassDatePicker({
                           ? undefined
                           : isDark
                           ? "rgba(212,175,55,0.16)"
-                          : "rgba(13,37,69,0.08)",
+                          : "rgba(96, 67, 32,0.08)",
                         transform: "scale(1.05)",
                       },
                     }}
@@ -504,7 +504,7 @@ export function GlassDatePicker({
             pt: 1.25,
             borderTop: isDark
               ? "1px solid rgba(255,255,255,0.1)"
-              : "1px solid rgba(13,37,69,0.08)",
+              : "1px solid rgba(96, 67, 32,0.08)",
           }}
         >
           <Stack direction="row" spacing={0.65}>
@@ -528,8 +528,8 @@ export function GlassDatePicker({
                     : "rgba(255,255,255,0.8)",
                   border: isDark
                     ? "1px solid rgba(212,175,55,0.22)"
-                    : "1px solid rgba(13,37,69,0.09)",
-                  color: isDark ? "#F0D588" : "#0D2545",
+                    : "1px solid rgba(96, 67, 32,0.09)",
+                  color: isDark ? "#F0D588" : "#604320",
                   "&:hover": {
                     borderColor: "#C89B3C",
                   },

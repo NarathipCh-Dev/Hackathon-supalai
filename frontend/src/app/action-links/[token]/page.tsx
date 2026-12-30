@@ -120,7 +120,7 @@ export default function ActionLinkPublicPage() {
         alignItems: "center",
         justifyContent: "center",
         p: 2,
-        bgcolor: "#060D1A",
+        bgcolor: "#22180B",
         color: "#FFFFFF",
       }}
     >
@@ -131,7 +131,7 @@ export default function ActionLinkPublicPage() {
           position: "fixed",
           inset: 0,
           background:
-            "radial-gradient(circle at 30% 25%, rgba(212,175,55,0.22), transparent 55%), radial-gradient(circle at 75% 75%, rgba(20,53,97,0.42), transparent 55%)",
+            "radial-gradient(circle at 30% 25%, rgba(212,175,55,0.22), transparent 55%), radial-gradient(circle at 75% 75%, rgba(135, 95, 45,0.42), transparent 55%)",
         }}
       />
 
@@ -143,7 +143,7 @@ export default function ActionLinkPublicPage() {
           maxWidth: 448,
           p: 3.5,
           borderRadius: "30px",
-          background: "#0D1E38 !important", // ธีมสว่างใส่พื้นขาวทับ ทำให้ตัวหนังสือขาวอ่านไม่ออก
+          background: "#453017 !important", // ธีมสว่างใส่พื้นขาวทับ ทำให้ตัวหนังสือขาวอ่านไม่ออก
           color: "#FFFFFF",
           border: "1px solid rgba(240, 213, 136, 0.24)",
           backdropFilter: "blur(24px)",
@@ -156,7 +156,7 @@ export default function ActionLinkPublicPage() {
               width: 38,
               height: 38,
               background: "linear-gradient(135deg, #F0D588, #C89B3C)",
-              color: "#08182E",
+              color: "#362612",
             }}
           >
             <Sparkles size={18} />
@@ -202,7 +202,7 @@ export default function ActionLinkPublicPage() {
                 sx={{
                   p: 2,
                   borderRadius: "18px",
-                  bgcolor: "rgba(8,21,41,0.6)",
+                  bgcolor: "rgba(50, 35, 17,0.6)",
                   border: "1px solid rgba(240,213,136,0.2)",
                 }}
               >
@@ -275,7 +275,7 @@ export default function ActionLinkPublicPage() {
                 sx={{
                   py: 1.35,
                   background: "linear-gradient(90deg, #E6C567, #C89B3C)",
-                  color: "#08182E",
+                  color: "#362612",
                   fontWeight: 700,
                   "&:hover": { background: "linear-gradient(90deg, #F0D588, #D4AF37)" },
                 }}

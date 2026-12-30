@@ -356,11 +356,11 @@ export function PortalCalendarView({
         backgroundImage: "none",
         backdropFilter: "none",
         WebkitBackdropFilter: "none",
-        border: "1px solid rgba(13, 37, 69, 0.08)",
-        boxShadow: "0 2px 12px -4px rgba(13, 37, 69, 0.06)",
+        border: "1px solid rgba(96, 67, 32, 0.08)",
+        boxShadow: "0 2px 12px -4px rgba(96, 67, 32, 0.06)",
       }
     : {
-        bgcolor: "rgba(14, 28, 51, 0.96)",
+        bgcolor: "rgba(65, 45, 22, 0.96)",
         backgroundImage: "none",
         backdropFilter: "none",
         WebkitBackdropFilter: "none",
@@ -368,8 +368,8 @@ export function PortalCalendarView({
         boxShadow: "0 8px 24px -8px rgba(0, 0, 0, 0.45)",
       };
   const softTileBg = lightPhone ? "#F6F4EF" : "rgba(255,255,255,0.05)";
-  const strongColor = lightPhone ? "#0D2545" : "#FFFFFF";
-  const mutedColor = lightPhone ? "#637082" : "#94A3B8";
+  const strongColor = lightPhone ? "#604320" : "#FFFFFF";
+  const mutedColor = lightPhone ? "#756C63" : "#B1A79B";
 
   function prevMonth() {
     if (viewMonth === 0) {
@@ -463,11 +463,11 @@ export function PortalCalendarView({
                 borderTopLeftRadius: "14px",
                 borderTopRightRadius: "14px",
                 border: lightPhone
-                  ? "1px solid rgba(13,37,69,0.1)"
+                  ? "1px solid rgba(96, 67, 32,0.1)"
                   : "1px solid rgba(212,175,55,0.2)",
                 borderBottom: "none",
                 bgcolor: lightPhone
-                  ? "rgba(13,37,69,0.035)"
+                  ? "rgba(96, 67, 32,0.035)"
                   : "rgba(255,255,255,0.04)",
                 py: 1,
               }
@@ -495,10 +495,10 @@ export function PortalCalendarView({
             display: "grid",
             gridTemplateColumns: "repeat(7, minmax(0, 1fr))",
             borderLeft: lightPhone
-              ? "1px solid rgba(13,37,69,0.1)"
+              ? "1px solid rgba(96, 67, 32,0.1)"
               : "1px solid rgba(212,175,55,0.2)",
             borderTop: lightPhone
-              ? "1px solid rgba(13,37,69,0.1)"
+              ? "1px solid rgba(96, 67, 32,0.1)"
               : "1px solid rgba(212,175,55,0.2)",
             borderBottomLeftRadius: "14px",
             borderBottomRightRadius: "14px",
@@ -507,7 +507,7 @@ export function PortalCalendarView({
         >
           {cells.map((day, idx) => {
             const cellBorder = lightPhone
-              ? "1px solid rgba(13,37,69,0.1)"
+              ? "1px solid rgba(96, 67, 32,0.1)"
               : "1px solid rgba(212,175,55,0.18)";
             if (!day) {
               return (
@@ -519,7 +519,7 @@ export function PortalCalendarView({
                     borderRight: cellBorder,
                     borderBottom: cellBorder,
                     bgcolor: lightPhone
-                      ? "rgba(13,37,69,0.02)"
+                      ? "rgba(96, 67, 32,0.02)"
                       : "rgba(255,255,255,0.015)",
                   }}
                 />
@@ -550,7 +550,7 @@ export function PortalCalendarView({
                   borderBottom: cellBorder,
                   bgcolor: isSelected
                     ? lightPhone
-                      ? "rgba(13,37,69,0.08)"
+                      ? "rgba(96, 67, 32,0.08)"
                       : "rgba(212,175,55,0.16)"
                     : dayEvents.length > 0
                     ? lightPhone
@@ -558,16 +558,16 @@ export function PortalCalendarView({
                       : "rgba(212,175,55,0.07)"
                     : "transparent",
                   boxShadow: isSelected
-                    ? `inset 0 0 0 2px ${lightPhone ? "#0D2545" : "#D4AF37"}`
+                    ? `inset 0 0 0 2px ${lightPhone ? "#604320" : "#D4AF37"}`
                     : "none",
                   transition: "background-color 150ms ease",
                   "&:hover": {
                     bgcolor: isSelected
                       ? lightPhone
-                        ? "rgba(13,37,69,0.11)"
+                        ? "rgba(96, 67, 32,0.11)"
                         : "rgba(212,175,55,0.2)"
                       : lightPhone
-                      ? "rgba(13,37,69,0.04)"
+                      ? "rgba(96, 67, 32,0.04)"
                       : "rgba(255,255,255,0.06)",
                   },
                 }}
@@ -586,7 +586,7 @@ export function PortalCalendarView({
                       fontWeight: isSelected || isToday || dayEvents.length > 0 ? 700 : 500,
                       bgcolor: isSelected
                         ? lightPhone
-                          ? "#0D2545"
+                          ? "#604320"
                           : "#D4AF37"
                         : isToday
                         ? "rgba(212,175,55,0.22)"
@@ -594,7 +594,7 @@ export function PortalCalendarView({
                       color: isSelected
                         ? lightPhone
                           ? "#F5DF99"
-                          : "#08182E"
+                          : "#362612"
                         : strongColor,
                       border:
                         isToday && !isSelected
@@ -678,7 +678,7 @@ export function PortalCalendarView({
                   fontFamily: "inherit",
                   bgcolor: isSelected
                     ? lightPhone
-                      ? "#0D2545"
+                      ? "#604320"
                       : "#D4AF37"
                     : dayEvents.length > 0
                     ? lightPhone
@@ -688,7 +688,7 @@ export function PortalCalendarView({
                   color: isSelected
                     ? lightPhone
                       ? "#F5DF99"
-                      : "#08182E"
+                      : "#362612"
                     : strongColor,
                   border:
                     isToday && !isSelected
@@ -699,10 +699,10 @@ export function PortalCalendarView({
                   "&:hover": {
                     bgcolor: isSelected
                       ? lightPhone
-                        ? "#0D2545"
+                        ? "#604320"
                         : "#E6C567"
                       : lightPhone
-                      ? "rgba(13,37,69,0.06)"
+                      ? "rgba(96, 67, 32,0.06)"
                       : "rgba(255,255,255,0.1)",
                   },
                 }}
@@ -728,7 +728,7 @@ export function PortalCalendarView({
                         bgcolor: isSelected
                           ? lightPhone
                             ? "#F5DF99"
-                            : "#08182E"
+                            : "#362612"
                           : color,
                       }}
                     />
@@ -749,7 +749,7 @@ export function PortalCalendarView({
           mt: 1.5,
           pt: 1.25,
           borderTop: lightPhone
-            ? "1px solid rgba(13,37,69,0.06)"
+            ? "1px solid rgba(96, 67, 32,0.06)"
             : "1px solid rgba(255,255,255,0.08)",
         }}
       >
@@ -780,13 +780,13 @@ export function PortalCalendarView({
                 gap: 0.5,
                 bgcolor: active
                   ? lightPhone
-                    ? "#0D2545"
+                    ? "#604320"
                     : "#D4AF37"
                   : softTileBg,
                 color: active
                   ? lightPhone
                     ? "#F5DF99"
-                    : "#08182E"
+                    : "#362612"
                   : mutedColor,
               }}
             >
@@ -884,7 +884,7 @@ export function PortalCalendarView({
                           fontSize: 11,
                           fontWeight: 700,
                           background: "linear-gradient(90deg, #E6C567, #C89B3C)",
-                          color: "#08182E",
+                          color: "#362612",
                           display: "inline-flex",
                           alignItems: "center",
                           gap: 0.5,
@@ -932,7 +932,7 @@ export function PortalCalendarView({
                 textAlign: "left",
                 bgcolor: isActive
                   ? lightPhone
-                    ? "rgba(13,37,69,0.08)"
+                    ? "rgba(96, 67, 32,0.08)"
                     : "rgba(212,175,55,0.14)"
                   : softTileBg,
                 border: isActive
@@ -1015,8 +1015,8 @@ export function PortalCalendarView({
           .map((item) => {
             const Icon = item.icon;
             const active = selectedDate === item.date;
-            const activeBg = lightPhone ? "#0D2545" : "#D4AF37";
-            const idleBg = lightPhone ? "#FFFFFF" : "rgba(18,36,64,0.95)";
+            const activeBg = lightPhone ? "#604320" : "#D4AF37";
+            const idleBg = lightPhone ? "#FFFFFF" : "rgba(96, 67, 32,0.95)";
             return (
               <ButtonBase
                 key={item.key}
@@ -1035,18 +1035,18 @@ export function PortalCalendarView({
                   color: active
                     ? lightPhone
                       ? "#F5DF99"
-                      : "#08182E"
+                      : "#362612"
                     : strongColor,
                   border: `1px solid ${active ? activeBg : item.border}`,
                   transition: "background-color 160ms ease, transform 140ms ease",
                   "&:hover": {
                     bgcolor: active
                       ? lightPhone
-                        ? "#143561"
+                        ? "#875F2D"
                         : "#E6C567"
                       : lightPhone
-                      ? "rgba(13,37,69,0.06)"
-                      : "rgba(26,50,86,0.98)",
+                      ? "rgba(96, 67, 32,0.06)"
+                      : "rgba(130, 91, 43,0.98)",
                   },
                 }}
               >
@@ -1056,7 +1056,7 @@ export function PortalCalendarView({
                     active
                       ? lightPhone
                         ? "#F5DF99"
-                        : "#08182E"
+                        : "#362612"
                       : item.accent
                   }
                 />
