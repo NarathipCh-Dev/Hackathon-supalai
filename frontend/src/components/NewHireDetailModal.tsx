@@ -50,6 +50,7 @@ import { DocumentReviewList } from "@/components/DocumentReviewList";
 import { GlassDatePicker } from "@/components/GlassDatePicker";
 import { ProbationGate } from "@/components/ProbationGate";
 import { AddPlanTaskForm, EditPlanTaskForm } from "@/components/PlanEditor";
+import { DayOneChip } from "@/components/DayOneChip";
 import { HireAvatar } from "@/components/HireAvatar";
 import { TaskAckNote } from "@/components/TaskAckNote";
 import { TaskDoneNote } from "@/components/TaskDoneNote";
@@ -2075,20 +2076,7 @@ export function NewHireDetailModal({
                                     {t.title}
                                   </Typography>
                                   <Chip size="small" label={taskOwnerLabel(t)} sx={{ height: 20, fontSize: 10.5 }} />
-                                  {t.blocksDay1 && (
-                                    <Chip
-                                      size="small"
-                                      label="สำคัญวันแรก"
-                                      sx={{
-                                        height: 20,
-                                        fontSize: 10,
-                                        bgcolor: isDark
-                                          ? "rgba(212,175,55,0.2)"
-                                          : "rgba(13,37,69,0.08)",
-                                        color: isDark ? "#F0D588" : "#0D2545",
-                                      }}
-                                    />
-                                  )}
+                                  {t.blocksDay1 && <DayOneChip open={isOpenTask(t)} dark={isDark} />}
                                   {isOpenTask(t) && canTick && needsExtraInfo && (
                                     <Chip
                                       size="small"
