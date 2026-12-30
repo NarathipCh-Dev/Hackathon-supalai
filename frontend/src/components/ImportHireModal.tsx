@@ -5,6 +5,7 @@ import {
   Alert,
   Box,
   Button,
+  Chip,
   Dialog,
   DialogContent,
   DialogTitle,
@@ -16,13 +17,75 @@ import {
   Stack,
   TextField,
   Typography,
+  useTheme,
 } from "@mui/material";
-import { X, Sparkles, UserPlus, CheckCircle2 } from "lucide-react";
+import { X, Sparkles, UserPlus, CheckCircle2, PackageCheck } from "lucide-react";
 import { addDaysIso } from "@/lib/api";
-import { GlassDatePicker } from "@/components/GlassDatePicker";
 import { LiquidSegmentedControl } from "@/components/LiquidSegmentedControl";
 
 const newEmployeeId = () => `EMP-2026-${Math.floor(1000 + Math.random() * 9000)}`;
+
+interface DepartmentOption {
+  id: string;
+  label: string;
+  positionLabel: string;
+  orgUnitCode: string;
+  positionCode: string;
+  locationCode: string;
+  managerEmail: string;
+  extraGear: string[];
+}
+
+const DEPARTMENTS: DepartmentOption[] = [
+  {
+    id: "SALES",
+    label: "ฝ่ายขาย (Sales)",
+    positionLabel: "เจ้าหน้าที่ฝ่ายขาย",
+    orgUnitCode: "ORG-SALES",
+    positionCode: "POS-SALES",
+    locationCode: "HQ",
+    managerEmail: "manager.mkt@demo.local",
+    extraGear: ["ชุดยูนิฟอร์มฝ่ายขาย"],
+  },
+  {
+    id: "ENG",
+    label: "ฝ่ายวิศวกร / ก่อสร้าง (Engineering)",
+    positionLabel: "วิศวกรสนาม",
+    orgUnitCode: "ORG-CON-01",
+    positionCode: "POS-SE",
+    locationCode: "SITE01",
+    managerEmail: "manager.site@demo.local",
+    extraGear: ["ชุดเซฟตี้ของบริษัท (PPE)", "อบรมความปลอดภัย จป."],
+  },
+  {
+    id: "IT",
+    label: "ฝ่ายพัฒนาระบบ / IT",
+    positionLabel: "Frontend Developer",
+    orgUnitCode: "ORG-IT-APP",
+    positionCode: "POS-FE",
+    locationCode: "HQ",
+    managerEmail: "manager.it@demo.local",
+    extraGear: [],
+  },
+  {
+    id: "MKT",
+    label: "ฝ่ายการตลาด (Marketing)",
+    positionLabel: "เจ้าหน้าที่การตลาด",
+    orgUnitCode: "ORG-MKT",
+    positionCode: "POS-MKT",
+    locationCode: "HQ",
+    managerEmail: "manager.mkt@demo.local",
+    extraGear: [],
+  },
+];
+
+const CORE_EQUIPMENT = [
+  "1. อีเมลบริษัท",
+  "2. โน้ตบุ๊ก",
+  "3. สิทธิ์ระบบภายในที่จำเป็น",
+  "4. บัตรจอดรถ + ที่จอดรถ",
+  "5. บัตรพนักงาน",
+];
 
 interface Props {
   open: boolean;
@@ -32,7 +95,9 @@ interface Props {
 }
 
 export function ImportHireModal({ open, demoUser, onClose, onImported }: Props) {
-  const [mode, setMode] = useState<"samples" | "custom">("samples");
+  const theme = useTheme();
+  const isDark = theme.palette.mode === "dark";
+  const [mode, setMode] = useState<"samples" | "custom">("custom");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -43,13 +108,11 @@ export function ImportHireModal({ open, demoUser, onClose, onImported }: Props) 
     nickname: "นัท",
     email: "nut.jaidee@example.com",
     phone: "089-123-4567",
-    employmentType: "permanent",
-    startDate: addDaysIso(16),
-    positionCode: "POS-FE",
-    orgUnitCode: "ORG-IT-APP",
-    locationCode: "HQ",
-    managerEmail: "manager.it@demo.local",
+    departmentId: "SALES",
   });
+
+  const selectedDept =
+    DEPARTMENTS.find((d) => d.id === form.departmentId) ?? DEPARTMENTS[0];
 
   async function handleImportSamples() {
     setLoading(true);
@@ -79,7 +142,19 @@ export function ImportHireModal({ open, demoUser, onClose, onImported }: Props) 
     setError(null);
     try {
       const payload = {
-        ...form,
+        employeeId: form.employeeId,
+        firstNameTh: form.firstNameTh.trim(),
+        lastNameTh: form.lastNameTh.trim(),
+        nickname: form.nickname.trim(),
+        email: form.email.trim(),
+        phone: form.phone,
+        // ระบบผูกข้อมูลตำแหน่ง/ฝ่าย/สถานที่ตามฝ่ายที่ทดลองงานอัตโนมัติ (วันเริ่มงาน HR จะเลือกตอนกดยืนยันอีกที)
+        employmentType: "permanent",
+        startDate: addDaysIso(14),
+        positionCode: selectedDept.positionCode,
+        orgUnitCode: selectedDept.orgUnitCode,
+        locationCode: selectedDept.locationCode,
+        managerEmail: selectedDept.managerEmail,
         manpowerRequestNo: `MP-2026-${Math.floor(100 + Math.random() * 900)}`,
         titleTh: "คุณ",
         gender: "other",
@@ -91,9 +166,10 @@ export function ImportHireModal({ open, demoUser, onClose, onImported }: Props) 
         body: JSON.stringify({ mode: "custom", payload }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || "สร้างพนักงานใหม่ไม่สำเร็จ");
-      onImported(`รับพนักงานใหม่ "${form.firstNameTh}" จาก Manpower เรียบร้อย`);
-      // คนถัดไปต้องได้รหัสใหม่ ไม่งั้นจะกลายเป็นแก้ข้อมูลคนเดิม
+      if (!res.ok) throw new Error(data?.error || "รับข้อมูลพนักงานใหม่ไม่สำเร็จ");
+      onImported(
+        `รับข้อมูล "${form.firstNameTh}" (${selectedDept.label}) จาก Manpower แล้ว · กดยืนยันเพื่อเลือกวันเริ่มงาน`
+      );
       setForm((prev) => ({ ...prev, employeeId: newEmployeeId() }));
       onClose();
     } catch (err) {
@@ -116,10 +192,10 @@ export function ImportHireModal({ open, demoUser, onClose, onImported }: Props) 
         <Stack direction="row" alignItems="flex-start" justifyContent="space-between" spacing={2}>
           <Box>
             <Typography sx={{ fontSize: 18, fontWeight: 700, letterSpacing: "-0.02em" }}>
-              รับพนักงานใหม่จาก Manpower
+              รับข้อมูลพนักงานใหม่จาก Manpower
             </Typography>
             <Typography sx={{ mt: 0.25, fontSize: 12.5, color: "text.secondary" }}>
-              ส่งข้อมูลผ่าน Integration API พร้อม API Key และ Idempotency-Key
+              จำลองข้อมูลที่ส่งมาจาก Manpower · ผูกอุปกรณ์อัตโนมัติตามฝ่ายที่เข้าทดลองงาน
             </Typography>
           </Box>
           <IconButton size="small" onClick={onClose}>
@@ -136,8 +212,8 @@ export function ImportHireModal({ open, demoUser, onClose, onImported }: Props) 
             onChange={setMode}
             rebindKey={open}
             options={[
+              { id: "custom", label: "รับพนักงานใหม่ (ระบุฝ่าย)" },
               { id: "samples", label: "ชุดตัวอย่าง Demo (3 คน)" },
-              { id: "custom", label: "กรอกข้อมูลเอง" },
             ]}
           />
         </Box>
@@ -153,15 +229,15 @@ export function ImportHireModal({ open, demoUser, onClose, onImported }: Props) 
             {[
               {
                 name: "ปาล์ม ตัวอย่าง (EMP-DEMO-0001)",
-                desc: "Frontend Developer · ประจำ / ออฟฟิศ HQ · เริ่มอีก 16 วัน",
+                desc: "ฝ่ายพัฒนาระบบ · อุปกรณ์พื้นฐาน 5 รายการ",
               },
               {
                 name: "บีม หน้างาน (EMP-DEMO-0002)",
-                desc: "วิศวกรสนาม · สัญญาจ้าง / ไซต์งาน (แผนเร่งด่วน + เบิก PPE)",
+                desc: "ฝ่ายวิศวกร / ก่อสร้าง · อุปกรณ์พื้นฐาน 5 รายการ + ชุดเซฟตี้ (PPE)",
               },
               {
                 name: "ฟ้า ฝึกงาน (EMP-DEMO-0003)",
-                desc: "นักศึกษาฝึกงานการตลาด · ออฟฟิศ (ไม่มีทดลองงาน)",
+                desc: "ฝ่ายการตลาด · นักศึกษาฝึกงาน",
               },
             ].map((item) => (
               <Paper
@@ -234,7 +310,7 @@ export function ImportHireModal({ open, demoUser, onClose, onImported }: Props) 
                   onChange={(e) => setForm({ ...form, lastNameTh: e.target.value })}
                 />
               </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
+              <Grid size={{ xs: 12, sm: 5 }}>
                 <TextField
                   label="ชื่อเล่น"
                   fullWidth
@@ -243,56 +319,7 @@ export function ImportHireModal({ open, demoUser, onClose, onImported }: Props) 
                   onChange={(e) => setForm({ ...form, nickname: e.target.value })}
                 />
               </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <GlassDatePicker
-                  label="วันเริ่มงาน"
-                  required
-                  fullWidth
-                  size="small"
-                  value={form.startDate}
-                  onChange={(iso) => setForm({ ...form, startDate: iso })}
-                />
-              </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <TextField
-                  select
-                  label="ประเภทการจ้าง"
-                  fullWidth
-                  size="small"
-                  value={form.employmentType}
-                  onChange={(e) => setForm({ ...form, employmentType: e.target.value })}
-                >
-                  <MenuItem value="permanent">ประจำ (Permanent)</MenuItem>
-                  <MenuItem value="contract">สัญญาจ้าง (Contract)</MenuItem>
-                  <MenuItem value="intern">นักศึกษาฝึกงาน (Intern)</MenuItem>
-                </TextField>
-              </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <TextField
-                  select
-                  label="สถานที่ทำงาน"
-                  fullWidth
-                  size="small"
-                  value={form.locationCode}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      locationCode: e.target.value,
-                      positionCode: e.target.value === "SITE01" ? "POS-SE" : "POS-FE",
-                      orgUnitCode:
-                        e.target.value === "SITE01" ? "ORG-CON-01" : "ORG-IT-APP",
-                      managerEmail:
-                        e.target.value === "SITE01"
-                          ? "manager.site@demo.local"
-                          : "manager.it@demo.local",
-                    })
-                  }
-                >
-                  <MenuItem value="HQ">สำนักงานใหญ่ (ออฟฟิศ)</MenuItem>
-                  <MenuItem value="SITE01">ไซต์ก่อสร้าง (หน้างาน + PPE)</MenuItem>
-                </TextField>
-              </Grid>
-              <Grid size={{ xs: 12 }}>
+              <Grid size={{ xs: 12, sm: 7 }}>
                 <TextField
                   label="อีเมลส่วนตัว"
                   type="email"
@@ -303,7 +330,74 @@ export function ImportHireModal({ open, demoUser, onClose, onImported }: Props) 
                   onChange={(e) => setForm({ ...form, email: e.target.value })}
                 />
               </Grid>
+              <Grid size={{ xs: 12 }}>
+                <TextField
+                  select
+                  required
+                  label="ฝ่ายที่เข้าทดลองงาน"
+                  fullWidth
+                  size="small"
+                  value={form.departmentId}
+                  onChange={(e) => setForm({ ...form, departmentId: e.target.value })}
+                >
+                  {DEPARTMENTS.map((dept) => (
+                    <MenuItem key={dept.id} value={dept.id}>
+                      {dept.label} · {dept.positionLabel}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
             </Grid>
+
+            {/* Auto-Linked Equipment Preview based on Selected Department */}
+            <Paper
+              variant="outlined"
+              sx={{
+                mt: 2,
+                p: 1.75,
+                borderRadius: "16px",
+                bgcolor: isDark
+                  ? "rgba(212, 175, 55, 0.06)"
+                  : "rgba(13, 37, 69, 0.03)",
+                borderColor: isDark
+                  ? "rgba(212, 175, 55, 0.25)"
+                  : "rgba(13, 37, 69, 0.12)",
+              }}
+            >
+              <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
+                <PackageCheck size={16} color="#C89B3C" />
+                <Typography sx={{ fontSize: 12.5, fontWeight: 700 }}>
+                  อุปกรณ์ที่ระบบจะผูกให้อัตโนมัติสำหรับ {selectedDept.label}
+                </Typography>
+              </Stack>
+              <Stack direction="row" flexWrap="wrap" gap={0.75}>
+                {CORE_EQUIPMENT.map((item) => (
+                  <Chip
+                    key={item}
+                    size="small"
+                    label={item}
+                    sx={{ height: 22, fontSize: 11 }}
+                  />
+                ))}
+                {selectedDept.extraGear.map((extra) => (
+                  <Chip
+                    key={extra}
+                    size="small"
+                    label={`+ ${extra}`}
+                    sx={{
+                      height: 22,
+                      fontSize: 11,
+                      fontWeight: 700,
+                      bgcolor: "#0D2545",
+                      color: "#F5DF99",
+                    }}
+                  />
+                ))}
+              </Stack>
+              <Typography sx={{ mt: 1, fontSize: 11, color: "text.secondary" }}>
+                * วันเริ่มงาน HR จะเป็นผู้กำหนดอีกครั้งตอนกดยืนยันสร้างแผน 119 วัน
+              </Typography>
+            </Paper>
 
             <Button
               type="submit"
@@ -313,9 +407,9 @@ export function ImportHireModal({ open, demoUser, onClose, onImported }: Props) 
               size="large"
               disabled={loading}
               startIcon={<UserPlus size={16} />}
-              sx={{ mt: 2.5, py: 1.35 }}
+              sx={{ mt: 2.25, py: 1.35 }}
             >
-              {loading ? "กำลังบันทึก..." : "เพิ่มพนักงานใหม่"}
+              {loading ? "กำลังรับข้อมูล..." : "รับข้อมูลจาก Manpower"}
             </Button>
           </Box>
         )}

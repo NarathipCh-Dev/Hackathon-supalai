@@ -542,7 +542,7 @@ export function NewHireWebWorkspace({
                           >
                             <Stack direction="row" justifyContent="space-between" alignItems="center">
                               <Typography sx={{ fontSize: 14.5, fontWeight: 700 }}>
-                                คู่มือเริ่มงานวันแรก
+                                ไทม์ไลน์ 119 วัน &amp; คู่มือวันแรก
                               </Typography>
                               <MapPin size={18} color="#C89B3C" />
                             </Stack>
@@ -610,125 +610,15 @@ export function NewHireWebWorkspace({
               </Box>
             )}
 
-            {/* ==================== TAB 3: DAY 1 & 119-DAY TIMELINE ==================== */}
+            {/* ==================== TAB 3: TIMELINE & EVENT DETAILS ==================== */}
             {activeTab === "day1" && (
-              <Stack spacing={2.5} key="nh-day1" className="animate-view-enter">
-                {/* 119-Day Circular Progress Ring Stepper */}
+              <Box key="nh-day1" className="animate-view-enter">
                 <OnboardingJourneyStepper
-                  timeline={data.timeline ?? []}
-                  startDate={data.startDate}
-                  daysToStart={data.daysToStart}
+                  data={data}
+                  bringList={bringList}
+                  onNavigateTab={onSelectTab}
                 />
-
-                {/* Day 1 Arrival Guide */}
-                <Paper variant="outlined" sx={{ p: 3, borderRadius: "24px" }}>
-                  <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
-                    <Typography sx={{ fontSize: 17, fontWeight: 700 }}>
-                      คู่มือเริ่มงานวันแรก (Day 1)
-                    </Typography>
-                    <Chip
-                      size="small"
-                      label={formatThaiDate(data.startDate)}
-                      sx={{ bgcolor: "#0D2545", color: "#F0D588", fontWeight: 600 }}
-                    />
-                  </Stack>
-
-                  {data.day1 ? (
-                    <Stack spacing={2}>
-                      <Grid container spacing={1.5}>
-                        {[
-                          {
-                            icon: Clock,
-                            label: "เวลามาถึง",
-                            value: data.day1.arrivalTime
-                              ? `${data.day1.arrivalTime.slice(0, 5)} น.`
-                              : "08:30 น.",
-                          },
-                          { icon: MapPin, label: "จุดนัดพบ", value: data.day1.meetingPoint },
-                          { icon: Shirt, label: "การแต่งกาย", value: data.day1.dressCode },
-                          { icon: Car, label: "ที่จอดรถ", value: data.day1.parking },
-                        ]
-                          .filter((r) => Boolean(r.value))
-                          .map((row) => {
-                            const Icon = row.icon;
-                            return (
-                              <Grid size={{ xs: 12, sm: 6 }} key={row.label}>
-                                <Stack
-                                  direction="row"
-                                  spacing={1.75}
-                                  alignItems="flex-start"
-                                  sx={{
-                                    p: 1.75,
-                                    height: "100%",
-                                    borderRadius: "16px",
-                                    bgcolor: isDark
-                                      ? "rgba(255,255,255,0.04)"
-                                      : "rgba(13,37,69,0.035)",
-                                  }}
-                                >
-                                  <Box
-                                    sx={{
-                                      width: 40,
-                                      height: 40,
-                                      flexShrink: 0,
-                                      borderRadius: "12px",
-                                      bgcolor: "#0D2545",
-                                      color: "#F0D588",
-                                      display: "flex",
-                                      alignItems: "center",
-                                      justifyContent: "center",
-                                    }}
-                                  >
-                                    <Icon size={18} />
-                                  </Box>
-                                  <Box>
-                                    <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>
-                                      {row.label}
-                                    </Typography>
-                                    <Typography sx={{ mt: 0.25, fontSize: 14, fontWeight: 600 }}>
-                                      {row.value}
-                                    </Typography>
-                                  </Box>
-                                </Stack>
-                              </Grid>
-                            );
-                          })}
-                      </Grid>
-
-                      {bringList.length > 0 && (
-                        <Box
-                          sx={{
-                            p: 1.75,
-                            borderRadius: "16px",
-                            bgcolor: isDark
-                              ? "rgba(255,255,255,0.04)"
-                              : "rgba(13,37,69,0.035)",
-                          }}
-                        >
-                          <Stack
-                            direction="row"
-                            spacing={1}
-                            alignItems="center"
-                            sx={{ color: isDark ? "#F0D588" : "#9A7422", fontSize: 12.5, fontWeight: 700 }}
-                          >
-                            <Backpack size={16} />
-                            <span>สิ่งที่ต้องนำมาในวันแรก</span>
-                          </Stack>
-                          <Box component="ul" sx={{ m: 0, mt: 0.75, pl: 2.5, fontSize: 13.5 }}>
-                            {bringList.map((b, i) => (
-                              <li key={i}>{b}</li>
-                            ))}
-                          </Box>
-                        </Box>
-                      )}
-                    </Stack>
-                  ) : (
-                    <Typography sx={{ py: 4, textAlign: "center", color: "text.secondary" }}>
-                      กำลังจัดเตรียมข้อมูลวันแรกให้คุณ
-                    </Typography>
-                  )}
-                </Paper>
-              </Stack>
+              </Box>
             )}
 
             {/* ==================== TAB 4: DOCUMENTS & OCR UPLOAD ==================== */}

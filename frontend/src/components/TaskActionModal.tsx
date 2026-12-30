@@ -26,6 +26,8 @@ interface CompleteModalProps {
   demoUser: string;
   /** HR ดูงานของฝ่ายอื่น: แจ้งปัญหาได้ แต่ปิดงานแทนไม่ได้ */
   issueOnly?: boolean;
+  /** ล็อกโหมดหน้าต่างเป็นทำเสร็จหรือแจ้งปัญหาอย่างเดียว (ไม่แสดงแถบสลับ) */
+  lockedMode?: "complete" | "issue";
   onClose: () => void;
   onDone: (
     message: string,
@@ -37,6 +39,7 @@ export function CompleteTaskModal({
   task,
   demoUser,
   issueOnly = false,
+  lockedMode,
   onClose,
   onDone,
 }: CompleteModalProps) {
@@ -47,15 +50,17 @@ export function CompleteTaskModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const effectiveLocked = issueOnly ? "issue" : lockedMode;
+
   useEffect(() => {
     if (task) {
       setCachedTask(task);
       setError(null);
       setFieldValue("");
       setIssueText("");
-      setMode(issueOnly ? "issue" : "complete");
+      setMode(effectiveLocked ?? "complete");
     }
-  }, [task, issueOnly]);
+  }, [task, effectiveLocked]);
 
   const activeTask = task ?? cachedTask;
   const field = evidenceField(activeTask?.code, activeTask?.evidenceType);
@@ -119,22 +124,20 @@ export function CompleteTaskModal({
       </DialogTitle>
 
       <DialogContent sx={{ px: 3, pb: 3 }}>
-        <Box sx={{ mt: 1 }}>
-          <LiquidSegmentedControl
-            fullWidth
-            value={mode}
-            onChange={setMode}
-            rebindKey={Boolean(task)}
-            options={
-              issueOnly
-                ? [{ id: "issue", label: "แจ้งปัญหา" }]
-                : [
-                    { id: "complete", label: "ทำเสร็จแล้ว" },
-                    { id: "issue", label: "แจ้งปัญหา" },
-                  ]
-            }
-          />
-        </Box>
+        {!effectiveLocked && (
+          <Box sx={{ mt: 1 }}>
+            <LiquidSegmentedControl
+              fullWidth
+              value={mode}
+              onChange={setMode}
+              rebindKey={Boolean(task)}
+              options={[
+                { id: "complete", label: "ทำเสร็จแล้ว" },
+                { id: "issue", label: "แจ้งปัญหา" },
+              ]}
+            />
+          </Box>
+        )}
 
         {error && (
           <Alert severity="error" sx={{ mt: 2, borderRadius: "14px" }}>

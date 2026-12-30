@@ -339,68 +339,9 @@ export const DEMO_PERSONAS: DemoPersona[] = [
     shortCode: "MK",
     accent: "from-violet-400 to-purple-600",
   },
-  {
-    email: "buddy@demo.local",
-    label: "พี่ต้น",
-    roleLabel: "Buddy",
-    shortCode: "BD",
-    accent: "from-amber-400 to-orange-500",
-  },
-  {
-    email: "payroll@demo.local",
-    label: "พี่แพร",
-    roleLabel: "Payroll",
-    shortCode: "PR",
-    accent: "from-pink-400 to-fuchsia-600",
-    defaultTeam: "PAYROLL",
-  },
-  {
-    email: "training@demo.local",
-    label: "พี่มิ้นท์",
-    roleLabel: "ฝึกอบรม",
-    shortCode: "TR",
-    accent: "from-teal-400 to-cyan-600",
-    defaultTeam: "TRAINING",
-  },
-  {
-    email: "safety@demo.local",
-    label: "พี่บอย",
-    roleLabel: "จป. (Safety)",
-    shortCode: "SF",
-    accent: "from-lime-400 to-emerald-600",
-    defaultTeam: "SAFETY",
-  },
 ];
 
-export const NEW_HIRE_PERSONAS: DemoPersona[] = [
-  {
-    email: "newhire:EMP-DEMO-0001",
-    label: "ปาล์ม ตัวอย่าง",
-    roleLabel: "พนักงานใหม่ · ประจำ / ออฟฟิศ",
-    shortCode: "ปา",
-    accent: "from-amber-400 to-blue-900",
-    isNewHire: true,
-    employeeId: "EMP-DEMO-0001",
-  },
-  {
-    email: "newhire:EMP-DEMO-0002",
-    label: "บีม หน้างาน",
-    roleLabel: "พนักงานใหม่ · สัญญาจ้าง / ไซต์งาน",
-    shortCode: "บี",
-    accent: "from-sky-400 to-blue-900",
-    isNewHire: true,
-    employeeId: "EMP-DEMO-0002",
-  },
-  {
-    email: "newhire:EMP-DEMO-0003",
-    label: "ฟ้า ฝึกงาน",
-    roleLabel: "นักศึกษาฝึกงาน · ออฟฟิศ",
-    shortCode: "ฟ้",
-    accent: "from-yellow-400 to-amber-700",
-    isNewHire: true,
-    employeeId: "EMP-DEMO-0003",
-  },
-];
+export const NEW_HIRE_PERSONAS: DemoPersona[] = [];
 
 export function buildNewHirePersonas(hires?: NewHireSummary[]): DemoPersona[] {
   const live = (hires ?? []).filter(
@@ -414,15 +355,15 @@ export function buildNewHirePersonas(hires?: NewHireSummary[]): DemoPersona[] {
         "passed",
       ].includes(h.status)
   );
-  if (live.length === 0) return NEW_HIRE_PERSONAS;
+  if (live.length === 0) return [];
   return live.map((h) => ({
     email: `newhire:${h.employeeId}`,
     label: h.name,
-    roleLabel: `${
-      h.employmentType === "intern" ? "นักศึกษาฝึกงาน" : "พนักงานใหม่"
-    } · ${EMPLOYMENT_LABELS[h.employmentType] ?? h.employmentType} / ${
-      WORKMODE_LABELS[h.workMode] ?? h.workMode
-    }`,
+    roleLabel: h.orgUnit
+      ? `พนักงานใหม่ · ${h.orgUnit}`
+      : `${
+          h.employmentType === "intern" ? "นักศึกษาฝึกงาน" : "พนักงานใหม่"
+        } · ${EMPLOYMENT_LABELS[h.employmentType] ?? h.employmentType}`,
     shortCode: h.name.trim().slice(0, 2) || "NH",
     accent: "from-amber-400 to-blue-900",
     isNewHire: true,

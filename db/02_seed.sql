@@ -88,7 +88,7 @@ FROM plan_templates p,
   ('MONTH1','MGR_CHECKIN_30','Check-in 30 วัน','manager',NULL,30,false,'text',NULL,NULL,true,NULL,16),
   ('DAY119','MGR_CHECKIN_60','Check-in 60 วัน','manager',NULL,60,false,'text',NULL,NULL,true,NULL,17),
   ('DAY119','MGR_CHECKIN_90','Check-in 90 วัน','manager',NULL,90,false,'text',NULL,NULL,true,NULL,18),
-  ('DAY119','MGR_PROBATION_REVIEW','ประเมินผ่านทดลองงาน 4 ด้าน','manager',NULL,119,false,'none',NULL,NULL,true,NULL,19),
+  ('DAY119','MGR_PROBATION_REVIEW','ประเมินผ่านทดลองงาน 6 ด้าน','manager',NULL,119,false,'none',NULL,NULL,true,NULL,19),
   ('DAY119','PAYROLL_BENEFITS','ลงทะเบียนประกันกลุ่ม + กองทุนสำรองฯ','team','PAYROLL',120,false,'none',ARRAY['permanent'],NULL,true,'MGR_PROBATION_REVIEW',20),
   ('DAY119','MGR_INTERN_SUMMARY','สรุปผลฝึกงาน + ใบรับรอง','manager',NULL,100,false,'file',ARRAY['intern'],NULL,NULL,NULL,21)
  ) AS t(ms,code,title,owner,team,off,day1,ev,emp,wm,prob,dep,s)
