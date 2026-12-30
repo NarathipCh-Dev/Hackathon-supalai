@@ -215,6 +215,12 @@ export function taskOwnerLabel(t: OnboardingTask): string {
   return "HR";
 }
 
+/** คนที่ต้องแก้ปัญหาของงานนี้ เช่น "ฝ่าย IT" */
+export function issueOwnerName(t: Pick<OnboardingTask, "ownerType" | "team">): string {
+  if (t.ownerType === "team") return `ฝ่าย ${TEAM_CODES.find((tc) => tc.code === t.team)?.label ?? t.team ?? "สนับสนุน"}`;
+  return t.ownerType === "new_hire" ? "ฝ่าย HR" : "หัวหน้างาน";
+}
+
 /** API รายชื่อพนักงานใหม่เปิดให้ HR เท่านั้น ฝ่ายอื่นจึงสรุปจากรายละเอียดของคนที่ตัวเองมีงาน */
 export function summaryFromDetail(d: NewHireDetail): NewHireSummary {
   // ให้ตรงกับ v_new_hire_overview: ไม่นับที่เซ็นวันเริ่มงานและที่ขอเพิ่มเอง

@@ -186,6 +186,16 @@ export function formatNotification(
         tone: "rose",
         icon: MessageSquareWarning,
       };
+    case "ISSUE_RESOLVED":
+      return {
+        category: "milestone",
+        badge: "แก้ปัญหาแล้ว",
+        title: task || "แก้ปัญหาในงานแล้ว",
+        description: `${str(p.by) ? `${str(p.by)}: ` : ""}${str(p.resolution)}`,
+        newHire: newHire || undefined,
+        tone: "gold",
+        icon: Award,
+      };
     case "PULSE_ALERT":
       return {
         category: "urgent",

@@ -83,7 +83,7 @@ import {
   filterTasks,
   type TaskFilter,
 } from "@/components/TaskFilters";
-import { TaskIssueNote } from "@/components/TaskIssueNote";
+import type { IssueAction } from "@/components/TaskIssueNote";
 import { HireCard } from "@/components/HireCard";
 import { ImportHireModal } from "@/components/ImportHireModal";
 import { GlassDatePicker } from "@/components/GlassDatePicker";
@@ -98,7 +98,7 @@ import { NotificationsView, formatNotification } from "@/components/Notification
 import { TasksByHireBoard } from "@/components/TasksByHireBoard";
 
 /** เรื่องที่คนอื่นส่งมาให้ทำต่อ */
-const POPUP_TEMPLATES = ["REVIEW_SUBMITTED", "DOC_SUBMITTED", "TASK_ISSUE", "PULSE_ALERT"];
+const POPUP_TEMPLATES = ["REVIEW_SUBMITTED", "DOC_SUBMITTED", "TASK_ISSUE", "ISSUE_RESOLVED", "PULSE_ALERT"];
 
 const VIEW_KEY = "c2c-onboarding:view";
 const TABS: ActiveTab[] = ["overview", "new-hires", "tasks", "notifications", "portal"];
@@ -120,6 +120,8 @@ interface TaskPatch {
   openIssue: string | null;
   acknowledgedAt?: string | null;
   acknowledgedBy?: string | null;
+  /** ข้อมูลงานล่าสุดจาก API ใช้ทับของเดิมทั้งก้อน */
+  task?: Partial<OnboardingTask>;
 }
 
 export default function OnboardingApp() {
@@ -165,7 +167,7 @@ export default function OnboardingApp() {
   const [completingTask, setCompletingTask] = useState<OnboardingTask | null>(
     null
   );
-  const [completingMode, setCompletingMode] = useState<"complete" | "issue">(
+  const [completingMode, setCompletingMode] = useState<"complete" | "issue" | "resolve">(
     "complete"
   );
   const [actionLinkData, setActionLinkData] = useState<{
@@ -360,6 +362,7 @@ export default function OnboardingApp() {
         t.id === patch.taskId
           ? {
               ...t,
+              ...patch.task,
               status: patch.status,
               openIssue: patch.openIssue,
               ...(patch.acknowledgedAt && {
@@ -397,6 +400,20 @@ export default function OnboardingApp() {
           }
         );
       }
+    } catch (err) {
+      showToast((err as Error).message);
+    }
+  }
+
+  async function handleIssueAction(t: OnboardingTask, action: IssueAction) {
+    if (action !== "receive") {
+      setCompletingMode(action === "resolve" ? "resolve" : "issue");
+      setCompletingTask(t);
+      return;
+    }
+    try {
+      const res = await api.receiveTaskIssue(currentPersona.email, t.id);
+      handleTaskDone(`รับเรื่อง "${t.title}" แล้ว`, { taskId: t.id, status: "blocked", openIssue: res.openIssue, task: res });
     } catch (err) {
       showToast((err as Error).message);
     }
@@ -580,7 +597,7 @@ export default function OnboardingApp() {
   useEffect(() => {
     if (notificationsOwner !== currentPersona.email) return;
     const incoming = notifications.filter(
-      (n) => n.mine && n.open && POPUP_TEMPLATES.includes(n.template)
+      (n) => n.mine && (n.open || n.template === "ISSUE_RESOLVED") && POPUP_TEMPLATES.includes(n.template)
     );
     const known = knownTodo.current;
     knownTodo.current = {
@@ -879,10 +896,7 @@ export default function OnboardingApp() {
                   setCompletingMode("complete");
                   setCompletingTask(t);
                 }}
-                onReportIssue={(t) => {
-                  setCompletingMode("issue");
-                  setCompletingTask(t);
-                }}
+                onIssueAction={handleIssueAction}
                 onAcknowledge={handleAcknowledge}
                 onOpenHireDetail={(hireId) => openHire(hireId, "tasks")}
               />
@@ -931,10 +945,7 @@ export default function OnboardingApp() {
           setCompletingTask(t);
         }}
         onAcknowledge={handleAcknowledge}
-        onOpenTaskIssue={(t) => {
-          setCompletingMode("issue");
-          setCompletingTask(t);
-        }}
+        onIssueAction={handleIssueAction}
         onGenerateActionLink={handleGenerateActionLink}
       />
 
@@ -1009,6 +1020,7 @@ export default function OnboardingApp() {
         task={completingTask}
         demoUser={currentPersona.email}
         lockedMode={completingMode}
+        toOwner={Boolean(completingTask && !canCompleteTask(completingTask, currentPersona))}
         issueOnly={Boolean(
           completingTask &&
             (Boolean(completingTask.lockReason) ||
