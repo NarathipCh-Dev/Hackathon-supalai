@@ -19,7 +19,6 @@ import {
   useTheme,
 } from "@mui/material";
 import {
-  AlertTriangle,
   ArrowUpRight,
   Award,
   Check,
@@ -32,7 +31,7 @@ import { formatThaiDate } from "@/lib/api";
 import { HireAvatar } from "@/components/HireAvatar";
 import { TaskAckNote } from "@/components/TaskAckNote";
 import { TaskDoneNote } from "@/components/TaskDoneNote";
-import { TaskIssueNote } from "@/components/TaskIssueNote";
+import { TaskIssueActions, TaskIssueNote, type IssueAction } from "@/components/TaskIssueNote";
 import {
   canCompleteTask,
   isOpenTask,
@@ -55,7 +54,7 @@ interface TasksByHireBoardProps {
   onGenerateActionLink: (task: OnboardingTask) => void;
   onQuickCompleteTask: (task: OnboardingTask) => Promise<void>;
   onCompleteTask: (task: OnboardingTask) => void;
-  onReportIssue: (task: OnboardingTask) => void;
+  onIssueAction: (task: OnboardingTask, action: IssueAction) => void;
   onAcknowledge: (tasks: OnboardingTask[]) => Promise<void>;
   onOpenHireDetail: (hireId: string) => void;
 }
@@ -85,7 +84,7 @@ export function TasksByHireBoard({
   onGenerateActionLink,
   onQuickCompleteTask,
   onCompleteTask,
-  onReportIssue,
+  onIssueAction,
   onAcknowledge,
   onOpenHireDetail,
 }: TasksByHireBoardProps) {
@@ -420,7 +419,7 @@ export function TasksByHireBoard({
           {/* Right: Compact Secondary Actions (Review / Report Issue) */}
           {isOpenTask(t) && (
             <Stack direction="row" spacing={0.75} alignItems="center" flexShrink={0}>
-              {waitAck && canAct && (
+              {waitAck && canAct && t.status !== "blocked" && (
                 <Button
                   size="small"
                   variant="contained"
@@ -444,29 +443,7 @@ export function TasksByHireBoard({
                   เปิดหน้าประเมิน
                 </Button>
               )}
-              {(currentPersona.isHr || (canAct && !isReviewTask(t))) && (
-                <Tooltip title="แจ้งปัญหา / ใส่หมายเหตุ" arrow>
-                  <Button
-                    size="small"
-                    variant="text"
-                    color="inherit"
-                    startIcon={<AlertTriangle size={13} />}
-                    onClick={() => onReportIssue(t)}
-                    sx={{
-                      height: 30,
-                      px: 1.1,
-                      fontSize: 11.5,
-                      color: "text.secondary",
-                      "&:hover": {
-                        color: "#E5484D",
-                        bgcolor: "rgba(229,72,77,0.08)",
-                      },
-                    }}
-                  >
-                    แจ้งปัญหา
-                  </Button>
-                </Tooltip>
-              )}
+              <TaskIssueActions task={t} persona={currentPersona} onAction={onIssueAction} />
             </Stack>
           )}
       </Paper>

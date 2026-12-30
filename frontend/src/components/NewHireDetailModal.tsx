@@ -25,7 +25,6 @@ import {
 } from "@mui/material";
 import {
   X,
-  AlertTriangle,
   Eye,
   ShieldCheck,
   CalendarClock,
@@ -54,7 +53,7 @@ import { AddPlanTaskForm, EditPlanTaskForm } from "@/components/PlanEditor";
 import { HireAvatar } from "@/components/HireAvatar";
 import { TaskAckNote } from "@/components/TaskAckNote";
 import { TaskDoneNote } from "@/components/TaskDoneNote";
-import { TaskIssueNote } from "@/components/TaskIssueNote";
+import { TaskIssueActions, TaskIssueNote, type IssueAction } from "@/components/TaskIssueNote";
 import {
   PerformanceRadarChart,
   type RadarAxisItem,
@@ -126,6 +125,7 @@ interface Props {
     openIssue: string | null;
     acknowledgedAt?: string | null;
     acknowledgedBy?: string | null;
+    task?: Partial<OnboardingTask>;
   } | null;
   /** สั่งเปิดแท็บ (เปลี่ยน object ทุกครั้งที่สั่ง) */
   focusTab: { tab: HireFocus } | null;
@@ -135,7 +135,7 @@ interface Props {
   onChanged: (toastMessage: string) => void;
   onOpenTaskComplete: (task: OnboardingTask) => void;
   onAcknowledge: (tasks: OnboardingTask[]) => Promise<void>;
-  onOpenTaskIssue?: (task: OnboardingTask) => void;
+  onIssueAction: (task: OnboardingTask, action: IssueAction) => void;
   onGenerateActionLink: (task: OnboardingTask) => void;
 }
 
@@ -149,7 +149,7 @@ export function NewHireDetailModal({
   onChanged,
   onOpenTaskComplete,
   onAcknowledge,
-  onOpenTaskIssue,
+  onIssueAction,
   onGenerateActionLink,
 }: Props) {
   const demoUser = persona.email;
@@ -281,6 +281,7 @@ export function NewHireDetailModal({
               t.id === taskPatch.taskId
                 ? {
                     ...t,
+                    ...taskPatch.task,
                     status: taskPatch.status,
                     openIssue: taskPatch.openIssue,
                     acknowledgedAt: taskPatch.acknowledgedAt ?? t.acknowledgedAt,
@@ -1157,7 +1158,9 @@ export function NewHireDetailModal({
 
                     {/* Pulse Check Sentiment Card (HR & Manager) */}
                     {(isHr || isManager) && detail.pulses && detail.pulses.length > 0 && (() => {
-                      const latestPulse = detail.pulses[0];
+                      // เรื่องกังวลที่ยังไม่มีคนดูแลขึ้นก่อน แม้น้องจะเช็กอินใหม่แล้ว
+                      const latestPulse = detail.pulses.find((x) => x.followUpStatus === "needed") ?? detail.pulses[0];
+                      const trend = detail.pulses.slice(0, 7).reverse();
                       const needsCare = latestPulse.followUpStatus === "needed";
                       const moodText =
                         latestPulse.moodScore === 3
@@ -1212,7 +1215,7 @@ export function NewHireDetailModal({
                               <Box>
                                 <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap">
                                   <Typography sx={{ fontSize: 13.5, fontWeight: 700 }}>
-                                    Pulse Check ({latestPulse.checkpointName}): {moodText}
+                                    เช็กอินความรู้สึก: {moodText}
                                   </Typography>
                                   {needsCare && (
                                     <Chip
@@ -1245,6 +1248,20 @@ export function NewHireDetailModal({
                                   ส่งเมื่อ {formatThaiDateTime(latestPulse.respondedAt)}
                                   {latestPulse.followUpNote ? ` · ${latestPulse.followUpNote}` : ""}
                                 </Typography>
+                                {trend.length > 1 && (
+                                  <Stack direction="row" alignItems="center" flexWrap="wrap" gap={0.75} sx={{ mt: 1 }}>
+                                    <Typography sx={{ fontSize: 12, color: "text.secondary" }}>ย้อนหลัง {trend.length} ครั้ง</Typography>
+                                    {trend.map((x) => {
+                                      const mood = x.moodScore === 3 ? "😊" : x.moodScore === 2 ? "😐" : "😟";
+                                      const text = `${formatThaiDateTime(x.respondedAt)}${x.comment ? ` · ${x.comment}` : ""}`;
+                                      return (
+                                        <Tooltip key={x.id} title={text} arrow>
+                                          <Box component="span" role="img" aria-label={text} sx={{ fontSize: 17, lineHeight: 1 }}>{mood}</Box>
+                                        </Tooltip>
+                                      );
+                                    })}
+                                  </Stack>
+                                )}
                               </Box>
                             </Stack>
 
@@ -2114,7 +2131,7 @@ export function NewHireDetailModal({
                             )}
                             {isOpenTask(t) && !editingPlan && (
                               <Stack direction="row" spacing={0.75} alignItems="center" flexShrink={0}>
-                                {canAct && needsAck(t) && (
+                                {canAct && needsAck(t) && t.status !== "blocked" && (
                                   <Button size="small" variant="contained" disabled={busy} onClick={() => acknowledge([t])}>
                                     รับทราบงาน
                                   </Button>
@@ -2130,29 +2147,7 @@ export function NewHireDetailModal({
                                     เปิดหน้าประเมิน
                                   </Button>
                                 )}
-                                {onOpenTaskIssue && (isHr || (canAct && !reviewTask)) && (
-                                  <Tooltip title="แจ้งปัญหา / ใส่หมายเหตุ" arrow>
-                                    <Button
-                                      size="small"
-                                      variant="text"
-                                      color="inherit"
-                                      startIcon={<AlertTriangle size={13} />}
-                                      onClick={() => onOpenTaskIssue(t)}
-                                      sx={{
-                                        height: 30,
-                                        px: 1.1,
-                                        fontSize: 11.5,
-                                        color: "text.secondary",
-                                        "&:hover": {
-                                          color: "#E5484D",
-                                          bgcolor: "rgba(229,72,77,0.08)",
-                                        },
-                                      }}
-                                    >
-                                      แจ้งปัญหา
-                                    </Button>
-                                  </Tooltip>
-                                )}
+                                <TaskIssueActions task={t} persona={persona} busy={busy} onAction={onIssueAction} />
                               </Stack>
                             )}
                           </Paper>

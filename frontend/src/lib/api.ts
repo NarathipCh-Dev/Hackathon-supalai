@@ -232,6 +232,14 @@ export const api = {
       body: { body },
     }),
 
+  /** เจ้าของงานรับเรื่องปัญหา */
+  receiveTaskIssue: (demoUser: string, taskId: string) =>
+    request<OnboardingTask>(`/tasks/${taskId}/issues/receive`, { method: "POST", demoUser }),
+
+  /** แก้ปัญหาแล้ว งานกลับมาทำต่อ (ยังไม่ปิดงาน) */
+  resolveTaskIssue: (demoUser: string, taskId: string, resolution: string) =>
+    request<OnboardingTask>(`/tasks/${taskId}/issues/resolve`, { method: "POST", demoUser, body: { body: resolution } }),
+
   createActionLink: (demoUser: string, taskId: string) =>
     request<{ token: string; url: string }>(`/tasks/${taskId}/action-links`, {
       method: "POST",
