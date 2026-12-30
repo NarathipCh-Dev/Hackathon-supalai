@@ -6,6 +6,7 @@ import { GlassSidebar } from "@/components/GlassSidebar";
 import { MobilePortalView } from "@/components/MobilePortalView";
 import { NewHireWebWorkspace } from "@/components/NewHireWebWorkspace";
 import type { NewHireTabId } from "@/components/PortalAiBuddy";
+import { avatarName } from "@/lib/avatar";
 import { buildNewHirePersonas, type DemoPersona, type NewHireSummary } from "@/lib/types";
 import { readView, saveView } from "@/lib/viewState";
 import { useColorMode } from "@/theme/ThemeRegistry";
@@ -67,7 +68,7 @@ function PortalDesktop({ hires }: { hires: NewHireSummary[] }) {
       email: `newhire:${employeeId}`,
       label,
       roleLabel: "พนักงานใหม่",
-      shortCode: label.slice(0, 2),
+      shortCode: avatarName(label),
       accent: "from-amber-400 to-blue-900",
       isNewHire: true,
       employeeId,

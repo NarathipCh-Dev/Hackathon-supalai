@@ -6,14 +6,12 @@ import {
   Box,
   Button,
   ButtonBase,
-  Chip,
   Dialog,
   DialogContent,
   Grid,
   Grow,
   IconButton,
   InputBase,
-  LinearProgress,
   Paper,
   Snackbar,
   Stack,
@@ -53,7 +51,6 @@ import {
   isReviewTask,
   linkButtonLabel,
   needsHr,
-  readinessText,
   summaryFromDetail,
   taskOwnerLabel,
   withRealReadiness,
@@ -87,8 +84,7 @@ import {
   type TaskFilter,
 } from "@/components/TaskFilters";
 import { TaskIssueNote } from "@/components/TaskIssueNote";
-import { HireStatusChip, PassedBanner } from "@/components/HireStatusChip";
-import { HireAttention } from "@/components/HireAttention";
+import { HireCard } from "@/components/HireCard";
 import { ImportHireModal } from "@/components/ImportHireModal";
 import { GlassDatePicker } from "@/components/GlassDatePicker";
 import {
@@ -812,102 +808,19 @@ export default function OnboardingApp() {
 
               <Grid container spacing={2}>
                 {visibleHiresInOrder.map((h) => (
-                  <Grid size={{ xs: 12, md: 6, xl: 4 }} key={h.id}>
-                    <Paper
-                      variant="outlined"
-                      onClick={() => setSelectedHireId(h.id)}
-                      sx={{
-                        p: 2.75,
-                        borderRadius: "20px",
-                        cursor: "pointer",
-                        ...(h.status === "passed" && {
-                          borderColor: isDark ? "rgba(110,190,140,0.45)" : "#A9D3B6",
-                          borderWidth: 2,
-                        }),
-                        transition: "transform 200ms ease, border-color 200ms ease",
-                        "&:hover": {
-                          transform: "translateY(-2px)",
-                          borderColor: "rgba(200,155,60,0.4)",
-                        },
-                      }}
-                    >
-                      <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
-                        <Box>
-                          <Typography sx={{ fontSize: 15.5, fontWeight: 600 }}>
-                            {h.name}
-                          </Typography>
-                          <Typography sx={{ fontSize: 12.5, color: "text.secondary" }}>
-                            {h.position || "—"} · {h.orgUnit || "—"}
-                          </Typography>
-                        </Box>
-                        <HireStatusChip status={h.status} dark={isDark} />
-                      </Stack>
-
-                      <Stack direction="row" flexWrap="wrap" gap={0.75} sx={{ mt: 2 }}>
-                        {h.orgUnit && (
-                          <Chip size="small" label={h.orgUnit} sx={{ fontSize: 11 }} />
-                        )}
-                        <Chip
-                          size="small"
-                          label={
-                            h.status === "pending_confirmation"
-                              ? "รอ HR กำหนดวันเริ่มงาน"
-                              : `เริ่ม ${formatThaiDate(h.startDate)}`
-                          }
-                          sx={{ fontSize: 11 }}
-                        />
-                      </Stack>
-
-                      {h.status === "passed" ? (
-                        <Box sx={{ mt: 2 }}>
-                          <PassedBanner
-                            passedAt={h.passedAt}
-                            tasksLeft={(h.tasksTotal ?? 0) - (h.tasksDone ?? 0)}
-                            dark={isDark}
-                          />
-                        </Box>
-                      ) : (
-                        <Box sx={{ mt: 2 }}>
-                          <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.5, fontSize: 11.5 }}>
-                            <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>ความพร้อมวันแรก</Typography>
-                            <Typography className="tabular-nums" sx={{ fontSize: 11.5, fontWeight: 600 }}>
-                              {readinessText(h)}
-                            </Typography>
-                          </Stack>
-                          <LinearProgress
-                            variant="determinate"
-                            value={h.readinessPct ?? 0}
-                            sx={{
-                              height: 6,
-                              borderRadius: 99,
-                              "& .MuiLinearProgress-bar": {
-                                borderRadius: 99,
-                                background: isDark
-                                  ? "linear-gradient(90deg, #C89B3C, #F0D588)"
-                                  : "linear-gradient(90deg, #0D2545, #C89B3C)",
-                              },
-                            }}
-                          />
-                          <HireAttention hire={h} onOpen={(tab) => openHire(h.id, tab)} />
-                        </Box>
-                      )}
-
-                      {currentPersona.isHr && h.status === "pending_confirmation" && (
-                        <Button
-                          fullWidth
-                          size="small"
-                          variant="contained"
-                          sx={{ mt: 2 }}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setConfirmStartDate(h.startDate || addDaysIso(14));
-                            setConfirmingHire(h);
-                          }}
-                        >
-                          กำหนดวันเริ่มงาน &amp; สร้างแผนอัตโนมัติ
-                        </Button>
-                      )}
-                    </Paper>
+                  <Grid size={{ xs: 12, sm: 6, md: 4, lg: 3 }} key={h.id}>
+                    <HireCard
+                      hire={h}
+                      onOpen={(tab) => (tab ? openHire(h.id, tab) : setSelectedHireId(h.id))}
+                      onConfirm={
+                        currentPersona.isHr && h.status === "pending_confirmation"
+                          ? () => {
+                              setConfirmStartDate(h.startDate || addDaysIso(14));
+                              setConfirmingHire(h);
+                            }
+                          : undefined
+                      }
+                    />
                   </Grid>
                 ))}
               </Grid>

@@ -35,6 +35,7 @@ import {
   FileText,
   Gift,
 } from "lucide-react";
+import { avatarFont, avatarName } from "@/lib/avatar";
 import type { NewHireTabId } from "./PortalAiBuddy";
 import { getAllowedTabs, getDefaultTab, readinessText } from "@/lib/taskAccess";
 import {
@@ -469,12 +470,12 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        fontSize: 11,
+                        fontSize: avatarFont(avatarName(h.name), 32),
                         fontWeight: 700,
                         color: "#FFF",
                       }}
                     >
-                      {h.name.slice(0, 2)}
+                      {avatarName(h.name)}
                     </Box>
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                       <Typography noWrap sx={{ fontSize: 12.5, fontWeight: 600, color: "#FFF" }}>
@@ -846,7 +847,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                fontSize: 11.5,
+                fontSize: currentPersona.isNewHire ? avatarFont(currentPersona.shortCode, 34) : 11.5,
                 fontWeight: 700,
                 color: currentPersona.shortCode === "HR" ? "#08182E" : "#FFFFFF",
                 boxShadow: "0 4px 12px rgba(0,0,0,0.35)",
@@ -948,7 +949,7 @@ export const GlassSidebar = React.memo(function GlassSidebar({
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "center",
-                          fontSize: 10,
+                          fontSize: avatarFont(p.shortCode, 28),
                           fontWeight: 700,
                           color: "#F5DF99",
                         }}

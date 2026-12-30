@@ -22,6 +22,7 @@ import {
   Sun,
   Check,
 } from "lucide-react";
+import { avatarFont } from "@/lib/avatar";
 import type { ActiveTab } from "./GlassSidebar";
 import {
   DEMO_PERSONAS,
@@ -302,7 +303,7 @@ export const MobileTopBar = React.memo(function MobileTopBar({
                   sx={{
                     width: 40,
                     height: 40,
-                    fontSize: 12,
+                    fontSize: currentPersona.isNewHire ? avatarFont(currentPersona.shortCode, 40) : 12,
                     fontWeight: 700,
                     bgcolor: isDark ? "#152B4B" : "#0D2545",
                     color: isDark ? "#F0D588" : "#FFFFFF",
@@ -400,7 +401,7 @@ export const MobileTopBar = React.memo(function MobileTopBar({
                         width: 28,
                         height: 28,
                         borderRadius: "9px",
-                        fontSize: 10.5,
+                        fontSize: avatarFont(p.shortCode, 28),
                         fontWeight: 700,
                         background:
                           "linear-gradient(135deg, #1B4278 0%, #0D2545 55%, #D4AF37 100%)",
