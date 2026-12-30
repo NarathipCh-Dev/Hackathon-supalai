@@ -29,6 +29,7 @@ export function DocumentReviewList({ detail, demoUser, isHr, onReviewed }: Props
   const isDark = useTheme().palette.mode === "dark";
   const [preview, setPreview] = useState<{ code: string; url: string; type: string } | null>(null);
   const [rejecting, setRejecting] = useState<string | null>(null);
+  const [waiving, setWaiving] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,6 +66,20 @@ export function DocumentReviewList({ detail, demoUser, isHr, onReviewed }: Props
           : code === "PARKING"
           ? "อนุมัติที่จอดรถแล้ว ส่งงานให้ธุรการเตรียมที่จอดแล้ว"
           : `ตรวจ "${name}" ผ่านแล้ว เหลืออีก ${res.remaining} ใบ`
+      );
+    });
+
+  const waive = (code: string, name: string, on: boolean) =>
+    run(async () => {
+      const res = await api.waiveDocument(demoUser, detail.id, code, on, reason);
+      setWaiving(null);
+      setReason("");
+      onReviewed(
+        !on
+          ? `เลิกยกเว้น "${name}" แล้ว น้องต้องส่งตามปกติ`
+          : res.taskClosed
+          ? `ยกเว้น "${name}" แล้ว เอกสารครบ ปิดงานอัปโหลดเอกสารให้แล้ว`
+          : `ยกเว้น "${name}" แล้ว`
       );
     });
 
@@ -114,6 +129,8 @@ export function DocumentReviewList({ detail, demoUser, isHr, onReviewed }: Props
                       <Typography noWrap sx={{ fontSize: 11.5, color: "text.secondary" }}>
                         {d.status === "rejected" && d.rejectReason
                           ? `ให้ส่งใหม่: ${d.rejectReason}`
+                          : d.status === "waived"
+                          ? `ยกเว้น: ${d.waivedReason ?? ""}`
                           : onsite
                           ? `ส่งออนไลน์ไม่ได้ · เซ็นตัวจริงวันเริ่มงาน ${formatThaiDate(detail.startDate)}`
                           : d.fileName || (d.dueDate ? `ส่งภายใน ${formatThaiDate(d.dueDate)}` : "")}
@@ -128,7 +145,7 @@ export function DocumentReviewList({ detail, demoUser, isHr, onReviewed }: Props
                     <DocStatusChip status={d.status} dark={isDark} />
                   )}
                 </Stack>
-                {d.mode === "copy_then_original" && (
+                {d.mode === "copy_then_original" && d.status !== "waived" && (
                   <Typography sx={{ mt: 0.5, pl: 3.25, fontSize: 11.5, color: "text.secondary" }}>
                     {d.originalReceivedAt
                       ? `ได้รับตัวจริงแล้ว ${formatThaiDate(d.originalReceivedAt)}`
@@ -144,6 +161,22 @@ export function DocumentReviewList({ detail, demoUser, isHr, onReviewed }: Props
                     sx={{ mt: 1.25, mr: 1 }}
                   >
                     {onsite ? "เซ็นตัวจริงแล้ว" : "รับตัวจริงแล้ว"}
+                  </Button>
+                )}
+
+                {isHr && d.waivable && ["not_submitted", "rejected", "waived"].includes(d.status) && (
+                  <Button
+                    size="small"
+                    disabled={busy}
+                    onClick={() => {
+                      if (d.status === "waived") return waive(d.code, d.name, false);
+                      setReason("");
+                      setRejecting(null);
+                      setWaiving(waiving === d.code ? null : d.code);
+                    }}
+                    sx={{ mt: 0.75, ml: 2.25 }}
+                  >
+                    {d.status === "waived" ? "เลิกยกเว้น" : "ยกเว้นเอกสารนี้"}
                   </Button>
                 )}
 
@@ -183,6 +216,7 @@ export function DocumentReviewList({ detail, demoUser, isHr, onReviewed }: Props
                           disabled={busy}
                           onClick={() => {
                             setReason("");
+                            setWaiving(null);
                             setRejecting(rejecting === d.code ? null : d.code);
                           }}
                         >
@@ -193,7 +227,7 @@ export function DocumentReviewList({ detail, demoUser, isHr, onReviewed }: Props
                   </Stack>
                 )}
 
-                {rejecting === d.code && (
+                {(rejecting === d.code || waiving === d.code) && (
                   <Stack
                     component="form"
                     direction="row"
@@ -201,7 +235,8 @@ export function DocumentReviewList({ detail, demoUser, isHr, onReviewed }: Props
                     sx={{ mt: 1.25 }}
                     onSubmit={(e: React.FormEvent) => {
                       e.preventDefault();
-                      review(d.code, d.name, false);
+                      if (waiving === d.code) waive(d.code, d.name, true);
+                      else review(d.code, d.name, false);
                     }}
                   >
                     <TextField
@@ -209,13 +244,13 @@ export function DocumentReviewList({ detail, demoUser, isHr, onReviewed }: Props
                       required
                       fullWidth
                       size="small"
-                      label="เหตุผลที่ให้ส่งใหม่"
-                      placeholder="เช่น ภาพไม่ชัด กรุณาถ่ายใหม่"
+                      label={waiving === d.code ? "เหตุผลที่ยกเว้น" : "เหตุผลที่ให้ส่งใหม่"}
+                      placeholder={waiving === d.code ? "เช่น เพิ่งเรียนจบ ยังไม่เคยทำงาน" : "เช่น ภาพไม่ชัด กรุณาถ่ายใหม่"}
                       value={reason}
                       onChange={(e) => setReason(e.target.value)}
                     />
-                    <Button type="submit" variant="contained" color="error" disabled={busy}>
-                      ส่ง
+                    <Button type="submit" variant="contained" color={waiving === d.code ? "primary" : "error"} disabled={busy}>
+                      {waiving === d.code ? "ยกเว้น" : "ส่ง"}
                     </Button>
                   </Stack>
                 )}
