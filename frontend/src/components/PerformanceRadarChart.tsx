@@ -36,9 +36,11 @@ function polarToCartesian(cx: number, cy: number, radius: number, angleRad: numb
 function gradeFromScore(avg: number, hasAnyScore: boolean) {
   if (!hasAnyScore) return { label: "รอผลประเมิน", tone: "neutral" as const };
   if (avg >= 4.5) return { label: "ดีเยี่ยม (S)", tone: "gold" as const };
-  if (avg >= 3.8) return { label: "ดีมาก (A)", tone: "gold" as const };
-  if (avg >= 3.0) return { label: "ผ่านเกณฑ์ (B)", tone: "navy" as const };
-  return { label: "ต้องพัฒนาเพิ่ม (C)", tone: "warn" as const };
+  if (avg >= 4.0) return { label: "ดีมาก (A)", tone: "gold" as const };
+  if (avg >= 3.3) return { label: "ดี / ผ่านเกณฑ์ (B)", tone: "navy" as const };
+  if (avg >= 2.5) return { label: "พอใช้ (C)", tone: "warn" as const };
+  if (avg >= 1.8) return { label: "ต้องพัฒนาเพิ่ม (D)", tone: "orange" as const };
+  return { label: "ต้องปรับปรุงเร่งด่วน (E)", tone: "danger" as const };
 }
 
 /**
@@ -155,6 +157,16 @@ export const PerformanceRadarChart = React.memo(function PerformanceRadarChart({
                 ? {
                     bgcolor: "rgba(245,158,11,0.18)",
                     color: isDark ? "#FCD34D" : "#B45309",
+                  }
+                : grade.tone === "orange"
+                ? {
+                    bgcolor: "rgba(249,115,22,0.18)",
+                    color: isDark ? "#FDBA74" : "#C2410C",
+                  }
+                : grade.tone === "danger"
+                ? {
+                    bgcolor: "rgba(239,68,68,0.18)",
+                    color: isDark ? "#FCA5A5" : "#B91C1C",
                   }
                 : {
                     bgcolor: isDark

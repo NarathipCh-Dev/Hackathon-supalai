@@ -255,6 +255,71 @@ html.theme-transitioning *::after {
   animation: ocrScanLine 1.5s ease-in-out infinite;
 }
 
+/* True Two-Sided 3D Card-Flip + Float-to-Center Expand Animation (Single Unbroken 120fps Curve) */
+@keyframes cardFlipBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes cardFlipBackdropOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes cardSpinFloatToCenter {
+  from {
+    transform: translate3d(var(--flip-dx, 0px), var(--flip-dy, 0px), 0)
+      scale(var(--flip-scale, 0.42))
+      rotateY(0deg);
+  }
+  to {
+    transform: translate3d(0, 0, 0) scale(1) rotateY(180deg);
+  }
+}
+
+@keyframes cardSpinFloatBack {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotateY(180deg);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(var(--flip-dx, 0px), var(--flip-dy, 0px), 0)
+      scale(var(--flip-scale, 0.42))
+      rotateY(0deg);
+  }
+}
+
+.card-flip-backdrop-enter {
+  will-change: opacity;
+  animation: cardFlipBackdropIn 220ms ease-out forwards;
+}
+
+.card-flip-backdrop-exit {
+  will-change: opacity;
+  animation: cardFlipBackdropOut 240ms ease-in forwards;
+}
+
+.card-flip-3d-enter {
+  transform-style: preserve-3d;
+  will-change: transform;
+  animation: cardSpinFloatToCenter 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.card-flip-3d-exit {
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+  animation: cardSpinFloatBack 280ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
 /* Custom Slim Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;

@@ -190,6 +190,129 @@ LANGUAGE sql STABLE AS $$
 $$;
 
 -- ---------------------------------------------------------------------
+-- อุปกรณ์พื้นฐาน 5 อย่างสำหรับทุกฝ่าย + อุปกรณ์เฉพาะฝ่าย (ฝ่ายขาย: ยูนิฟอร์ม / ฝ่ายวิศวกร: ชุดเซฟตี้)
+-- ---------------------------------------------------------------------
+INSERT INTO onboarding.org_units (core_org_unit_id, name_th, default_location_id)
+SELECT 'ORG-SALES', 'ฝ่ายขาย', (SELECT id FROM onboarding.locations WHERE code = 'HQ')
+WHERE NOT EXISTS (SELECT 1 FROM onboarding.org_units WHERE core_org_unit_id = 'ORG-SALES');
+
+INSERT INTO onboarding.positions (core_position_id, name_th, job_family) VALUES
+ ('POS-SALES', 'เจ้าหน้าที่ฝ่ายขาย', 'sales'),
+ ('POS-MKT',   'เจ้าหน้าที่การตลาด',  'marketing')
+ON CONFLICT (core_position_id) DO NOTHING;
+
+-- ทุกฝ่ายต้องได้รับครบ 5 อย่างพื้นฐาน (อีเมลบริษัท, โน้ตบุ๊ก, สิทธิ์ระบบภายใน, บัตรจอดรถ+ที่จอดรถ, บัตรพนักงาน) + แยกโต๊ะทำงานเป็นอีกรายการ
+UPDATE onboarding.task_templates
+   SET title_th = 'บัตรจอดรถ + ที่จอดรถ',
+       applies_work_modes = NULL
+ WHERE code = 'GA_PARKING_DESK';
+
+UPDATE onboarding.tasks
+   SET title_th = 'บัตรจอดรถ + ที่จอดรถ'
+ WHERE code = 'GA_PARKING_DESK';
+
+INSERT INTO onboarding.task_templates (
+  plan_template_id, milestone_id, code, title_th, owner_type, owner_team_id,
+  offset_days, blocks_day1, evidence_type, sort_order
+)
+SELECT pt.id,
+       tm.id,
+       'GA_DESK',
+       'จัดเตรียมโต๊ะทำงาน',
+       'team',
+       (SELECT id FROM onboarding.support_teams WHERE code = 'GA'),
+       -7,
+       true,
+       'text',
+       7
+FROM onboarding.plan_templates pt
+LEFT JOIN onboarding.template_milestones tm
+  ON tm.plan_template_id = pt.id AND tm.code = 'D-7'
+WHERE pt.status = 'published'
+  AND NOT EXISTS (
+    SELECT 1 FROM onboarding.task_templates x
+     WHERE x.plan_template_id = pt.id AND x.code = 'GA_DESK'
+  );
+
+-- เติมงาน "จัดเตรียมโต๊ะทำงาน" ให้แผนที่กำลังใช้งานอยู่ด้วย
+INSERT INTO onboarding.tasks (
+  plan_id, new_hire_id, task_template_id, milestone_id, code, title_th,
+  owner_type, owner_team_id, due_date, original_due_date, blocks_day1, is_mandatory, evidence_type
+)
+SELECT p.id,
+       p.new_hire_id,
+       tt.id,
+       pm.id,
+       'GA_DESK',
+       'จัดเตรียมโต๊ะทำงาน',
+       'team',
+       tt.owner_team_id,
+       coalesce(pk.due_date, h.start_date - 7),
+       coalesce(pk.original_due_date, h.start_date - 7),
+       true,
+       true,
+       'text'
+FROM onboarding.onboarding_plans p
+JOIN onboarding.new_hires h ON h.id = p.new_hire_id AND h.deleted_at IS NULL
+JOIN onboarding.task_templates tt ON tt.plan_template_id = p.plan_template_id AND tt.code = 'GA_DESK'
+LEFT JOIN onboarding.plan_milestones pm ON pm.plan_id = p.id AND pm.code = 'D-7'
+LEFT JOIN onboarding.tasks pk ON pk.plan_id = p.id AND pk.code = 'GA_PARKING_DESK'
+WHERE p.status = 'active'
+  AND NOT EXISTS (
+    SELECT 1 FROM onboarding.tasks x WHERE x.plan_id = p.id AND x.code = 'GA_DESK'
+  );
+
+UPDATE onboarding.task_templates
+   SET title_th = 'เบิกชุดเซฟตี้ของบริษัท (PPE)'
+ WHERE code = 'GA_PPE';
+
+-- ปิดงาน "เลือก Buddy + แผนสัปดาห์แรก" ออกจากแผนของทุกคน และปลด dependency ของ BUDDY_HELLO
+UPDATE onboarding.task_templates
+   SET is_active = false
+ WHERE code = 'MGR_PICK_BUDDY';
+
+UPDATE onboarding.task_templates
+   SET depends_on_code = NULL
+ WHERE depends_on_code = 'MGR_PICK_BUDDY';
+
+DELETE FROM onboarding.tasks
+ WHERE code = 'MGR_PICK_BUDDY';
+
+-- อัปเดตชื่องานประเมินทดลองงานให้ตรงกับแบบประเมิน 6 ด้าน
+UPDATE onboarding.task_templates
+   SET title_th = 'ประเมินผ่านทดลองงาน 6 ด้าน'
+ WHERE code = 'MGR_PROBATION_REVIEW';
+
+UPDATE onboarding.tasks
+   SET title_th = 'ประเมินผ่านทดลองงาน 6 ด้าน'
+ WHERE code = 'MGR_PROBATION_REVIEW';
+
+-- ฝ่ายขาย: เพิ่มงานเบิกชุดยูนิฟอร์มฝ่ายขายอัตโนมัติ
+INSERT INTO onboarding.task_templates (
+  plan_template_id, milestone_id, code, title_th, owner_type, owner_team_id,
+  offset_days, blocks_day1, evidence_type, applies_position_ids, sort_order
+)
+SELECT pt.id,
+       tm.id,
+       'GA_SALES_UNIFORM',
+       'เบิกชุดยูนิฟอร์มฝ่ายขาย',
+       'team',
+       (SELECT id FROM onboarding.support_teams WHERE code = 'GA'),
+       -5,
+       true,
+       'text',
+       ARRAY[(SELECT id FROM onboarding.positions WHERE core_position_id = 'POS-SALES')],
+       8
+FROM onboarding.plan_templates pt
+LEFT JOIN onboarding.template_milestones tm
+  ON tm.plan_template_id = pt.id AND tm.code = 'D-7'
+WHERE pt.status = 'published'
+  AND NOT EXISTS (
+    SELECT 1 FROM onboarding.task_templates x
+     WHERE x.plan_template_id = pt.id AND x.code = 'GA_SALES_UNIFORM'
+  );
+
+-- ---------------------------------------------------------------------
 -- สร้างแผนจริงจาก template (งาน + เอกสาร + สวัสดิการ)
 -- ---------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION onboarding.generate_plan(p_hire uuid, p_by uuid) RETURNS uuid

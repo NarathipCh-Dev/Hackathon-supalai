@@ -7,6 +7,50 @@ import {
   type OnboardingTask,
 } from "./types";
 
+export type StaffTab =
+  | "overview"
+  | "new-hires"
+  | "tasks"
+  | "notifications"
+  | "portal";
+
+export const isManagerPersona = (p: DemoPersona) =>
+  !p.isHr && !p.isNewHire && p.email.startsWith("manager.");
+
+export const isSupportPersona = (p: DemoPersona) =>
+  !p.isHr && !p.isNewHire && Boolean(p.defaultTeam);
+
+export const isBuddyPersona = (p: DemoPersona) =>
+  !p.isHr && !p.isNewHire && p.email.startsWith("buddy@");
+
+/** เมนูที่แต่ละโรลมีสิทธิ์เข้าถึงได้จริง (RBAC) */
+export function getAllowedTabs(p: DemoPersona): StaffTab[] {
+  if (p.isNewHire) return ["portal"];
+  if (p.isHr) return ["overview", "new-hires", "tasks", "notifications"];
+  if (isManagerPersona(p)) return ["tasks", "new-hires", "notifications"];
+  // ฝ่ายสนับสนุน (IT, GA, Payroll, ฝึกอบรม, จป.) และ Buddy เห็นเฉพาะงานของตัวเอง + แจ้งเตือน
+  return ["tasks", "notifications"];
+}
+
+export function getDefaultTab(p: DemoPersona): StaffTab {
+  if (p.isNewHire) return "portal";
+  if (p.isHr) return "overview";
+  return "tasks";
+}
+
+/** คำอธิบายสิทธิ์ของโรลปัจจุบันสำหรับแสดงบนหน้าจอ */
+export function getRoleScopeLabel(p: DemoPersona): string {
+  if (p.isNewHire) return "สิทธิ์พนักงานใหม่ · พอร์ทัลส่วนตัว เอกสาร ปฏิทิน และสวัสดิการ";
+  if (p.isHr) return "สิทธิ์ HR Admin · ดูภาพรวม พนักงานทุกคน งานทุกฝ่าย และแจ้งเตือน";
+  if (isManagerPersona(p))
+    return "สิทธิ์หัวหน้างาน · ดูงานของฉัน พนักงานในความดูแล และประเมินทดลองงาน";
+  if (isBuddyPersona(p))
+    return "สิทธิ์พี่เลี้ยง (Buddy) · ดูและเช็กงานดูแลน้องใหม่เฉพาะของตัวเอง + แจ้งเตือน";
+  const teamName =
+    TEAM_CODES.find((t) => t.code === p.defaultTeam)?.label ?? p.roleLabel;
+  return `สิทธิ์ฝ่าย${teamName} · ดูและติ๊กปิดงานเฉพาะฝ่ายตัวเอง + แจ้งเตือน`;
+}
+
 export const isOpenTask = (t: OnboardingTask) =>
   ["pending", "in_progress", "blocked"].includes(t.status);
 
@@ -127,9 +171,20 @@ export function withReviewNotices(
   return [...extra, ...list];
 }
 
+/** รวมแจ้งเตือนมอบหมาย/ใกล้ครบกำหนดของพนักงานคนเดียวกันในฝ่ายเดียวกันให้เหลือ 1 รายการ */
+export function notificationGroupKey(n: NotificationItem): string {
+  if (
+    (n.template === "TASK_ASSIGNED" || n.template === "TASK_DUE_SOON") &&
+    (n.newHireId || n.newHireName)
+  ) {
+    return `grp:${n.template}:${n.newHireId ?? n.newHireName}:${n.toTeam ?? n.toUser ?? ""}`;
+  }
+  return n.ref ?? n.id;
+}
+
 /** เรื่องที่ฉันต้องทำ: ส่งถึงฉันและยังไม่เสร็จ (เรื่องเดียวเตือนหลายครั้งนับครั้งเดียว) */
 export function countTodo(list: NotificationItem[]): number {
-  return new Set(list.filter((n) => n.mine && n.open).map((n) => n.ref ?? n.id)).size;
+  return new Set(list.filter((n) => n.mine && n.open).map(notificationGroupKey)).size;
 }
 
 /** ชื่อปุ่มลิงก์: งานของคนอื่นบอกเลยว่าส่งให้ใคร */

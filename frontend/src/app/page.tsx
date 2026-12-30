@@ -8,6 +8,7 @@ import {
   ButtonBase,
   Chip,
   Dialog,
+  DialogContent,
   Divider,
   Grid,
   Grow,
@@ -49,7 +50,11 @@ import {
   canCompleteTask,
   canCreateLink,
   countTodo,
+  getAllowedTabs,
+  getDefaultTab,
+  getRoleScopeLabel,
   hireExtras,
+  isManagerPersona,
   isOpenTask,
   isReviewTask,
   linkButtonLabel,
@@ -96,6 +101,7 @@ import { TaskIssueNote } from "@/components/TaskIssueNote";
 import { HireStatusChip, PassedBanner } from "@/components/HireStatusChip";
 import { HireAttention } from "@/components/HireAttention";
 import { ImportHireModal } from "@/components/ImportHireModal";
+import { GlassDatePicker } from "@/components/GlassDatePicker";
 import {
   ActionLinkResultModal,
   CompleteTaskModal,
@@ -172,8 +178,14 @@ export default function OnboardingApp() {
   // เปิดรายละเอียดตรงแท็บที่เกี่ยวข้อง (จากแจ้งเตือนหรือป้ายบนการ์ด)
   const [focusTab, setFocusTab] = useState<{ tab: HireFocus } | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [confirmingHire, setConfirmingHire] = useState<NewHireSummary | null>(null);
+  const [confirmStartDate, setConfirmStartDate] = useState<string>(addDaysIso(14));
+  const [confirmingBusy, setConfirmingBusy] = useState(false);
   const [completingTask, setCompletingTask] = useState<OnboardingTask | null>(
     null
+  );
+  const [completingMode, setCompletingMode] = useState<"complete" | "issue">(
+    "complete"
   );
   const [actionLinkData, setActionLinkData] = useState<{
     taskTitle: string;
@@ -205,15 +217,23 @@ export default function OnboardingApp() {
         : undefined);
     if (persona) {
       setCurrentPersona(persona);
+      const allowed = getAllowedTabs(persona);
       if (persona.isNewHire) {
         setActiveTab("portal");
-      } else if (v.tab && TABS.includes(v.tab)) {
+      } else if (v.tab && allowed.includes(v.tab)) {
         setActiveTab(v.tab);
+      } else {
+        setActiveTab(getDefaultTab(persona));
       }
-    } else if (v.tab && TABS.includes(v.tab)) {
-      setActiveTab(v.tab);
+      if (!persona.isHr) {
+        setSelectedTeam("MY");
+      } else if (v.team) {
+        setSelectedTeam(v.team);
+      }
+    } else {
+      if (v.tab && TABS.includes(v.tab)) setActiveTab(v.tab);
+      if (v.team) setSelectedTeam(v.team);
     }
-    if (v.team) setSelectedTeam(v.team);
     if (v.taskFilter) setTaskFilter({ ...DEFAULT_TASK_FILTER, ...v.taskFilter });
     if (v.metric) setReportMetric(v.metric);
     if (v.weeks === 6 || v.weeks === 12) setWeeksSpan(v.weeks);
@@ -386,6 +406,7 @@ export default function OnboardingApp() {
   const handleSelectPersona = useCallback(
     (p: DemoPersona) => {
       setCurrentPersona(p);
+      const allowed = getAllowedTabs(p);
       if (p.isNewHire) {
         setSelectedHireId(null);
         setActiveTab("portal");
@@ -393,19 +414,37 @@ export default function OnboardingApp() {
         return;
       }
       if (!p.isHr) {
-        setSelectedTeam(p.defaultTeam ?? "MY");
+        // โรลที่ไม่ใช่ HR ดูเฉพาะ "งานของฉัน" เท่านั้น (ไม่มีปุ่มฝ่ายซ้ำ)
+        setSelectedTeam("MY");
         setActiveTab((prev) =>
-          prev === "overview" || prev === "portal" ? "tasks" : prev
+          allowed.includes(prev) ? prev : getDefaultTab(p)
         );
       } else {
-        setSelectedTeam("IT");
+        setSelectedTeam("MY");
       }
       showToast(`สลับบัญชีเป็น ${p.label} (${p.roleLabel})`);
     },
     [showToast]
   );
 
-  async function handleConfirmHireQuick(hire: NewHireSummary) {
+  const handleQuickCompleteTask = useCallback(
+    async (task: OnboardingTask) => {
+      try {
+        await api.completeTask(currentPersona.email, task.id);
+        handleTaskDone(`ปิดงาน "${task.title}" เรียบร้อยแล้ว ✓`, {
+          taskId: task.id,
+          status: "done",
+          openIssue: null,
+        });
+      } catch (err) {
+        showToast((err as Error).message);
+      }
+    },
+    [currentPersona.email, handleTaskDone, showToast]
+  );
+
+  async function handleConfirmHireQuick(hire: NewHireSummary, chosenStartDate?: string) {
+    setConfirmingBusy(true);
     try {
       let buddyId: string | undefined;
       try {
@@ -415,14 +454,20 @@ export default function OnboardingApp() {
         // optional
       }
       const res = await api.confirmNewHire(currentPersona.email, hire.id, {
+        startDate: chosenStartDate || hire.startDate,
         buddyId,
       });
+      setConfirmingHire(null);
       await loadAll();
       showToast(
-        `ยืนยัน ${hire.name} สำเร็จ → สร้างแผน ${res.tasks} งานอัตโนมัติ`
+        `ยืนยัน ${hire.name} (เริ่ม ${formatThaiDate(
+          chosenStartDate || hire.startDate
+        )}) สำเร็จ → สร้างแผน ${res.tasks} งานอัตโนมัติ`
       );
     } catch (err) {
       showToast((err as Error).message);
+    } finally {
+      setConfirmingBusy(false);
     }
   }
 
@@ -761,13 +806,30 @@ export default function OnboardingApp() {
     setSelectedHireId(hireId);
   }, []);
 
+  const allowedTabs = useMemo(
+    () => getAllowedTabs(currentPersona),
+    [currentPersona]
+  );
+  const effectiveTab: ActiveTab = allowedTabs.includes(activeTab)
+    ? activeTab
+    : getDefaultTab(currentPersona);
+
+  const visibleHiresInOrder = useMemo(() => {
+    if (isManagerPersona(currentPersona)) {
+      const mine = hiresInOrder.filter((h) => h.manager === currentPersona.label);
+      return mine.length > 0 ? mine : hiresInOrder;
+    }
+    return hiresInOrder;
+  }, [hiresInOrder, currentPersona]);
+
   const scopeTasks = useMemo(() => {
+    if (!currentPersona.isHr) return myTasks;
     return selectedTeam === "MY"
       ? myTasks
       : selectedTeam === "ALL"
       ? allTeamTasks
       : teamTasksMap[selectedTeam] ?? [];
-  }, [selectedTeam, myTasks, allTeamTasks, teamTasksMap]);
+  }, [currentPersona.isHr, selectedTeam, myTasks, allTeamTasks, teamTasksMap]);
 
   const displayedTasks = useMemo(
     () => filterTasks(scopeTasks, taskFilter),
@@ -820,7 +882,7 @@ export default function OnboardingApp() {
 
       {/* Supalai Smoked Navy Glass Sidebar (Pure MUI 7) */}
       <GlassSidebar
-        activeTab={activeTab}
+        activeTab={effectiveTab}
         onSelectTab={setActiveTab}
         newHireTab={newHireTab}
         onSelectNewHireTab={setNewHireTab}
@@ -901,7 +963,7 @@ export default function OnboardingApp() {
           ) : (
             <>
               {/* ==================== OVERVIEW (TALMO REPORTS) ==================== */}
-              {activeTab === "overview" && (
+              {effectiveTab === "overview" && (
             <Stack key="tab-overview" spacing={2.5} className="animate-view-enter">
               <Stack
                 direction="row"
@@ -1306,15 +1368,17 @@ export default function OnboardingApp() {
           )}
 
           {/* ==================== NEW HIRES TAB ==================== */}
-          {activeTab === "new-hires" && (
+          {effectiveTab === "new-hires" && (
             <Stack key="tab-hires" spacing={2.5} className="animate-view-enter">
               <Stack direction="row" flexWrap="wrap" alignItems="flex-end" justifyContent="space-between" gap={2}>
                 <Box>
                   <Typography variant="h1" sx={{ fontSize: 30, color: isDark ? "#FFF" : "#0D2545" }}>
-                    พนักงานใหม่
+                    {isManagerPersona(currentPersona)
+                      ? "พนักงานใหม่ในความดูแล"
+                      : "พนักงานใหม่"}
                   </Typography>
                   <Typography sx={{ mt: 0.5, fontSize: 13.5, color: "text.secondary" }}>
-                    จัดการแผน Onboarding 119 วัน, ตรวจสอบเอกสาร และยืนยันผ่านทดลองงาน
+                    {getRoleScopeLabel(currentPersona)}
                   </Typography>
                 </Box>
                 {currentPersona.isHr && (
@@ -1325,7 +1389,7 @@ export default function OnboardingApp() {
               </Stack>
 
               <Grid container spacing={2}>
-                {hiresInOrder.map((h) => (
+                {visibleHiresInOrder.map((h) => (
                   <Grid size={{ xs: 12, md: 6, xl: 4 }} key={h.id}>
                     <Paper
                       variant="outlined"
@@ -1358,9 +1422,18 @@ export default function OnboardingApp() {
                       </Stack>
 
                       <Stack direction="row" flexWrap="wrap" gap={0.75} sx={{ mt: 2 }}>
-                        <Chip size="small" label={EMPLOYMENT_LABELS[h.employmentType] ?? h.employmentType} sx={{ fontSize: 11 }} />
-                        <Chip size="small" label={WORKMODE_LABELS[h.workMode] ?? h.workMode} sx={{ fontSize: 11 }} />
-                        <Chip size="small" label={`เริ่ม ${formatThaiDate(h.startDate)}`} sx={{ fontSize: 11 }} />
+                        {h.orgUnit && (
+                          <Chip size="small" label={h.orgUnit} sx={{ fontSize: 11 }} />
+                        )}
+                        <Chip
+                          size="small"
+                          label={
+                            h.status === "pending_confirmation"
+                              ? "รอ HR กำหนดวันเริ่มงาน"
+                              : `เริ่ม ${formatThaiDate(h.startDate)}`
+                          }
+                          sx={{ fontSize: 11 }}
+                        />
                       </Stack>
 
                       {h.status === "passed" ? (
@@ -1405,10 +1478,11 @@ export default function OnboardingApp() {
                           sx={{ mt: 2 }}
                           onClick={(e) => {
                             e.stopPropagation();
-                            handleConfirmHireQuick(h);
+                            setConfirmStartDate(h.startDate || addDaysIso(14));
+                            setConfirmingHire(h);
                           }}
                         >
-                          ยืนยัน &amp; สร้างแผนอัตโนมัติ
+                          กำหนดวันเริ่มงาน &amp; สร้างแผนอัตโนมัติ
                         </Button>
                       )}
                     </Paper>
@@ -1419,7 +1493,7 @@ export default function OnboardingApp() {
           )}
 
           {/* ==================== TASKS TAB ==================== */}
-          {activeTab === "tasks" && (
+          {effectiveTab === "tasks" && (
             <Stack key="tab-tasks" spacing={2.5} className="animate-view-enter">
               <Stack direction="row" flexWrap="wrap" alignItems="flex-end" justifyContent="space-between" gap={2}>
                 <Box>
@@ -1427,68 +1501,72 @@ export default function OnboardingApp() {
                     งานเตรียมความพร้อม
                   </Typography>
                   <Typography sx={{ mt: 0.5, fontSize: 13.5, color: "text.secondary" }}>
-                    มุมมองของ {currentPersona.label} ({currentPersona.roleLabel})
+                    มุมมองของ {currentPersona.label} ({currentPersona.roleLabel}) ·{" "}
+                    {getRoleScopeLabel(currentPersona)}
                   </Typography>
                 </Box>
               </Stack>
 
-              <Stack direction="row" flexWrap="wrap" gap={1}>
+              <Stack direction="row" flexWrap="wrap" gap={1} alignItems="center">
                 <Button
                   size="small"
-                  variant={selectedTeam === "MY" ? "contained" : "outlined"}
+                  variant={selectedTeam === "MY" || !currentPersona.isHr ? "contained" : "outlined"}
                   onClick={() => setSelectedTeam("MY")}
                 >
                   งานของฉัน ({countShown(myTasks)})
                 </Button>
                 {currentPersona.isHr && (
-                  <Button
-                    size="small"
-                    variant={selectedTeam === "ALL" ? "contained" : "outlined"}
-                    onClick={() => setSelectedTeam("ALL")}
-                  >
-                    ทุกฝ่าย ({countShown(allTeamTasks)})
-                  </Button>
+                  <>
+                    <Button
+                      size="small"
+                      variant={selectedTeam === "ALL" ? "contained" : "outlined"}
+                      onClick={() => setSelectedTeam("ALL")}
+                    >
+                      ทุกฝ่าย ({countShown(allTeamTasks)})
+                    </Button>
+                    {TEAM_CODES.map((tc) => (
+                      <Button
+                        key={tc.code}
+                        size="small"
+                        variant={selectedTeam === tc.code ? "contained" : "outlined"}
+                        onClick={() => setSelectedTeam(tc.code)}
+                      >
+                        {tc.label} ({countShown(teamTasksMap[tc.code] ?? [])})
+                      </Button>
+                    ))}
+                  </>
                 )}
-                {TEAM_CODES.filter(
-                  (tc) =>
-                    currentPersona.isHr ||
-                    currentPersona.defaultTeam === tc.code
-                ).map((tc) => (
-                  <Button
-                    key={tc.code}
-                    size="small"
-                    variant={selectedTeam === tc.code ? "contained" : "outlined"}
-                    onClick={() => setSelectedTeam(tc.code)}
-                  >
-                    {tc.label} ({countShown(teamTasksMap[tc.code] ?? [])})
-                  </Button>
-                ))}
               </Stack>
-
-              <TaskFilters
-                tasks={scopeTasks}
-                hires={newHires}
-                value={taskFilter}
-                onChange={setTaskFilter}
-              />
 
               <TasksByHireBoard
                 rawTasks={scopeTasks}
-                displayedTasks={displayedTasks}
+                displayedTasks={scopeTasks}
                 newHires={newHires}
                 currentPersona={currentPersona}
+                canOpenHireDetail={Boolean(
+                  currentPersona.isHr || isManagerPersona(currentPersona)
+                )}
                 onGenerateActionLink={handleGenerateActionLink}
-                onCompleteTask={setCompletingTask}
+                onQuickCompleteTask={handleQuickCompleteTask}
+                onCompleteTask={(t) => {
+                  setCompletingMode("complete");
+                  setCompletingTask(t);
+                }}
+                onReportIssue={(t) => {
+                  setCompletingMode("issue");
+                  setCompletingTask(t);
+                }}
                 onOpenHireDetail={(hireId) => setSelectedHireId(hireId)}
               />
             </Stack>
           )}
 
           {/* ==================== NOTIFICATIONS TAB ==================== */}
-          {activeTab === "notifications" && (
+          {effectiveTab === "notifications" && (
             <Box key="tab-notifs" className="animate-view-enter">
               <NotificationsView
                 notifications={notifications}
+                newHires={newHires}
                 onOpenHire={openHire}
                 isHr={Boolean(currentPersona.isHr)}
                 simulating={simulating}
@@ -1498,7 +1576,7 @@ export default function OnboardingApp() {
           )}
 
               {/* ==================== MOBILE PORTAL TAB ==================== */}
-              {activeTab === "portal" && (
+              {effectiveTab === "portal" && (
                 <Box key="tab-portal" className="animate-view-enter">
                   <MobilePortalView hires={newHires} />
                 </Box>
@@ -1520,7 +1598,10 @@ export default function OnboardingApp() {
           loadAll();
           showToast(msg);
         }}
-        onOpenTaskComplete={setCompletingTask}
+        onOpenTaskComplete={(t) => {
+          setCompletingMode("complete");
+          setCompletingTask(t);
+        }}
         onGenerateActionLink={handleGenerateActionLink}
       />
 
@@ -1534,9 +1615,67 @@ export default function OnboardingApp() {
         }}
       />
 
+      {/* HR Confirm Start Date & Generate Department-Linked Plan Dialog */}
+      <Dialog
+        open={Boolean(confirmingHire)}
+        onClose={() => !confirmingBusy && setConfirmingHire(null)}
+        fullWidth
+        maxWidth="xs"
+        slots={{ transition: Grow }}
+        transitionDuration={240}
+      >
+        <DialogContent sx={{ p: 3 }}>
+          <Typography sx={{ fontSize: 17, fontWeight: 700 }}>
+            กำหนดวันเริ่มงาน &amp; สร้างแผน 119 วัน
+          </Typography>
+          <Typography sx={{ mt: 0.5, fontSize: 12.5, color: "text.secondary" }}>
+            {confirmingHire?.name} · {confirmingHire?.position || "พนักงานใหม่"}{" "}
+            {confirmingHire?.orgUnit ? `(${confirmingHire.orgUnit})` : ""}
+          </Typography>
+
+          <Box sx={{ mt: 2.25 }}>
+            <GlassDatePicker
+              label="วันเริ่มงาน (HR กำหนด)"
+              required
+              fullWidth
+              size="small"
+              value={confirmStartDate}
+              onChange={setConfirmStartDate}
+            />
+          </Box>
+
+          <Typography sx={{ mt: 1.25, fontSize: 11.5, color: "text.secondary" }}>
+            ระบบจะแจกงานเตรียมอุปกรณ์พื้นฐาน 5 อย่างและอุปกรณ์เฉพาะฝ่ายของ{" "}
+            <strong>{confirmingHire?.orgUnit || "ฝ่ายนี้"}</strong> ไปยังทุกฝ่ายที่เกี่ยวข้องอัตโนมัติ
+          </Typography>
+
+          <Stack direction="row" spacing={1} justifyContent="flex-end" sx={{ mt: 2.5 }}>
+            <Button
+              size="small"
+              disabled={confirmingBusy}
+              onClick={() => setConfirmingHire(null)}
+            >
+              ยกเลิก
+            </Button>
+            <Button
+              size="small"
+              variant="contained"
+              disabled={confirmingBusy || !confirmStartDate}
+              onClick={() =>
+                confirmingHire &&
+                handleConfirmHireQuick(confirmingHire, confirmStartDate)
+              }
+            >
+              {confirmingBusy ? "กำลังสร้างแผน..." : "ยืนยัน & สร้างแผน"}
+            </Button>
+          </Stack>
+        </DialogContent>
+      </Dialog>
+
       <CompleteTaskModal
         task={completingTask}
         demoUser={currentPersona.email}
+        lockedMode={completingMode}
         issueOnly={Boolean(
           completingTask &&
             (Boolean(completingTask.lockReason) ||
@@ -1703,27 +1842,35 @@ export default function OnboardingApp() {
           boxShadow: "0 14px 36px -8px rgba(13,37,69,0.28)",
         }}
       >
-        <Box sx={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: "2px" }}>
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: `repeat(${
+              currentPersona.isNewHire ? 5 : allowedTabs.length
+            }, 1fr)`,
+            gap: "2px",
+          }}
+        >
           {(currentPersona.isNewHire
             ? ([
                 { id: "home", label: "หน้าหลัก", icon: Home },
                 { id: "calendar", label: "ปฏิทิน", icon: CalendarDays },
-                { id: "day1", label: "วันแรก", icon: MapPin },
+                { id: "day1", label: "ไทม์ไลน์", icon: MapPin },
                 { id: "docs", label: "เอกสาร", icon: FileText },
                 { id: "benefits", label: "สิทธิ์", icon: Gift },
               ] as const)
             : ([
                 { id: "overview", label: "Reports", icon: BarChart3 },
                 { id: "new-hires", label: "พนักงาน", icon: Users },
-                { id: "tasks", label: "งาน", icon: CheckSquare },
+                { id: "tasks", label: "งานของฉัน", icon: CheckSquare },
                 { id: "notifications", label: "เตือน", icon: Bell },
                 { id: "portal", label: "พอร์ทัล", icon: Smartphone },
-              ] as const)
+              ] as const).filter((it) => allowedTabs.includes(it.id))
           ).map((item) => {
             const Icon = item.icon;
             const active = currentPersona.isNewHire
               ? newHireTab === item.id
-              : activeTab === item.id;
+              : effectiveTab === item.id;
             return (
               <ButtonBase
                 key={item.id}

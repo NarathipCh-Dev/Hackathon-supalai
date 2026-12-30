@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Box,
   Button,
@@ -29,8 +29,8 @@ import {
   Users,
 } from "lucide-react";
 import { formatThaiDate, formatThaiDateTime } from "@/lib/api";
-import { countTodo } from "@/lib/taskAccess";
-import type { HireFocus, NotificationItem } from "@/lib/types";
+import { countTodo, notificationGroupKey } from "@/lib/taskAccess";
+import type { HireFocus, NewHireSummary, NotificationItem } from "@/lib/types";
 import { LiquidSegmentedControl } from "@/components/LiquidSegmentedControl";
 
 type Scope = "todo" | "mine" | "all";
@@ -48,13 +48,34 @@ export interface FormattedNotif {
 }
 
 const TEAM_NAMES: Record<string, string> = {
-  HR: "ทีม HR",
-  IT: "ทีม IT",
-  GA: "ทีมธุรการ (GA)",
-  PAYROLL: "ทีม Payroll",
-  TRAINING: "ทีมฝึกอบรม",
-  SAFETY: "ทีม จป. ความปลอดภัย",
+  HR: "ฝ่าย HR",
+  IT: "ฝ่าย IT",
+  GA: "ฝ่ายธุรการ (GA)",
+  PAYROLL: "ฝ่าย Payroll",
+  TRAINING: "ฝ่ายฝึกอบรม",
+  SAFETY: "ฝ่าย จป. ความปลอดภัย",
 };
+
+const TEAM_DUTY_PHRASES: Record<string, string> = {
+  IT: "จัดเตรียมบัญชีและอุปกรณ์ IT",
+  GA: "จัดเตรียมบัตรพนักงาน โต๊ะทำงาน และอุปกรณ์",
+  HR: "จัดเตรียมเอกสารและแผนต้อนรับ",
+  PAYROLL: "จัดเตรียมข้อมูลเงินเดือนและประกันสังคม",
+  TRAINING: "จัดเตรียมคอร์สฝึกอบรมและปฐมนิเทศ",
+  SAFETY: "จัดเตรียมอุปกรณ์ความปลอดภัยและการอบรม จป.",
+};
+
+function startCountdownText(hire?: NewHireSummary): string | null {
+  if (!hire?.startDate) return null;
+  const start = new Date(`${hire.startDate.slice(0, 10)}T00:00:00`);
+  if (Number.isNaN(start.getTime())) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const diffDays = Math.round((start.getTime() - today.getTime()) / 86_400_000);
+  if (diffDays > 0) return `เริ่มทำงานในอีก ${diffDays} วัน`;
+  if (diffDays === 0) return "เริ่มทำงานวันนี้";
+  return `เริ่มทำงานแล้ว (${formatThaiDate(hire.startDate)})`;
+}
 
 const CHANNEL_LABELS: Record<string, string> = {
   email: "อีเมล",
@@ -72,26 +93,37 @@ function str(val: unknown): string {
   return typeof val === "string" || typeof val === "number" ? String(val) : "";
 }
 
-export function formatNotification(n: NotificationItem): FormattedNotif {
+export function formatNotification(
+  n: NotificationItem,
+  hire?: NewHireSummary
+): FormattedNotif {
   const p = n.payload ?? {};
   const task = str(p.task);
-  const newHire = str(p.newHire);
+  const newHire = str(p.newHire) || hire?.name || "";
   const due = str(p.due);
   const days = str(p.days);
   const body = str(p.body);
   const dueText = due ? formatThaiDate(due) : undefined;
+  const teamLabel = n.toTeam
+    ? TEAM_NAMES[n.toTeam] ?? `ฝ่าย ${n.toTeam}`
+    : n.toUser
+    ? `คุณ${n.toUser}`
+    : "ผู้รับผิดชอบ";
+  const dutyPhrase =
+    (n.toTeam && TEAM_DUTY_PHRASES[n.toTeam]) || "จัดเตรียมอุปกรณ์และความพร้อม";
+  const startText = startCountdownText(hire);
 
   switch (n.template) {
     case "TASK_ASSIGNED":
       return {
         category: "assigned",
         badge: "มอบหมายงานใหม่",
-        title: task || "มีงานเตรียมความพร้อมใหม่",
-        description: newHire
-          ? `มอบหมายงานสำหรับคุณ ${newHire}${dueText ? ` · กำหนดเสร็จ ${dueText}` : ""}`
-          : dueText
-          ? `กำหนดเสร็จภายใน ${dueText}`
-          : "กรุณาดำเนินการตามแผน Onboarding",
+        title: newHire
+          ? `จะมีพนักงานใหม่ "${newHire}" ${startText ?? "เข้าเริ่มงานเร็วๆ นี้"}`
+          : task || "มีงานเตรียมความพร้อมใหม่",
+        description: `ขอให้${teamLabel}${dutyPhrase}สำหรับพนักงานใหม่: ${
+          task || "ดำเนินการตามแผน Onboarding"
+        }${dueText ? ` (ภายใน ${dueText})` : ""}`,
         newHire: newHire || undefined,
         dueText,
         tone: "navy",
@@ -101,10 +133,12 @@ export function formatNotification(n: NotificationItem): FormattedNotif {
       return {
         category: "urgent",
         badge: "ใกล้ครบกำหนด",
-        title: task || "งานใกล้ครบกำหนดส่ง",
-        description: newHire
-          ? `งานของ ${newHire} ใกล้ครบกำหนด${dueText ? ` (${dueText})` : ""}`
-          : "กรุณาเร่งดำเนินการก่อนวันครบกำหนด",
+        title: newHire
+          ? `จะมีพนักงานใหม่ "${newHire}" ${startText ?? "ใกล้เริ่มงานแล้ว"}`
+          : task || "งานใกล้ครบกำหนดส่ง",
+        description: `ขอให้${teamLabel}เร่ง${dutyPhrase}สำหรับพนักงานใหม่: ${
+          task || "งานเตรียมความพร้อม"
+        }${dueText ? ` (ครบกำหนด ${dueText})` : ""}`,
         newHire: newHire || undefined,
         dueText,
         tone: "gold",
@@ -114,8 +148,14 @@ export function formatNotification(n: NotificationItem): FormattedNotif {
       return {
         category: "urgent",
         badge: "เลยกำหนด · แจ้งหัวหน้า (L1)",
-        title: task || "งานเลยกำหนดส่ง",
-        description: `งานของ ${newHire || "พนักงานใหม่"} เลยกำหนดมาแล้ว ${days || "1"} วัน`,
+        title: newHire
+          ? `งานเตรียมรับ "${newHire}" เลยกำหนด ${days || "1"} วัน${
+              startText ? ` (${startText})` : ""
+            }`
+          : task || "งานเลยกำหนดส่ง",
+        description: `ขอให้${teamLabel}เร่ง${dutyPhrase}: ${
+          task || "งานค้าง"
+        } สำหรับพนักงานใหม่`,
         newHire: newHire || undefined,
         dueText,
         tone: "amber",
@@ -125,8 +165,12 @@ export function formatNotification(n: NotificationItem): FormattedNotif {
       return {
         category: "urgent",
         badge: "ยกระดับถึง HR (L2)",
-        title: task || "งานค้างเกินกำหนด",
-        description: `งานของ ${newHire || "พนักงานใหม่"} ค้างเกินกำหนดมาแล้ว ${days || "2+"} วัน ยังไม่มีผู้ดำเนินการ`,
+        title: newHire
+          ? `งานเตรียมรับ "${newHire}" ค้างเกินกำหนด ${days || "2+"} วัน`
+          : task || "งานค้างเกินกำหนด",
+        description: `${teamLabel}ยังไม่ปิดงาน "${
+          task || "เตรียมความพร้อม"
+        }"${startText ? ` · พนักงาน${startText}` : ""}`,
         newHire: newHire || undefined,
         dueText,
         tone: "rose",
@@ -195,7 +239,7 @@ export function formatNotification(n: NotificationItem): FormattedNotif {
         category: "milestone",
         badge: "เตือนประเมินทดลองงาน",
         title: `ประเมินทดลองงาน: ${newHire || "พนักงานใหม่"}`,
-        description: `อีก ${days || "7"} วันครบทดลองงาน กรุณาส่งผลประเมิน 4 ด้าน${dueText ? ` ภายใน ${dueText}` : ""}`,
+        description: `อีก ${days || "7"} วันครบทดลองงาน กรุณาส่งผลประเมิน 6 ด้าน${dueText ? ` ภายใน ${dueText}` : ""}`,
         newHire: newHire || undefined,
         dueText,
         tone: "gold",
@@ -225,14 +269,18 @@ const urgencyRank = (n: NotificationItem) =>
 
 interface NotificationsViewProps {
   notifications: NotificationItem[];
+  newHires?: NewHireSummary[];
   onOpenHire: (hireId: string, tab: HireFocus) => void;
   isHr: boolean;
   simulating: boolean;
   onRunDailyJobs: () => void;
 }
 
+const READ_STORAGE_KEY = "c2c-onboarding:read-notifs";
+
 export const NotificationsView = React.memo(function NotificationsView({
   notifications,
+  newHires = [],
   onOpenHire,
   isHr,
   simulating,
@@ -242,29 +290,112 @@ export const NotificationsView = React.memo(function NotificationsView({
   const isDark = theme.palette.mode === "dark";
   const [filter, setFilter] = useState<NotifFilter>("all");
   const [visibleCount, setVisibleCount] = useState(15);
+  const [readKeys, setReadKeys] = useState<Set<string>>(() => new Set());
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(READ_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          setReadKeys(new Set(parsed.filter((x) => typeof x === "string")));
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  function markAsRead(key: string) {
+    setReadKeys((prev) => {
+      if (prev.has(key)) return prev;
+      const next = new Set(prev);
+      next.add(key);
+      try {
+        window.localStorage.setItem(READ_STORAGE_KEY, JSON.stringify([...next]));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }
 
   const [scope, setScope] = useState<Scope>("todo");
   const todoCount = useMemo(() => countTodo(notifications), [notifications]);
 
+  const hireById = useMemo(() => {
+    const map = new Map<string, NewHireSummary>();
+    for (const h of newHires) map.set(h.id, h);
+    return map;
+  }, [newHires]);
+
+  const hireByName = useMemo(() => {
+    const map = new Map<string, NewHireSummary>();
+    for (const h of newHires) map.set(h.name, h);
+    return map;
+  }, [newHires]);
+
   const formattedList = useMemo(() => {
-    const seen = new Set<string>();
-    return notifications
-      .filter((n) => {
-        if (scope === "all") return true;
-        if (!n.mine) return false;
-        if (scope === "mine") return true;
-        // เรื่องเดียวเตือนหลายครั้ง แสดงครั้งล่าสุดครั้งเดียว
-        const key = n.ref ?? n.id;
-        if (!n.open || seen.has(key)) return false;
-        seen.add(key);
-        return true;
+    const filtered = notifications.filter((n) => {
+      if (scope === "all") return true;
+      if (!n.mine) return false;
+      if (scope === "mine") return true;
+      return Boolean(n.open);
+    });
+
+    // รวมแจ้งเตือนงานของพนักงานคนเดียวกันในฝ่ายเดียวกันเป็น 1 แจ้งเตือนเดียว
+    const grouped = new Map<
+      string,
+      { raw: NotificationItem; tasks: string[]; earliestDue?: string }
+    >();
+
+    for (const n of filtered) {
+      const key = notificationGroupKey(n);
+      const taskTitle = str(n.payload?.task);
+      const due = str(n.payload?.due);
+      const existing = grouped.get(key);
+      if (!existing) {
+        grouped.set(key, {
+          raw: n,
+          tasks: taskTitle ? [taskTitle] : [],
+          earliestDue: due || undefined,
+        });
+      } else {
+        if (taskTitle && !existing.tasks.includes(taskTitle)) {
+          existing.tasks.push(taskTitle);
+        }
+        if (due && (!existing.earliestDue || due < existing.earliestDue)) {
+          existing.earliestDue = due;
+        }
+      }
+    }
+
+    return [...grouped.values()]
+      .map(({ raw, tasks, earliestDue }) => {
+        const mergedRaw: NotificationItem =
+          tasks.length > 1 || earliestDue !== str(raw.payload?.due)
+            ? {
+                ...raw,
+                payload: {
+                  ...(raw.payload ?? {}),
+                  ...(tasks.length > 0 ? { task: tasks.join(", ") } : {}),
+                  ...(earliestDue ? { due: earliestDue } : {}),
+                },
+              }
+            : raw;
+        const hire =
+          (mergedRaw.newHireId ? hireById.get(mergedRaw.newHireId) : undefined) ??
+          (mergedRaw.newHireName ? hireByName.get(mergedRaw.newHireName) : undefined) ??
+          (typeof mergedRaw.payload?.newHire === "string"
+            ? hireByName.get(mergedRaw.payload.newHire)
+            : undefined);
+        return { raw: mergedRaw, view: formatNotification(mergedRaw, hire) };
       })
-      .map((raw) => ({ raw, view: formatNotification(raw) }))
       .sort((a, b) =>
         // แท็บต้องทำ: เรื่องที่คนอื่นรอผลจากเราขึ้นก่อนงานทั่วไป
         scope === "todo" ? urgencyRank(a.raw) - urgencyRank(b.raw) : 0
       );
-  }, [notifications, scope]);
+  }, [notifications, scope, hireById, hireByName]);
 
   const counts = useMemo(() => {
     let urgent = 0;
@@ -328,38 +459,6 @@ export const NotificationsView = React.memo(function NotificationsView({
         )}
       </Stack>
 
-      <Box>
-        <LiquidSegmentedControl
-          value={scope}
-          onChange={(next) => {
-            setScope(next);
-            setVisibleCount(15);
-          }}
-          options={[
-            { id: "todo" as Scope, label: `ต้องทำ (${todoCount})` },
-            { id: "mine" as Scope, label: "ส่งถึงฉันทั้งหมด" },
-            ...(isHr ? [{ id: "all" as Scope, label: "ของทุกฝ่าย" }] : []),
-          ]}
-        />
-      </Box>
-
-      <Box>
-        <LiquidSegmentedControl
-          size="sm"
-          value={filter}
-          onChange={(next) => {
-            setFilter(next);
-            setVisibleCount(15);
-          }}
-          options={[
-            { id: "all", label: `ทั้งหมด (${counts.all})` },
-            { id: "urgent", label: `เร่งด่วน / เกินกำหนด (${counts.urgent})` },
-            { id: "assigned", label: `มอบหมายงาน (${counts.assigned})` },
-            { id: "milestone", label: `เริ่มงาน & โปร (${counts.milestone})` },
-          ]}
-        />
-      </Box>
-
       <Paper variant="outlined" sx={{ borderRadius: "20px", overflow: "hidden" }}>
         {visibleList.length === 0 ? (
           <Stack alignItems="center" sx={{ py: 7, px: 3, textAlign: "center" }}>
@@ -414,6 +513,10 @@ export const NotificationsView = React.memo(function NotificationsView({
               },
             }[view.tone];
 
+            const groupKey = notificationGroupKey(raw);
+            const isRead = readKeys.has(groupKey) || raw.open === false;
+            const clickable = Boolean(raw.newHireId && raw.area);
+
             return (
               <React.Fragment key={raw.id}>
                 {idx > 0 && <Divider />}
@@ -422,14 +525,39 @@ export const NotificationsView = React.memo(function NotificationsView({
                   alignItems={{ sm: "flex-start" }}
                   justifyContent="space-between"
                   spacing={2}
+                  role={clickable ? "button" : undefined}
+                  tabIndex={clickable ? 0 : undefined}
+                  onClick={() => {
+                    markAsRead(groupKey);
+                    if (raw.newHireId && raw.area) {
+                      onOpenHire(raw.newHireId, raw.area);
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      markAsRead(groupKey);
+                      if (raw.newHireId && raw.area) {
+                        onOpenHire(raw.newHireId, raw.area);
+                      }
+                    }
+                  }}
                   sx={{
                     px: 3,
                     py: 2,
-                    transition: "background-color 180ms ease",
+                    cursor: clickable ? "pointer" : "default",
+                    opacity: isRead ? 0.58 : 1,
+                    bgcolor: isRead
+                      ? isDark
+                        ? "rgba(255,255,255,0.03)"
+                        : "rgba(13,37,69,0.045)"
+                      : "transparent",
+                    transition: "background-color 180ms ease, opacity 180ms ease",
                     "&:hover": {
+                      opacity: isRead ? 0.78 : 1,
                       bgcolor: isDark
-                        ? "rgba(255,255,255,0.025)"
-                        : "rgba(13,37,69,0.02)",
+                        ? "rgba(255,255,255,0.05)"
+                        : "rgba(13,37,69,0.06)",
                     },
                   }}
                 >
@@ -524,33 +652,42 @@ export const NotificationsView = React.memo(function NotificationsView({
                   </Stack>
 
                   <Stack
-                    spacing={1}
+                    spacing={0.75}
                     alignItems={{ xs: "flex-start", sm: "flex-end" }}
                     sx={{ flexShrink: 0, pl: { xs: 7, sm: 0 } }}
                   >
-                    <Typography
-                      className="tabular-nums"
-                      sx={{ fontSize: 11.5, color: "text.secondary" }}
-                    >
-                      {formatThaiDateTime(raw.createdAt)}
-                    </Typography>
-                    {raw.newHireId && raw.area && (
-                      <Button
-                        size="small"
-                        variant={raw.mine && raw.open ? "contained" : "outlined"}
-                        onClick={() => onOpenHire(raw.newHireId!, raw.area!)}
+                    <Stack direction="row" spacing={0.85} alignItems="center">
+                      {!isRead && (
+                        <Box
+                          sx={{
+                            width: 8,
+                            height: 8,
+                            borderRadius: "50%",
+                            bgcolor: "#D4AF37",
+                            boxShadow: "0 0 8px rgba(212, 175, 55, 0.75)",
+                          }}
+                        />
+                      )}
+                      <Typography
+                        className="tabular-nums"
+                        sx={{ fontSize: 11.5, color: "text.secondary" }}
                       >
-                        {raw.area === "review"
-                          ? raw.open
-                            ? "ยืนยันผล"
-                            : "ดูผล"
-                          : raw.area === "documents"
-                          ? raw.open
-                            ? "ตรวจเอกสาร"
-                            : "ดูเอกสาร"
-                          : "ดูงาน"}
-                      </Button>
-                    )}
+                        {formatThaiDateTime(raw.createdAt)}
+                      </Typography>
+                    </Stack>
+                    <Typography
+                      sx={{
+                        fontSize: 11,
+                        fontWeight: isRead ? 500 : 600,
+                        color: isRead
+                          ? "text.secondary"
+                          : isDark
+                          ? "#F0D588"
+                          : "#0D2545",
+                      }}
+                    >
+                      {isRead ? "อ่านแล้ว" : "คลิกเพื่อดูงาน →"}
+                    </Typography>
                   </Stack>
                 </Stack>
               </React.Fragment>
