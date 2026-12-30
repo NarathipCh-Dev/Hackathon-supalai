@@ -204,6 +204,13 @@ export const api = {
     body: { title: string; owner: string; dueDate: string; blocksDay1: boolean }
   ) => request<OnboardingTask>(`/new-hires/${hireId}/tasks`, { method: "POST", demoUser, body }),
 
+  /** HR ยกเว้นเอกสารที่น้องคนนี้ไม่มี (waive = false คือเลิกยกเว้น) */
+  waiveDocument: (demoUser: string, hireId: string, code: string, waive: boolean, reason = "") =>
+    request<{ status: string; remaining?: number; taskClosed?: boolean }>(
+      `/new-hires/${hireId}/documents/${encodeURIComponent(code)}/waive`,
+      { method: "POST", demoUser, body: { waive, reason } }
+    ),
+
   /** HR ได้รับเอกสารตัวจริงแล้ว */
   receiveOriginal: (demoUser: string, hireId: string, code: string) =>
     request<{ received: boolean }>(

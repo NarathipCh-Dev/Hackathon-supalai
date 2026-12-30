@@ -43,7 +43,11 @@ expect "บีมได้งาน PPE + จป. ไม่มีที่จอ
 expect "ฟ้าไม่มีงานประเมินโปร" "$(Q "select count(*) from onboarding.tasks where new_hire_id='$FAH' and code='MGR_PROBATION_REVIEW'")" 0
 expect "งานที่รอ ไม่ครบกำหนดก่อนงานที่รอ" "$(Q "select count(*) from onboarding.task_dependencies d join onboarding.tasks a on a.id=d.task_id join onboarding.tasks b on b.id=d.depends_on_task_id where a.due_date < b.due_date")" 0
 expect "ไม่มีกำหนดส่งย้อนหลัง" "$(Q "select count(*) from onboarding.tasks where due_date < current_date")" 0
-expect "เอกสารต้องอัปโหลด 7 + เซ็นวันเริ่มงาน 1" "$(Q "select docs_total||'+'||jsonb_array_length(onboarding.api_portal_home(id)->'onsiteDocuments') from onboarding.v_new_hire_overview where id='$PALM'")" 7+1
+expect "เอกสารต้องอัปโหลด 9 + เซ็นวันเริ่มงาน 1" "$(Q "select docs_total||'+'||jsonb_array_length(onboarding.api_portal_home(id)->'onsiteDocuments') from onboarding.v_new_hire_overview where id='$PALM'")" 9+1
+docs(){ Q "select string_agg(t.code,',' order by t.sort_order) from onboarding.new_hire_documents d join onboarding.document_types t on t.id=d.document_type_id where d.new_hire_id='$1' and t.sort_order>=10"; }
+expect "ประจำต้องส่งเอกสารจากที่ทำงานเดิม" "$(docs $PALM)" "SALARY_CERT,RESIGNATION_CERT"
+expect "สัญญาจ้างก็ต้องส่ง" "$(docs $BEAM)" "SALARY_CERT,RESIGNATION_CERT"
+expect "ฝึกงานส่งหนังสือส่งตัวแทน" "$(docs $FAH)" "INTERNSHIP_LETTER"
 expect "ประกันกลุ่มของฟ้า = ไม่มีสิทธิ์" "$(Q "select nb.status from onboarding.new_hire_benefits nb join onboarding.benefit_types b on b.id=nb.benefit_type_id where nb.new_hire_id='$FAH' and b.code='GROUP_INSURANCE'")" not_eligible
 expect_err "ยืนยันซ้ำไม่ได้" "select onboarding.confirm_new_hire('$PALM','$HR',null,null,null)" "ยืนยันได้เฉพาะ"
 
@@ -127,8 +131,18 @@ expect "ส่งใหม่เป็นรุ่นที่ 2" "$(Q "$(sd ID_
 for c in PHOTO HOUSE_REG EDUCATION BANK_BOOK MEDICAL_CERT TAX_LY01; do Q "$(sd $c 1)" >/dev/null; Q "$(rv $c $HR true '')" >/dev/null; done
 expect_err "สัญญาจ้างส่งออนไลน์ไม่ได้" "$(sd CONTRACT 1)" "ต้องเซ็นตัวจริงกับ HR"
 expect_err "IT รับเอกสารตัวจริงไม่ได้" "select onboarding.receive_original('$PALM','CONTRACT','$IT')" "เฉพาะ HR"
+expect "เอกสารที่ต้องนำตัวจริงมา" "$(Q "select string_agg(code,',' order by sort_order) from onboarding.document_types where submission_mode='copy_then_original'")" "ID_CARD,HOUSE_REG,EDUCATION,MEDICAL_CERT,INTERNSHIP_LETTER,SALARY_CERT,RESIGNATION_CERT"
 expect_err "เอกสารออนไลน์ไม่ต้องใช้ตัวจริง" "select onboarding.receive_original('$PALM','BANK_BOOK','$HR')" "ไม่ต้องใช้ตัวจริง"
 expect "ยังไม่ครบ งานยังเปิด" "$(Q "select status from onboarding.tasks where id='$(task $PALM NH_UPLOAD_DOCS)'")" pending
+wv(){ echo "select onboarding.waive_document('$PALM','$1','$2',$3,'$4')"; }
+expect_err "IT ยกเว้นเอกสารไม่ได้" "$(wv SALARY_CERT $IT true 'x')" "เฉพาะ HR"
+expect_err "ยกเว้นต้องมีเหตุผล" "$(wv SALARY_CERT $HR true '')" "ต้องบอกเหตุผล"
+expect_err "สัญญาจ้างยกเว้นไม่ได้" "$(wv CONTRACT $HR true 'x')" "ยกเว้นไม่ได้"
+expect_err "เอกสารที่ทุกคนต้องส่งยกเว้นไม่ได้" "$(wv ID_CARD $HR true 'x')" "ทุกคนต้องส่ง"
+Q "$(wv SALARY_CERT $HR true 'เพิ่งเรียนจบ')" >/dev/null
+expect "ยกเว้นแล้วน้องไม่เห็นในรายการ" "$(Q "select jsonb_array_length(onboarding.api_portal_home('$PALM')->'documents')")" 8
+expect "เลิกยกเว้นได้" "$(Q "$(wv SALARY_CERT $HR false '')->>'status'")" not_submitted
+Q "$(wv SALARY_CERT $HR true 'เพิ่งเรียนจบ')" >/dev/null; Q "$(wv RESIGNATION_CERT $HR true 'เพิ่งเรียนจบ')" >/dev/null
 expect "ครบทุกใบ ปิดงานอัปโหลดเอกสารให้เอง" "$(Q "$(rv ID_CARD $HR true '')->>'taskClosed'")" true
 expect_err "ผ่านแล้วส่งซ้ำไม่ได้" "$(sd ID_CARD 3)" "ตรวจผ่านแล้ว"
 

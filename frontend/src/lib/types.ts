@@ -179,6 +179,10 @@ export interface NewHireDetail {
     mode?: DocumentMode;
     /** false = น้องขอเพิ่มเอง เช่น ที่จอดรถ */
     required?: boolean;
+    /** เหตุผลที่ HR ยกเว้นเอกสารนี้ */
+    waivedReason?: string | null;
+    /** เอกสารเฉพาะประเภทพนักงาน HR ยกเว้นให้คนที่ไม่มีได้ */
+    waivable?: boolean;
     originalReceivedAt?: string | null;
   }> | null;
   vehiclePlate?: string | null;
@@ -212,7 +216,7 @@ export interface PulseResponseItem {
 }
 
 /** รุ่นของ db/03_functions.sql ที่หน้าเว็บนี้ต้องใช้ */
-export const DB_VERSION = 20;
+export const DB_VERSION = 21;
 
 /** ความเคลื่อนไหวล่าสุดในพอร์ทัลของน้องใหม่ */
 export interface PortalActivity {
@@ -264,6 +268,8 @@ export interface PortalHomeData {
     rejectReason: string | null;
     fileName?: string | null;
     mode?: DocumentMode;
+    /** คำแนะนำสั้นๆ เช่น ขอเอกสารได้จากที่ไหน */
+    note?: string | null;
     originalReceivedAt?: string | null;
   }> | null;
   /** ส่งออนไลน์ไม่ได้ ต้องเซ็นตัวจริงวันเริ่มงาน */
