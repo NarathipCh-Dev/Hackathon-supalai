@@ -20,7 +20,6 @@ import { TEAM_CODES, type OnboardingTask } from "@/lib/types";
 const OWNERS = [
   ...TEAM_CODES.map((t) => ({ code: t.code as string, label: t.label as string })),
   { code: "MANAGER", label: "หัวหน้างาน" },
-  { code: "BUDDY", label: "Buddy" },
 ];
 
 /** ห่อการบันทึก: กันกดซ้ำ และแสดงข้อผิดพลาดในฟอร์ม */

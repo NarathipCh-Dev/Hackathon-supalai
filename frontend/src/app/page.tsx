@@ -445,16 +445,8 @@ export default function OnboardingApp() {
   async function handleConfirmHireQuick(hire: NewHireSummary, chosenStartDate?: string) {
     setConfirmingBusy(true);
     try {
-      let buddyId: string | undefined;
-      try {
-        const b = await api.getMe("buddy@demo.local");
-        buddyId = b.id;
-      } catch {
-        // optional
-      }
       const res = await api.confirmNewHire(currentPersona.email, hire.id, {
         startDate: chosenStartDate || hire.startDate,
-        buddyId,
       });
       setConfirmingHire(null);
       await loadAll();
@@ -892,7 +884,7 @@ export default function OnboardingApp() {
                   setCompletingTask(t);
                 }}
                 onAcknowledge={handleAcknowledge}
-                onOpenHireDetail={(hireId) => setSelectedHireId(hireId)}
+                onOpenHireDetail={(hireId) => openHire(hireId, "tasks")}
               />
             </Stack>
           )}
@@ -939,6 +931,10 @@ export default function OnboardingApp() {
           setCompletingTask(t);
         }}
         onAcknowledge={handleAcknowledge}
+        onOpenTaskIssue={(t) => {
+          setCompletingMode("issue");
+          setCompletingTask(t);
+        }}
         onGenerateActionLink={handleGenerateActionLink}
       />
 

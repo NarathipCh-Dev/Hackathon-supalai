@@ -445,7 +445,7 @@ export const MobileTopBar = React.memo(function MobileTopBar({
                   color: "text.secondary",
                 }}
               >
-                เจ้าหน้าที่ / หัวหน้า / พี่เลี้ยง (หลังบ้าน)
+                เจ้าหน้าที่ / หัวหน้างาน (หลังบ้าน)
               </Typography>
               {DEMO_PERSONAS.map((p) => {
                 const active = p.email === currentPersona.email;
