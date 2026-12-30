@@ -199,8 +199,8 @@ export function NewHireDetailModal({
       setSubTab("stats");
     } else if (focusTab.tab === "documents") {
       setSubTab("documents");
-    } else if (focusTab.tab === "tasks") {
-      setSubTab("tasks");
+    } else {
+      setSubTab(focusTab.tab);
     }
   }, [focusTab]);
 

@@ -784,7 +784,6 @@ export default function OnboardingApp() {
               dashboard={dashboard}
               isHr={Boolean(currentPersona.isHr)}
               onOpenHire={openHire}
-              onConfirm={handleConfirmHireQuick}
               onOpenTeam={(code) => {
                 setSelectedTeam(code);
                 setActiveTab("tasks");
